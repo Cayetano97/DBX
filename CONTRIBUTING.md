@@ -32,10 +32,11 @@ Press **F5** in VS Code (*Run Extension*), open the **DBX** view in the activity
 ```bash
 npm run typecheck   # types
 npm test            # unit tests, no database needed
-npm run ci:fast     # everything that does not need a database
+npm run test:sqlite # the SQLite driver, no server and no setup
+npm run ci:fast     # everything that does not need a database server
 ```
 
-If you touched database code, also run `npm run test:db`. It needs the test databases (`npm run db:up`, details in `bench/README.md`) and skips itself when they are down. `npm run ci` runs everything and starts the databases if needed. The MySQL, MariaDB and Oracle containers have their own compose profiles (`docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mysql --profile mariadb --profile oracle up -d`; Oracle takes a few minutes to be healthy and its image is large), and the SQLite tests need nothing: they build a database file. `npm run test:engines` runs the four newer engines inside a real VS Code.
+If you touched database code, also run `npm run test:db`. It needs the test databases (`npm run db:up`, details in `bench/README.md`) and skips itself when they are down. `npm run ci` runs everything and starts the databases if needed. The MySQL, MariaDB and Oracle containers have their own compose profiles (`docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mysql --profile mariadb --profile oracle up -d`; Oracle takes a few minutes to be healthy and its image is large), and the SQLite tests need nothing: `npm run test:sqlite` builds a database file in the temporary folder. CI runs the unit tests and the SQLite driver on Linux. `npm run test:engines` runs the four newer engines inside a real VS Code.
 
 A new engine is a driver in `src/worker/<engine>Connection.ts` (with `<engine>Sql.ts` for the pure helpers, `<engine>Query.ts` and `<engine>Ddl.ts`), an entry in `src/sql/dialect.ts` (the facts about its SQL), its place in the worker's engine table (`src/worker/dataWorker.ts`), the profile and wizard, and a target in `test/db/targets/` for the shared fixtures.
 

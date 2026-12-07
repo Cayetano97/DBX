@@ -74,8 +74,15 @@ export async function targets(): Promise<ClassicTarget[]> {
  * suites that ask for those two are written in their SQL; each newer engine has suites of its own (test/db/<engine>-*.test.ts).
  */
 export async function extraTargets(): Promise<Target[]> {
+  // SQLite needs no .env and no server; the other engines look for their password and stay out when there is none.
+  let env: Record<string, string> = {};
   try {
-    return await moreTargets(devEnv());
+    env = devEnv();
+  } catch {
+    // (no dev/.env: the engines that need a password are skipped)
+  }
+  try {
+    return await moreTargets(env);
   } catch {
     return [];
   }

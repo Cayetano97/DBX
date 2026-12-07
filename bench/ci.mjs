@@ -1,6 +1,6 @@
 // Everything that checks the extension, in one command, in the order in which a failure is cheapest to find.
-//   profile=fast  needs no database: type check, build, unit tests, the package and what is inside it. What a machine without Docker
-//                 (a hosted runner, say) can do.
+//   profile=fast  needs no database server: type check, build, unit tests, the SQLite driver, the package and what is inside it.
+//                 What a machine without Docker (a hosted runner, say) can do.
 //   profile=full  (the default) also the databases (started if they are not running, and stopped again if this started them), the
 //                 integration suites inside a real VS Code and the UI scripts, which drive that VS Code with a real keyboard and mouse.
 // Usage: node bench/ci.mjs [profile=fast|full] [only=unit,db,ui-viewer] [skip=ui-smoke] [keep=1] [bail=1]
@@ -55,6 +55,11 @@ step('unit', 'fast', async () => {
   const r = sh('npm test', { step: 'unit' });
   const [pass, fail] = [counted(r.output, 'pass'), counted(r.output, 'fail')];
   return { ok: r.status === 0 && fail === 0 && pass > 0, detail: `${pass} tests${fail ? `, ${fail} failed` : ''}`, seconds: r.seconds };
+});
+step('sqlite', 'fast', async () => {
+  const r = sh('npm run test:sqlite', { step: 'sqlite' });
+  const [pass, fail, skipped] = [counted(r.output, 'pass'), counted(r.output, 'fail'), counted(r.output, 'skipped')];
+  return { ok: r.status === 0 && fail === 0 && pass > 0, detail: `${pass} tests${skipped ? `, ${skipped} skipped` : ''}${fail ? `, ${fail} failed` : ''}`, seconds: r.seconds };
 });
 step('package', 'fast', async () => {
   const r = sh('npm run package', { step: 'package' });

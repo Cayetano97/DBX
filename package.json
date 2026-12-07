@@ -1581,6 +1581,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "test:db": "node --test --test-concurrency=1 \"test/db/*.test.ts\"",
+    "test:sqlite": "node --test test/db/sqlite-all.test.ts",
     "test:integration": "node bench/run-vscode.mjs suite=phase1 out=phase1.json",
     "test:viewer": "node bench/run-vscode.mjs suite=phase2 out=phase2.json",
     "test:view": "node bench/run-vscode.mjs suite=phase2b out=phase2b.json",
