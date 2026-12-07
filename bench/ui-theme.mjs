@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const shots = args.out ?? join(root, 'bench', 'results', 'ui-theme');
 mkdirSync(shots, { recursive: true });
 const withPg = args.pg === '1';
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const env = withPg ? Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) : {};
 
 const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
@@ -25,7 +26,7 @@ mkdirSync(workspace);
 const userDir = join(scratch, 'user', 'User');
 mkdirSync(userDir, { recursive: true });
 // the folder of custom themes of the extension (publisher.name of package.json), made before VS Code starts
-const themesDir = join(userDir, 'globalStorage', 'local.dbx', 'themes');
+const themesDir = join(userDir, 'globalStorage', `${pkg.publisher}.${pkg.name}`, 'themes');
 mkdirSync(themesDir, { recursive: true });
 const mine = (background) => ({ name: 'Mine', theme: { background, text: '#f2f2f2', primary: '#ff8800' } });
 writeFileSync(join(themesDir, 'mine.json'), JSON.stringify(mine('#102030')));

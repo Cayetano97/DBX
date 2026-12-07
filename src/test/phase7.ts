@@ -410,8 +410,8 @@ export async function run(): Promise<void> {
   let fatal: string | undefined;
   const fixtures: Fixture[] = [];
   try {
-    const extension = vscode.extensions.getExtension<ExtensionApi>('local.dbx');
-    if (!extension) throw new Error('extension local.dbx not found');
+    const extension = vscode.extensions.getExtension<ExtensionApi>('CayetanoLopez.dbx');
+    if (!extension) throw new Error('extension CayetanoLopez.dbx not found');
     const api = await extension.activate();
     const env = devEnv(extension.extensionPath);
     const only = (process.env.DBX_BENCH_ONLY ?? '').split(',').filter(Boolean);

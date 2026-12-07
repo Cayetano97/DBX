@@ -6,8 +6,8 @@ export async function run(): Promise<void> {
   const out = process.env.DBX_BENCH_OUT;
   if (!out) throw new Error('DBX_BENCH_OUT is not set');
   try {
-    const extension = vscode.extensions.getExtension('local.dbx');
-    if (!extension) throw new Error('extension local.dbx not found');
+    const extension = vscode.extensions.getExtension('CayetanoLopez.dbx');
+    if (!extension) throw new Error('extension CayetanoLopez.dbx not found');
     const t0 = performance.now();
     await extension.activate();
     const activationMs = performance.now() - t0;

@@ -3,7 +3,7 @@
   "displayName": "DBX",
   "description": "Fast data browser and editor for PostgreSQL, SQL Server, MySQL / MariaDB, SQLite, Oracle, Redis and MongoDB",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "CayetanoLopez",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",

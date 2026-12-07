@@ -54,7 +54,8 @@ const quoted = (text) => `"${text}"`;
 const installed = spawnSync(`${quoted(codeBin)} --user-data-dir=${quoted(userDir)} --extensions-dir=${quoted(extDir)} --install-extension ${quoted(vsix)} --force`, { shell: true, encoding: 'utf8', timeout: 120_000 });
 const said = `${installed.stdout}${installed.stderr}`.replace(/\s+/g, ' ').trim();
 check('the package installs in a clean profile', installed.status === 0 && /successfully installed/i.test(said), said.slice(0, 300));
-check(`and it is version ${pkg.version} of local.dbx`, existsSync(extDir) && readdirSync(extDir).includes(`local.dbx-${pkg.version}`), existsSync(extDir) ? readdirSync(extDir).join(', ') : 'no extensions folder');
+const id = `${pkg.publisher}.${pkg.name}`;
+check(`and it is version ${pkg.version} of ${id}`, existsSync(extDir) && readdirSync(extDir).includes(`${id}-${pkg.version}`), existsSync(extDir) ? readdirSync(extDir).join(', ') : 'no extensions folder');
 
 // ---- the window (one after the other: the second is the same profile, opened on a folder with settings of its own) ----
 let child;

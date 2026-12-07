@@ -674,8 +674,8 @@ export async function run(): Promise<void> {
   if (!out) throw new Error('DBX_BENCH_OUT is not set');
   let fatal: string | undefined;
   try {
-    const extension = vscode.extensions.getExtension<ExtensionApi>('local.dbx');
-    if (!extension) throw new Error('extension local.dbx not found');
+    const extension = vscode.extensions.getExtension<ExtensionApi>('CayetanoLopez.dbx');
+    if (!extension) throw new Error('extension CayetanoLopez.dbx not found');
     const api = await extension.activate();
     const env = devEnv(extension.extensionPath);
     const { store, manager } = api;
