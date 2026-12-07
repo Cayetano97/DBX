@@ -1,0 +1,208 @@
+/* The plan page builds on the table viewer's styles (toolbar, buttons, separators); this is what it adds. */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.dbx-p-summary {
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dbx-p-facts {
+  font-weight: 600;
+}
+.dbx-p-sql {
+  font-family: var(--vscode-editor-font-family, monospace);
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dbx-p-note {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--vscode-charts-blue);
+}
+.dbx-p-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.dbx-p-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+.dbx-p-tree {
+  padding: 4px 0;
+  outline-offset: -1px;
+  min-width: max-content;
+}
+.dbx-p-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 12px 0 calc(8px + var(--depth, 0) * 18px);
+  cursor: default;
+  white-space: nowrap;
+}
+.dbx-p-row[hidden] {
+  display: none;
+}
+.dbx-p-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.dbx-p-selected,
+.dbx-p-selected:hover {
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+.dbx-p-tree:focus .dbx-p-selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.dbx-p-toggle {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  cursor: pointer;
+}
+.dbx-p-leaf {
+  cursor: default;
+}
+.dbx-p-name {
+  font-weight: 600;
+}
+.dbx-p-target {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+.dbx-p-tree:focus .dbx-p-selected .dbx-p-target {
+  color: inherit;
+}
+.dbx-p-heat {
+  flex: none;
+  width: 90px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--vscode-panel-border);
+  overflow: hidden;
+  margin-left: auto;
+}
+.dbx-p-fill {
+  display: block;
+  height: 100%;
+  background: var(--vscode-charts-blue);
+}
+.dbx-p-hot {
+  background: var(--vscode-editorWarning-foreground);
+}
+.dbx-p-numbers {
+  flex: none;
+  width: 230px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-p-tree:focus .dbx-p-selected .dbx-p-numbers {
+  color: inherit;
+}
+.dbx-p-warn {
+  color: var(--vscode-editorWarning-foreground);
+}
+.dbx-p-detail {
+  flex: none;
+  width: 320px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-left: 1px solid var(--vscode-panel-border);
+  overflow: auto;
+}
+.dbx-p-detail[hidden],
+.dbx-p-raw[hidden],
+.dbx-p-tree[hidden] {
+  display: none;
+}
+.dbx-p-dname {
+  margin: 0 0 2px;
+  font-size: 1.1em;
+}
+.dbx-p-dtarget {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.dbx-p-facts-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 8px 0;
+}
+.dbx-p-facts-list dt {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-p-facts-list dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dbx-p-dlist {
+  margin: 8px 0;
+  padding-left: 16px;
+}
+.dbx-p-dlist li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+.dbx-p-dwarn {
+  margin-top: 8px;
+}
+.dbx-p-dwarnline {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--vscode-editorWarning-foreground);
+}
+.dbx-p-none {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-p-raw {
+  margin: 0;
+  padding: 10px 14px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  white-space: pre;
+  overflow: auto;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.dbx-p-status {
+  flex: none;
+  padding: 2px 12px;
+  color: var(--vscode-descriptionForeground);
+}
+@media (max-width: 800px) {
+  .dbx-p-detail {
+    width: 220px;
+  }
+  .dbx-p-numbers {
+    width: 150px;
+  }
+}
+@media (forced-colors: active) {
+  .dbx-p-fill,
+  .dbx-p-hot {
+    background: Highlight;
+  }
+  .dbx-p-heat {
+    border-color: CanvasText;
+  }
+}

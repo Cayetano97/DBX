@@ -1,0 +1,236 @@
+/* The chart of a result set. Colours are the themed ones only; a series is told apart by its class (a colour from the theme's own roles). */
+.dbx-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--vscode-editor-background);
+}
+.dbx-chart[hidden] {
+  display: none;
+}
+.dbx-chart-controls {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 14px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dbx-chart-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dbx-chart-label {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+.dbx-chart-select,
+.dbx-chart-number,
+.dbx-chart-text {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 2px;
+  padding: 2px 4px;
+  font: inherit;
+  max-width: 180px;
+}
+.dbx-chart-number {
+  width: 64px;
+}
+.dbx-chart-text {
+  width: 140px;
+}
+.dbx-chart-select:focus-visible,
+.dbx-chart-number:focus-visible,
+.dbx-chart-text:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.dbx-chart-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dbx-chart-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.dbx-chart-chip[aria-pressed='true'] {
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  border-color: transparent;
+}
+.dbx-chart-chip:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.dbx-chart-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+}
+.dbx-chart-stage {
+  flex: 1 1 auto;
+  min-height: 160px;
+  position: relative;
+  overflow: hidden;
+  outline-offset: -2px;
+}
+.dbx-chart-svg {
+  display: block;
+}
+.dbx-chart-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  padding: 3px 8px;
+  pointer-events: none;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 3px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  white-space: nowrap;
+}
+.dbx-chart-tip[hidden] {
+  display: none;
+}
+.dbx-chart-notes {
+  flex: none;
+  padding: 0 10px;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-chart-note {
+  padding: 1px 0;
+}
+.dbx-chart-actions {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.dbx-chart-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* what is drawn */
+.dbx-c-s0 { --c: var(--vscode-charts-blue); }
+.dbx-c-s1 { --c: var(--vscode-charts-orange); }
+.dbx-c-s2 { --c: var(--vscode-charts-green); }
+.dbx-c-s3 { --c: var(--vscode-charts-purple); }
+.dbx-c-s4 { --c: var(--vscode-charts-red); }
+.dbx-c-s5 { --c: var(--vscode-charts-yellow); }
+.dbx-c-s6 { --c: var(--vscode-textLink-foreground); }
+.dbx-c-alt { --o: 0.55; }
+.dbx-c-bar,
+.dbx-c-slice,
+.dbx-c-swatch,
+.dbx-c-dot {
+  fill: var(--c);
+  fill-opacity: var(--o, 1);
+}
+.dbx-c-slice {
+  stroke: var(--vscode-editor-background);
+  stroke-width: 1.5;
+}
+.dbx-c-bar:hover,
+.dbx-c-slice:hover {
+  stroke: var(--vscode-foreground);
+  stroke-width: 1.5;
+}
+.dbx-c-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-opacity: var(--o, 1);
+}
+.dbx-c-alt.dbx-c-line {
+  stroke-dasharray: 6 3;
+}
+.dbx-c-area {
+  fill: var(--c);
+  fill-opacity: 0.22;
+}
+.dbx-c-point {
+  fill: var(--c);
+  fill-opacity: 0.7;
+}
+.dbx-c-grid line {
+  stroke: var(--vscode-panel-border);
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+}
+.dbx-c-axis line,
+.dbx-c-zero {
+  stroke: var(--vscode-descriptionForeground);
+  stroke-width: 1;
+}
+.dbx-c-tick {
+  fill: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-font-family);
+  font-size: 11px;
+}
+.dbx-c-axis-title,
+.dbx-c-legend-text {
+  fill: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+}
+.dbx-c-axis-title {
+  fill: var(--vscode-descriptionForeground);
+}
+.dbx-c-title {
+  fill: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dbx-c-slice-label {
+  fill: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.dbx-c-empty {
+  fill: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+}
+.dbx-c-ring {
+  fill: none;
+  stroke: var(--vscode-focusBorder);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.dbx-chart-stage:not(:focus-visible) .dbx-c-ring {
+  display: none;
+}
+@media (forced-colors: active) {
+  .dbx-c-bar,
+  .dbx-c-slice,
+  .dbx-c-swatch,
+  .dbx-c-dot,
+  .dbx-c-point {
+    fill: Highlight;
+  }
+  .dbx-c-line {
+    stroke: Highlight;
+  }
+}

@@ -1,0 +1,116 @@
+/* The MongoDB collection viewer builds on the Redis pages' styles (which build on the table viewer's); this is what it adds. Colours are the themed ones only. */
+.dbx-mg-query {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dbx-mg-filter {
+  flex: 3 1 260px;
+}
+.dbx-mg-sort,
+.dbx-mg-projection {
+  flex: 1 1 140px;
+}
+.dbx-mg-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dbx-mg-ms {
+  margin-left: auto;
+}
+.dbx-mg-doc {
+  flex: none;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  padding: 4px 8px 6px;
+}
+.dbx-mg-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-mg-doc-head .dbx-rk-actions {
+  margin-left: auto;
+}
+.dbx-mg-id {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbx-mg-pre {
+  margin: 4px 0 0;
+  max-height: 340px;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.dbx-mg-edit {
+  min-height: 80px;
+  resize: vertical;
+}
+.dbx-mg-hint {
+  color: var(--vscode-descriptionForeground);
+  margin: 4px 0;
+}
+.dbx-mg-tablewrap {
+  overflow: auto;
+}
+.dbx-mg-row {
+  cursor: pointer;
+}
+.dbx-mg-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.dbx-mg-open {
+  background: var(--vscode-list-hoverBackground);
+}
+.dbx-mg-typed {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-mg-table td {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbx-mg-detail td {
+  max-width: none;
+  white-space: normal;
+  padding: 6px 8px;
+}
+.dbx-mg-insert,
+.dbx-mg-indexes {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.dbx-mg-h {
+  margin: 0;
+  font-size: 1em;
+}
+.dbx-mg-newindex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dbx-mg-keys {
+  flex: 1 1 200px;
+}
+.dbx-mg-options {
+  flex: 1 1 200px;
+}

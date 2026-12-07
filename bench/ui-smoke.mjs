@@ -1,0 +1,225 @@
+// Drives the real VS Code UI (Playwright + Electron) through the connection wizard and the object tree, taking screenshots.
+// Usage: node bench/ui-smoke.mjs [out=<dir>]   (needs the dbx-spike containers and a built extension)
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
+const root = fileURLToPath(new URL('..', import.meta.url));
+const shots = args.out ?? join(root, 'bench', 'results', 'ui');
+mkdirSync(shots, { recursive: true });
+const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+
+const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
+const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-'));
+const workspace = join(scratch, 'workspace');
+mkdirSync(workspace);
+// Custom dialogs live in the DOM, so Playwright can click their buttons (native ones would not be reachable).
+mkdirSync(join(scratch, 'user', 'User'), { recursive: true });
+writeFileSync(join(scratch, 'user', 'User', 'settings.json'), JSON.stringify({ 'window.dialogStyle': 'custom' }));
+
+// VS Code does not like Playwright's Electron launcher, so start it ourselves with a debugging port and attach over CDP.
+const port = 9333;
+const child = spawn(
+  executablePath,
+  [
+    workspace,
+    `--extensionDevelopmentPath=${root}`,
+    `--user-data-dir=${join(scratch, 'user')}`,
+    `--extensions-dir=${join(scratch, 'ext')}`,
+    '--disable-extensions',
+    '--disable-workspace-trust',
+    '--skip-welcome',
+    '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+    `--remote-debugging-port=${port}`,
+  ],
+  { stdio: 'ignore' },
+);
+const app = {
+  close: async () => {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  },
+};
+let browser;
+for (let i = 0; i < 60 && !browser; i++) {
+  try {
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+if (!browser) throw new Error('could not attach to VS Code');
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('workbench'));
+  if (!page) await new Promise((resolve) => setTimeout(resolve, 500));
+}
+if (!page) throw new Error('workbench window not found');
+await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
+
+const shot = async (name) => {
+  await page.waitForTimeout(400);
+  // (a picture is not worth the run: when the window does not draw one in time the checks go on)
+  await page.screenshot({ path: join(shots, `${name}.png`), timeout: 15_000 }).then(
+    () => console.log(`screenshot ${name}`),
+    (err) => console.log(`screenshot ${name} not taken: ${String(err.message).split('\n')[0]}`),
+  );
+};
+const palette = async (command) => {
+  await page.keyboard.press('F1');
+  await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.keyboard.type(command);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+};
+const quickInputTitle = async () => (await page.locator('.quick-input-titlebar .quick-input-title').first().textContent().catch(() => '')) ?? '';
+// Typing before the next step is on screen would land in the previous one, so wait for the step counter first.
+const waitStep = (n, total = 8) =>
+  page.waitForFunction(([step, of]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/${of})`), [n, total], { timeout: 15_000 });
+const answer = async (step, text, total = 8) => {
+  await waitStep(step, total);
+  await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(text);
+  await page.keyboard.press('Enter');
+};
+const accept = async (step, total = 8) => {
+  await waitStep(step, total);
+  await page.keyboard.press('Enter');
+};
+const proposed = () => page.locator('.quick-input-widget input').first().inputValue();
+
+try {
+  await palette('View: Show DBX');
+  await page.waitForSelector('text=No connections yet', { timeout: 20_000 });
+  await shot('01-welcome');
+
+  await page.getByRole('button', { name: 'Add Connection' }).or(page.getByText('Add Connection').first()).first().click();
+  await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  console.log('wizard title:', await quickInputTitle());
+  await shot('02-wizard-engine');
+  await page.keyboard.press('Enter'); // PostgreSQL
+  await answer(2, '127.0.0.1');
+  await waitStep(3);
+  await shot('03-wizard-port');
+  await answer(3, '55432');
+  await answer(4, 'dbx');
+  await answer(5, 'dbx');
+  await waitStep(6);
+  await page.keyboard.type(env.DBX_PG_PASSWORD);
+  await shot('04-wizard-password');
+  await page.keyboard.press('Enter');
+  await waitStep(7);
+  await shot('05-wizard-security');
+  await page.keyboard.press('Enter'); // No SSL
+  await waitStep(8);
+  await shot('06-wizard-name');
+  await answer(8, 'UI Postgres');
+  const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
+  const expand = async (text, next) => {
+    await row(text).click();
+    await page.keyboard.press('ArrowRight');
+    await row(next).waitFor({ timeout: 30_000 });
+  };
+  await row('UI Postgres').waitFor({ timeout: 30_000 });
+  await shot('07-connection-listed');
+
+  await expand('UI Postgres', 'public');
+  await shot('08-connected-schemas');
+  await expand('public', 'Tables');
+  await expand('Tables', 'bench_rows');
+  await expand('bench_rows', 'customer_id');
+  await shot('09-table-columns');
+  await row('bench_rows').click({ button: 'right' });
+  await page.waitForTimeout(400);
+  await shot('10-table-context-menu');
+  await page.keyboard.press('Escape');
+  await row('UI Postgres').click({ button: 'right' });
+  await page.waitForTimeout(400);
+  await shot('11-connection-context-menu');
+  await page.keyboard.press('Escape');
+  await row('UI Postgres').click();
+  await page.keyboard.press('ArrowLeft'); // collapse
+
+  // Scenario 2: SQL Server with the wrong password and a certificate nobody vouches for.
+  await palette('DBX: Add Connection');
+  await waitStep(1);
+  await page.keyboard.press('ArrowDown');
+  await shot('20-sql-engine');
+  await page.keyboard.press('Enter');
+  await answer(2, '127.0.0.1');
+  await waitStep(3);
+  const defaults = { port: await proposed() };
+  await answer(3, '41433');
+  await waitStep(4);
+  defaults.database = await proposed();
+  await answer(4, 'dbx');
+  await waitStep(5);
+  defaults.user = await proposed();
+  console.log('SQL Server defaults offered:', JSON.stringify(defaults));
+  if (defaults.port !== '1433' || defaults.database !== 'master' || defaults.user !== 'sa') throw new Error('engine defaults were not swapped');
+  await page.keyboard.press('Enter');
+  await waitStep(6);
+  await page.keyboard.type('wrong-password');
+  await page.keyboard.press('Enter');
+  await waitStep(7);
+  await shot('21-sql-security');
+  await page.keyboard.press('Enter'); // encrypt, verify certificate
+  await accept(8);
+  const dialog = page.locator('.monaco-dialog-box');
+  await dialog.waitFor({ timeout: 60_000 });
+  await shot('22-test-failed-certificate');
+  await page.getByRole('button', { name: 'Trust Certificate' }).click();
+  await page.waitForTimeout(500);
+  await dialog.waitFor({ timeout: 60_000 });
+  await page.waitForFunction(() => /Login failed/.test(document.querySelector('.monaco-dialog-box')?.textContent ?? ''), null, { timeout: 30_000 });
+  await shot('23-test-failed-auth');
+  await page.getByRole('button', { name: 'Save Anyway' }).click();
+  await row('(SQL Server)').waitFor({ timeout: 30_000 });
+  await expand('(SQL Server)', 'Login failed');
+  await shot('24-tree-error');
+  await row('(SQL Server)').click({ button: 'right' });
+  await page.waitForTimeout(700); // VS Code ignores clicks on a context menu that opened a moment ago
+  await page.getByRole('menuitem', { name: 'Edit Connection' }).click();
+  await waitStep(1, 7);
+  await shot('25-edit-prefilled');
+  for (const step of [1, 2, 3, 4]) await accept(step, 7);
+  await waitStep(5, 7);
+  await page.keyboard.type(env.DBX_MSSQL_PASSWORD);
+  await page.keyboard.press('Enter');
+  await waitStep(6, 7);
+  await shot('26-edit-security-keeps-trust');
+  await page.keyboard.press('Enter');
+  await accept(7, 7);
+  await row('(SQL Server)').click();
+  await page.keyboard.press('ArrowRight');
+  await row('dbo').waitFor({ timeout: 30_000 });
+  await shot('27-recovered');
+} catch (err) {
+  console.log('FAILED:', err.message);
+  await shot('zz-failure');
+  process.exitCode = 1;
+} finally {
+  await app.close().catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const settings = join(scratch, 'user', 'User', 'settings.json');
+  console.log('--- settings.json ---');
+  console.log(existsSync(settings) ? readFileSync(settings, 'utf8') : '(missing)');
+  const logs = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/DBX/.test(entry.name)) logs.push(full);
+    }
+  };
+  if (existsSync(join(scratch, 'user', 'logs'))) walk(join(scratch, 'user', 'logs'));
+  for (const file of logs) {
+    console.log(`--- ${file.split('logs')[1]} ---`);
+    console.log(readFileSync(file, 'utf8').split(/\r?\n/).slice(-30).join('\n'));
+  }
+}

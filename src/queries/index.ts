@@ -1,0 +1,253 @@
+// Saved queries: a view of a folder of .sql files (a folder of your choice, so it can be in a repository or synced), to keep the queries you
+// come back to, group them in folders and open them on the connection they were saved with.
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import type { ConnectionStore } from '../core/connectionStore.ts';
+import type { SqlDocuments } from '../sql/documents.ts';
+import { fileNameFor, freeName, nameProblem, readHeader, titleOf, withHeader } from './header.ts';
+
+export interface QueriesDeps {
+  store: ConnectionStore;
+  documents: SqlDocuments;
+  globalStorage: vscode.Uri;
+  log: vscode.LogOutputChannel;
+}
+
+interface Entry {
+  uri: vscode.Uri;
+  folder: boolean;
+  /** The connection the file names, read when the tree item is drawn. */
+  connection?: string;
+}
+
+const compare = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+class QueriesProvider implements vscode.TreeDataProvider<Entry>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<Entry | undefined>();
+  readonly onDidChangeTreeData = this.changed.event;
+  private watcher: vscode.FileSystemWatcher | undefined;
+  private readonly deps: QueriesDeps;
+  private rootUri: vscode.Uri | undefined;
+
+  constructor(deps: QueriesDeps) {
+    this.deps = deps;
+  }
+
+  /** Where the queries are kept: the setting, or a folder of the extension's own. */
+  async root(): Promise<vscode.Uri> {
+    const setting = vscode.workspace.getConfiguration('dbx').get<string>('savedQueries.folder', '').trim();
+    const folder = setting === '' ? vscode.Uri.joinPath(this.deps.globalStorage, 'queries') : vscode.Uri.file(setting.replace(/^~(?=[\\/])/, process.env.USERPROFILE ?? process.env.HOME ?? '~'));
+    if (this.rootUri?.fsPath !== folder.fsPath) {
+      this.rootUri = folder;
+      this.watcher?.dispose();
+      this.watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, '**/*'));
+      const refresh = (): void => this.changed.fire(undefined);
+      this.watcher.onDidCreate(refresh);
+      this.watcher.onDidDelete(refresh);
+      this.watcher.onDidChange(refresh);
+    }
+    await fs.mkdir(folder.fsPath, { recursive: true });
+    return folder;
+  }
+
+  refresh(): void {
+    this.changed.fire(undefined);
+  }
+
+  async getChildren(entry?: Entry): Promise<Entry[]> {
+    const dir = entry ? entry.uri : await this.root();
+    let items: import('node:fs').Dirent[];
+    try {
+      items = await fs.readdir(dir.fsPath, { withFileTypes: true });
+    } catch (err) {
+      this.deps.log.warn(`Saved queries: cannot read ${dir.fsPath}: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    }
+    const out: Entry[] = [];
+    for (const item of items) {
+      if (item.name.startsWith('.')) continue;
+      if (item.isDirectory()) out.push({ uri: vscode.Uri.joinPath(dir, item.name), folder: true });
+      else if (item.isFile() && /\.sql$/i.test(item.name)) out.push({ uri: vscode.Uri.joinPath(dir, item.name), folder: false });
+    }
+    out.sort((a, b) => (a.folder !== b.folder ? (a.folder ? -1 : 1) : compare(path.basename(a.uri.fsPath), path.basename(b.uri.fsPath))));
+    return out;
+  }
+
+  async getTreeItem(entry: Entry): Promise<vscode.TreeItem> {
+    const name = path.basename(entry.uri.fsPath);
+    if (entry.folder) {
+      const item = new vscode.TreeItem(name, vscode.TreeItemCollapsibleState.Collapsed);
+      item.contextValue = 'query.folder';
+      item.resourceUri = entry.uri;
+      item.iconPath = vscode.ThemeIcon.Folder;
+      return item;
+    }
+    const item = new vscode.TreeItem(name.replace(/\.sql$/i, ''), vscode.TreeItemCollapsibleState.None);
+    item.contextValue = 'query.file';
+    item.resourceUri = entry.uri;
+    item.iconPath = new vscode.ThemeIcon('file-code');
+    item.command = { command: 'dbx.queries.open', title: 'Open', arguments: [entry] };
+    try {
+      // only the first line is read: the connection is there
+      const handle = await fs.open(entry.uri.fsPath, 'r');
+      try {
+        const buffer = Buffer.alloc(512);
+        const { bytesRead } = await handle.read(buffer, 0, 512, 0);
+        const connection = readHeader(buffer.subarray(0, bytesRead).toString('utf8')).connection;
+        if (connection) {
+          item.description = connection;
+          item.tooltip = `${entry.uri.fsPath}\nOpens on ${connection}`;
+        } else item.tooltip = entry.uri.fsPath;
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      item.tooltip = entry.uri.fsPath;
+    }
+    return item;
+  }
+
+  dispose(): void {
+    this.watcher?.dispose();
+    this.changed.dispose();
+  }
+}
+
+export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
+  const provider = new QueriesProvider(deps);
+  const view = vscode.window.createTreeView('dbx.queries', { treeDataProvider: provider, showCollapseAll: true });
+
+  const uriOf = (arg: unknown): vscode.Uri | undefined => (arg && typeof arg === 'object' && 'uri' in arg ? (arg as Entry).uri : undefined);
+
+  /** The folders a new query can go in: the root and every folder under it. */
+  async function folders(root: vscode.Uri): Promise<{ label: string; uri: vscode.Uri }[]> {
+    const out: { label: string; uri: vscode.Uri }[] = [{ label: '(top level)', uri: root }];
+    const walk = async (dir: vscode.Uri, prefix: string): Promise<void> => {
+      for (const item of (await fs.readdir(dir.fsPath, { withFileTypes: true }).catch(() => [])).sort((a, b) => compare(a.name, b.name))) {
+        if (!item.isDirectory() || item.name.startsWith('.')) continue;
+        const child = vscode.Uri.joinPath(dir, item.name);
+        out.push({ label: `${prefix}${item.name}`, uri: child });
+        await walk(child, `${prefix}${item.name}/`);
+      }
+    };
+    await walk(root, '');
+    return out;
+  }
+
+  async function open(arg?: Entry): Promise<void> {
+    const uri = uriOf(arg);
+    if (!uri) return;
+    const doc = await vscode.workspace.openTextDocument(uri);
+    const wanted = readHeader(doc.getText()).connection;
+    if (wanted) {
+      const profile = deps.store.list().find((p) => p.name === wanted || p.id === wanted);
+      if (profile) deps.documents.bind(doc, profile.id);
+      else void vscode.window.showWarningMessage(`The connection "${wanted}" of this query is not in your connections: choose one to run it.`);
+    }
+    await vscode.window.showTextDocument(doc, { preview: false });
+  }
+
+  async function save(arg?: Entry): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return void vscode.window.showInformationMessage('Open the query you want to save in an editor first.');
+    const text = editor.selection.isEmpty ? editor.document.getText() : editor.document.getText(editor.selection);
+    if (text.trim() === '') return void vscode.window.showInformationMessage('There is nothing to save.');
+    const root = await provider.root();
+    let target = uriOf(arg) && arg?.folder ? arg.uri : undefined;
+    if (!target) {
+      const choices = await folders(root);
+      const picked = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, { placeHolder: 'Folder to save the query in' });
+      if (!picked) return;
+      target = picked.uri;
+    }
+    const name = await vscode.window.showInputBox({ title: 'Save query', prompt: 'Name of the query', value: titleOf(text), validateInput: (v) => nameProblem(v) });
+    if (name === undefined) return;
+    const existing = (await fs.readdir(target.fsPath).catch(() => [])) as string[];
+    const file = freeName(fileNameFor(name), existing);
+    const connection = deps.documents.connectionOf(editor.document)?.name;
+    const dest = vscode.Uri.joinPath(target, file);
+    await fs.writeFile(dest.fsPath, withHeader(text, connection), 'utf8');
+    provider.refresh();
+    const answer = await vscode.window.showInformationMessage(`Saved as ${file}${connection ? ` for ${connection}` : ''}.`, 'Open');
+    if (answer === 'Open') await open({ uri: dest, folder: false });
+  }
+
+  async function newFolder(arg?: Entry): Promise<void> {
+    const root = await provider.root();
+    const parent = arg?.folder ? arg.uri : root;
+    const name = await vscode.window.showInputBox({ title: 'New folder', prompt: 'Name of the folder', validateInput: (v) => nameProblem(v) });
+    if (name === undefined) return;
+    const dest = vscode.Uri.joinPath(parent, name.trim());
+    try {
+      await fs.mkdir(dest.fsPath);
+    } catch (err) {
+      return void vscode.window.showErrorMessage(`Could not create the folder: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    provider.refresh();
+  }
+
+  async function rename(arg?: Entry): Promise<void> {
+    const uri = uriOf(arg);
+    if (!uri || !arg) return;
+    const old = path.basename(uri.fsPath);
+    const name = await vscode.window.showInputBox({ title: 'Rename', prompt: 'New name', value: arg.folder ? old : old.replace(/\.sql$/i, ''), validateInput: (v) => nameProblem(v) });
+    if (name === undefined) return;
+    const next = vscode.Uri.joinPath(vscode.Uri.file(path.dirname(uri.fsPath)), arg.folder ? name.trim() : fileNameFor(name));
+    if (next.fsPath !== uri.fsPath) {
+      try {
+        await fs.access(next.fsPath);
+        return void vscode.window.showErrorMessage(`There is already something called ${path.basename(next.fsPath)} there.`);
+      } catch {
+        // free
+      }
+      await fs.rename(uri.fsPath, next.fsPath);
+    }
+    provider.refresh();
+  }
+
+  async function remove(arg?: Entry): Promise<void> {
+    const uri = uriOf(arg);
+    if (!uri || !arg) return;
+    const name = path.basename(uri.fsPath);
+    const answer = await vscode.window.showWarningMessage(`Delete ${arg.folder ? `the folder "${name}" and everything in it` : `"${name}"`}?`, { modal: true, detail: 'It goes to the trash.' }, 'Delete');
+    if (answer !== 'Delete') return;
+    await vscode.workspace.fs.delete(uri, { recursive: true, useTrash: true });
+    provider.refresh();
+  }
+
+  async function insert(arg?: Entry): Promise<void> {
+    const uri = uriOf(arg);
+    const editor = vscode.window.activeTextEditor;
+    if (!uri || arg?.folder) return;
+    if (!editor) return void vscode.window.showInformationMessage('Open an editor to insert the query into.');
+    const text = readHeader(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8')).body;
+    await editor.edit((edit) => edit.replace(editor.selection, text));
+  }
+
+  async function chooseFolder(): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, title: 'Folder for saved queries' });
+    if (!picked?.[0]) return;
+    await vscode.workspace.getConfiguration('dbx').update('savedQueries.folder', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+    provider.refresh();
+  }
+
+  async function reveal(arg?: Entry): Promise<void> {
+    await vscode.commands.executeCommand('revealFileInOS', uriOf(arg) ?? (await provider.root()));
+  }
+
+  return [
+    provider,
+    view,
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('dbx.savedQueries.folder') && provider.refresh()),
+    vscode.commands.registerCommand('dbx.queries.open', open),
+    vscode.commands.registerCommand('dbx.queries.save', save),
+    vscode.commands.registerCommand('dbx.queries.newFolder', newFolder),
+    vscode.commands.registerCommand('dbx.queries.rename', rename),
+    vscode.commands.registerCommand('dbx.queries.delete', remove),
+    vscode.commands.registerCommand('dbx.queries.insert', insert),
+    vscode.commands.registerCommand('dbx.queries.chooseFolder', chooseFolder),
+    vscode.commands.registerCommand('dbx.queries.reveal', reveal),
+    vscode.commands.registerCommand('dbx.queries.refresh', () => provider.refresh()),
+  ];
+}

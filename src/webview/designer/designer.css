@@ -1,0 +1,204 @@
+/* The table designer: a form over the toolbar and banner of the viewer's styles (../table/table.css). */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.dd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 16px 24px;
+}
+.dd-section {
+  margin: 14px 0 6px;
+}
+.dd-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.dd-heading > h2,
+.dd-section > h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+.dd-section > h2 {
+  margin-bottom: 6px;
+}
+.dd-sub {
+  margin: 10px 0 4px;
+  font-size: inherit;
+  font-weight: 600;
+}
+/* text for a screen reader that is not drawn */
+.dd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.dd-empty {
+  margin: 2px 0 6px;
+  color: var(--vscode-descriptionForeground);
+}
+.dd-table {
+  display: grid;
+  grid-template-columns: max-content minmax(120px, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+  max-width: 720px;
+}
+.dd-table label {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* the editable lists (columns, constraints, indexes) */
+.dd-grid {
+  border-collapse: collapse;
+  width: 100%;
+}
+.dd-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 2px 4px;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dd-grid td {
+  padding: 2px 3px;
+  vertical-align: middle;
+}
+.dd-grid tr.dd-new > td:first-child {
+  box-shadow: inset 3px 0 0 var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.dd-grid tr.dd-changed > td:first-child {
+  box-shadow: inset 3px 0 0 var(--vscode-gitDecoration-modifiedResourceForeground, var(--vscode-charts-blue));
+}
+.dd-grid td.dd-narrow,
+.dd-grid th.dd-narrow {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.dd-grid .dd-readonly {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+input[type='text'],
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+select {
+  padding: 0 2px;
+}
+input[type='text']:focus,
+select:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+input[type='text']:disabled,
+select:disabled {
+  opacity: 0.55;
+}
+input[type='text'].dd-code {
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+
+/* what the server said, and what is wrong with the table */
+.dd-problems {
+  margin: 0;
+  padding-left: 18px;
+}
+.dd-banner-error {
+  border-left-color: var(--vscode-errorForeground);
+  background: var(--vscode-inputValidation-errorBackground);
+}
+.dd-banner-warning {
+  border-left-color: var(--vscode-editorWarning-foreground);
+  background: var(--vscode-inputValidation-warningBackground);
+}
+.dd-banner-ok {
+  border-left-color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.dbx-banner.dd-multi {
+  align-items: flex-start;
+}
+
+/* the SQL that would run */
+.dd-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: text;
+}
+.dd-step {
+  border-left: 3px solid var(--vscode-panel-border);
+  padding-left: 8px;
+}
+.dd-step.dd-risky {
+  border-left-color: var(--vscode-editorWarning-foreground);
+}
+.dd-step.dd-failed {
+  border-left-color: var(--vscode-errorForeground);
+}
+.dd-note {
+  color: var(--vscode-descriptionForeground);
+}
+.dd-risk {
+  color: var(--vscode-editorWarning-foreground);
+}
+.dd-step pre {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 12px);
+}
+.dd-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* the columns need room for what is typed in them */
+.dd-columns td:nth-child(1) input {
+  min-width: 120px;
+}
+.dd-columns td:nth-child(2) input {
+  min-width: 180px;
+}
+.dd-columns td:nth-child(5) input {
+  min-width: 150px;
+}
+.dd-columns td:nth-child(6) select {
+  min-width: 104px;
+}

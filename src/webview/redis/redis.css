@@ -1,0 +1,217 @@
+/* The Redis key viewer and console build on the table viewer's styles (toolbar, buttons); this is what they add. Colours are the themed ones only. */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+#app.dbx-rk-busy {
+  cursor: progress;
+}
+.dbx-rk-input,
+.dbx-rk-inline,
+.dbx-rk-text,
+.dbx-rc-input {
+  box-sizing: border-box;
+  padding: 3px 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 2px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+.dbx-rk-input:focus,
+.dbx-rk-inline:focus,
+.dbx-rk-text:focus,
+.dbx-rc-input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.dbx-rk-search {
+  width: 170px;
+}
+.dbx-rk-meta {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: var(--vscode-descriptionForeground);
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dbx-rk-meta:empty {
+  display: none;
+}
+.dbx-rk-ttl {
+  width: 120px;
+}
+.dbx-rk-expiry {
+  color: var(--vscode-foreground);
+}
+.dbx-rk-notice {
+  flex: none;
+  padding: 4px 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-rk-notice:empty {
+  display: none;
+}
+.dbx-rk-error {
+  color: var(--vscode-errorForeground);
+}
+.dbx-rk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dbx-rk-text {
+  flex: 1 1 auto;
+  min-height: 160px;
+  width: 100%;
+  resize: none;
+  white-space: pre;
+}
+.dbx-rk-actions {
+  display: flex;
+  gap: 4px;
+}
+.dbx-rk-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.dbx-rk-add .dbx-rk-input {
+  flex: 1 1 160px;
+  min-width: 100px;
+}
+.dbx-rk-add .dbx-rk-score {
+  flex: 0 1 100px;
+}
+.dbx-rk-pairs {
+  resize: vertical;
+}
+.dbx-rk-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+.dbx-rk-table th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  padding: 3px 8px;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dbx-rk-table td {
+  padding: 2px 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  word-break: break-word;
+}
+.dbx-rk-table tbody tr:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.dbx-rk-actcol {
+  width: 1%;
+  white-space: nowrap;
+}
+.dbx-rk-actcol .dbx-tool {
+  opacity: 0.6;
+}
+tr:hover .dbx-rk-actcol .dbx-tool,
+.dbx-rk-actcol .dbx-tool:focus-visible {
+  opacity: 1;
+}
+.dbx-rk-cell {
+  white-space: pre-wrap;
+}
+.dbx-rk-bin {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+.dbx-rk-index,
+.dbx-rk-num {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-rk-pair {
+  display: inline-block;
+  padding: 0 4px;
+  margin: 1px 0;
+  border-radius: 3px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+.dbx-rk-inline {
+  width: 100%;
+  resize: vertical;
+}
+.dbx-rk-empty {
+  color: var(--vscode-descriptionForeground);
+  margin: 12px 0;
+}
+.dbx-rk-status {
+  flex: none;
+  padding: 2px 12px;
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid var(--vscode-panel-border);
+}
+
+/* console */
+.dbx-rc-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+.dbx-rc-note {
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 8px;
+}
+.dbx-rc-entry {
+  margin-bottom: 10px;
+}
+.dbx-rc-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.dbx-rc-prompt {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-rc-ms {
+  margin-left: auto;
+  font-weight: normal;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-rc-reply {
+  margin: 2px 0 0 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+}
+.dbx-rc-failed .dbx-rc-reply {
+  color: var(--vscode-errorForeground);
+}
+.dbx-rc-box {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.dbx-rc-input {
+  width: 100%;
+  resize: vertical;
+}

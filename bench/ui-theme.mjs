@@ -1,0 +1,334 @@
+// Drives the real VS Code UI over the color themes and the Pinned section of the tree.
+// Usage: node bench/ui-theme.mjs [out=<dir>] [pg=1]
+//   without pg=1 it needs nothing but a built extension (an offline connection is enough for the icons and the pages);
+//   with pg=1 it also needs the dbx-spike-pg container, and goes through pinning and unpinning a table.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { audit, describe } from './axe.mjs';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
+const root = fileURLToPath(new URL('..', import.meta.url));
+const shots = args.out ?? join(root, 'bench', 'results', 'ui-theme');
+mkdirSync(shots, { recursive: true });
+const withPg = args.pg === '1';
+const env = withPg ? Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) : {};
+
+const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
+const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+const scratch = mkdtempSync(join(tmpdir(), 'dbx-theme-'));
+const workspace = join(scratch, 'workspace');
+mkdirSync(workspace);
+const userDir = join(scratch, 'user', 'User');
+mkdirSync(userDir, { recursive: true });
+// the folder of custom themes of the extension (publisher.name of package.json), made before VS Code starts
+const themesDir = join(userDir, 'globalStorage', 'local.dbx', 'themes');
+mkdirSync(themesDir, { recursive: true });
+const mine = (background) => ({ name: 'Mine', theme: { background, text: '#f2f2f2', primary: '#ff8800' } });
+writeFileSync(join(themesDir, 'mine.json'), JSON.stringify(mine('#102030')));
+writeFileSync(
+  join(userDir, 'settings.json'),
+  JSON.stringify({
+    'window.dialogStyle': 'custom',
+    'workbench.colorTheme': 'Default Dark Modern',
+    'dbx.theme': 'tokyonight',
+    'dbx.connections': [{ name: 'Offline', engine: 'pg', host: '127.0.0.1', port: 1, database: 'x', user: 'u' }],
+  }),
+);
+
+const port = 9336;
+const child = spawn(
+  executablePath,
+  [
+    workspace,
+    `--extensionDevelopmentPath=${root}`,
+    `--user-data-dir=${join(scratch, 'user')}`,
+    `--extensions-dir=${join(scratch, 'ext')}`,
+    '--disable-extensions',
+    '--disable-workspace-trust',
+    '--skip-welcome',
+    '--skip-release-notes',
+    '--disable-features=CalculateNativeWinOcclusion',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+    `--remote-debugging-port=${port}`,
+  ],
+  { stdio: 'ignore' },
+);
+const stop = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+
+let browser;
+for (let i = 0; i < 60 && !browser; i++) {
+  try {
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+if (!browser) throw new Error('could not attach to VS Code');
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('workbench'));
+  if (!page) await new Promise((resolve) => setTimeout(resolve, 500));
+}
+if (!page) throw new Error('workbench window not found');
+await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failed++;
+};
+const shot = async (name) => {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(shots, `${name}.png`), timeout: 15_000 }).then(
+    () => console.log(`screenshot ${name}`),
+    (err) => console.log(`screenshot ${name} not taken: ${String(err.message).split('\n')[0]}`),
+  );
+};
+const palette = async (command) => {
+  // a fresh window sometimes ignores the first key it is given: ask again
+  for (let attempt = 0; attempt < 3; attempt++) {
+    // (and the keys of a webview that has the focus do not always reach the window: take the focus to the status bar first)
+    await page.locator('.part.statusbar').click({ position: { x: 700, y: 10 }, timeout: 3000 }).catch(() => {});
+    await page.keyboard.press('F1');
+    if (await page.waitForSelector('.quick-input-widget', { state: 'visible', timeout: 4000 }).then(() => true, () => false)) break;
+  }
+  await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.keyboard.type(command);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+};
+/** Runs a DBX command that opens a picker, types what filters it to one entry, and takes it. */
+const pick = async (command, entry) => {
+  await palette(command);
+  // the picker has its own title: until it shows, what is on screen is still the command palette and typing would go to it
+  const title = command.includes('Mode') ? 'DBX color theme mode' : 'DBX color theme';
+  await page.waitForFunction((t) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent === t, title, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  await page.keyboard.type(entry);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+};
+/** Takes an entry of the context menu that is open: points at it, waits until the menu has it selected, and presses Enter. */
+const menuItem = async (label) => {
+  const item = page.locator('.monaco-menu .action-label', { hasText: label }).first();
+  await item.hover();
+  await page.waitForFunction((el) => el.closest('.action-item')?.classList.contains('focused'), await item.elementHandle(), { timeout: 5000 }).catch(() => {});
+  await page.keyboard.press('Enter');
+};
+const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
+
+/** The page of the Results view: the frame that holds the page itself, not the one that holds the frame. */
+async function resultsFrame() {
+  for (let i = 0; i < 40; i++) {
+    for (const frame of page.frames()) {
+      if (!frame.url().startsWith('vscode-webview://')) continue;
+      try {
+        if ((await frame.locator('iframe#active-frame').count()) === 0 && (await frame.locator('.dbx-r-status').count()) > 0) return frame;
+      } catch {
+        // a frame that is being replaced
+      }
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error('the results page did not show up');
+}
+const pageColors = (frame) =>
+  frame.evaluate(() => {
+    const css = getComputedStyle(document.body);
+    return {
+      background: css.getPropertyValue('--vscode-editor-background').trim(),
+      button: css.getPropertyValue('--vscode-button-background').trim(),
+      painted: css.backgroundColor,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+      first: document.getElementById('dbx-theme') !== null,
+      adopted: document.adoptedStyleSheets.length,
+    };
+  });
+const rgb = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+const until = async (read, ok, ms = 8000) => {
+  const end = Date.now() + ms;
+  let value;
+  while (Date.now() < end) {
+    value = await read();
+    if (ok(value)) return value;
+    await page.waitForTimeout(200);
+  }
+  return value;
+};
+/** What the tree's icon of a row is drawn with: the image the row's icon asks for, decoded. */
+const iconOf = (text) =>
+  row(text).evaluate((el) => {
+    const node = el.querySelector('.custom-view-tree-node-item-icon');
+    if (!node) return { found: false };
+    const image = getComputedStyle(node).backgroundImage;
+    // the computed value is url("…") with the quotes inside escaped; the data of the image is what follows the first comma
+    const start = image.indexOf('data:image/svg+xml');
+    const end = image.lastIndexOf('")');
+    let svg = '';
+    if (start >= 0 && end > start) {
+      try {
+        svg = decodeURIComponent(image.slice(start, end).replaceAll('\\"', '"').split(',').slice(1).join(','));
+      } catch {
+        svg = image.slice(start, end);
+      }
+    }
+    return { found: true, image: image.slice(0, 60), svg };
+  });
+
+try {
+  await palette('View: Show DBX');
+  await row('Offline').waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+  await shot('01-tree-tokyonight');
+
+  // ---- the tree's icon is drawn in the theme's color ----
+  const icon = await iconOf('Offline');
+  check('the connection icon is an image drawn by DBX', icon.found && icon.svg.startsWith('<svg'), icon.image);
+  check('and it has the theme’s color (Tokyo Night’s muted text), not currentColor', icon.svg.includes('fill="#') && !icon.svg.includes('currentColor'), icon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
+
+  // ---- a page opens already in the theme ----
+  await palette('View: Show DBX Results');
+  let frame = await resultsFrame();
+  let now = await until(() => pageColors(frame), (c) => c.background !== '');
+  check('the results page has the theme’s background from its first paint (style in the page)', now.background === '#1a1b26' && now.first && now.adopted === 0, JSON.stringify(now));
+  check('and paints with it', now.painted === rgb('#1a1b26'), now.painted);
+  check('color-scheme follows the theme', now.scheme === 'dark', now.scheme);
+  await shot('02-results-tokyonight');
+
+  // ---- changing the theme changes an open page, with no reload ----
+  await pick('DBX: Select Color Theme…', 'Gruvbox');
+  now = await until(() => pageColors(frame), (c) => c.background === '#282828');
+  check('picking a theme recolors the open page', now.background === '#282828' && now.button === '#83a598', JSON.stringify(now));
+  check('by a stylesheet the page adopts (the first one is dropped)', now.adopted === 1 && !now.first, JSON.stringify(now));
+  const gruvIcon = await until(() => iconOf('Offline'), (i) => i.svg !== icon.svg);
+  check('and the tree icon changes color', gruvIcon.svg !== icon.svg && gruvIcon.svg.includes('fill="#'), gruvIcon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
+  await shot('03-gruvbox-dark');
+
+  await pick('DBX: Select Color Theme Mode…', 'Light');
+  now = await until(() => pageColors(frame), (c) => c.background === '#fbf1c7');
+  check('mode Light uses the theme’s light colors', now.background === '#fbf1c7' && now.scheme === 'light', JSON.stringify(now));
+  await shot('04-gruvbox-light');
+  const light = await audit(page);
+  check('the page has no accessibility finding in a light theme', light.length === 0, describe(light));
+
+  await pick('DBX: Select Color Theme Mode…', 'System');
+  now = await until(() => pageColors(frame), (c) => c.background === '#282828');
+  check('mode System follows the editor (a dark one here)', now.background === '#282828', JSON.stringify(now));
+
+  // ---- a theme with one mode gives it to both ----
+  await pick('DBX: Select Color Theme…', 'Monokai');
+  await pick('DBX: Select Color Theme Mode…', 'Light');
+  now = await until(() => pageColors(frame), (c) => c.background === '#272822');
+  check('a theme with one mode keeps it in the other', now.background === '#272822' && now.scheme === 'dark', JSON.stringify(now));
+  await pick('DBX: Select Color Theme Mode…', 'System');
+
+  // ---- every theme in the page: the colors it gets are the ones it says ----
+  for (const [name, background] of [['Dracula', '#282a36'], ['Nord', '#2e3440'], ['Catppuccin Macchiato', '#24273a'], ['Pine', '#191724']]) {
+    await pick('DBX: Select Color Theme…', name);
+    now = await until(() => pageColors(frame), (c) => c.background === background);
+    check(`${name} theme paints the page`, now.background === background, now.background);
+  }
+  const dark = await audit(page);
+  check('the page has no accessibility finding in a dark theme', dark.length === 0, describe(dark));
+
+  // ---- a custom theme, and editing it while it is on ----
+  await pick('DBX: Select Color Theme…', 'Mine');
+  now = await until(() => pageColors(frame), (c) => c.background === '#102030');
+  check('a theme of the custom folder can be picked', now.background === '#102030' && now.button === '#ff8800', JSON.stringify(now));
+  await shot('05-custom-theme');
+  writeFileSync(join(themesDir, 'mine.json'), JSON.stringify(mine('#203010')));
+  now = await until(() => pageColors(frame), (c) => c.background === '#203010', 12_000);
+  check('saving the file changes the page without a reload', now.background === '#203010', JSON.stringify(now));
+  writeFileSync(join(themesDir, 'broken.json'), '{ not json');
+  await page.waitForTimeout(1500);
+  now = await pageColors(frame);
+  check('a broken file next to it changes nothing', now.background === '#203010', JSON.stringify(now));
+
+  // ---- back to the editor's colors ----
+  await pick('DBX: Select Color Theme…', 'Editor colors');
+  now = await until(() => pageColors(frame), (c) => c.background !== '#203010');
+  check('"Editor colors" gives the page back to the editor’s theme', now.adopted === 0 && !now.first && now.background !== '#203010' && now.background !== '', JSON.stringify(now));
+  const plain = await until(() => iconOf('Offline'), (i) => i.found && i.svg === '');
+  check('and the tree its own icons', plain.svg === '', plain.image);
+  await shot('06-editor-colors');
+
+  if (withPg) {
+    await pinning();
+  }
+} catch (err) {
+  failed++;
+  console.log(`FAIL the run stopped: ${String(err.stack ?? err).split('\n').slice(0, 4).join(' | ')}`);
+  await shot('zz-failure');
+} finally {
+  console.log(failed === 0 ? 'ALL OK' : `${failed} FAILED`);
+  stop();
+  process.exitCode = failed === 0 ? 0 : 1;
+}
+
+// ---- pinning, against a real database ----
+async function pinning() {
+  const answer = async (step, text) => {
+    await page.waitForFunction(([n]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${n}/8)`), [step], { timeout: 15_000 });
+    await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 15_000 });
+  await palette('DBX: Add Connection');
+  await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.keyboard.press('Enter');
+  await answer(2, '127.0.0.1');
+  await answer(3, '55432');
+  await answer(4, 'dbx');
+  await answer(5, 'dbx');
+  await waitStep(6);
+  await page.keyboard.type(env.DBX_PG_PASSWORD);
+  await page.keyboard.press('Enter');
+  await waitStep(7);
+  await page.keyboard.press('Enter');
+  await answer(8, 'UI Postgres');
+  await row('UI Postgres').waitFor({ timeout: 30_000 });
+  const expand = async (text, next) => {
+    await row(text).click();
+    await page.keyboard.press('ArrowRight');
+    await row(next).waitFor({ timeout: 30_000 });
+  };
+  await expand('UI Postgres', 'public');
+  check('no Pinned section while nothing is pinned', (await page.locator('.sidebar .monaco-list-row', { hasText: 'Pinned' }).count()) === 0);
+  await expand('public', 'Tables');
+  await expand('Tables', 'bench_rows');
+  await row('bench_rows').click({ button: 'right' });
+  await page.waitForSelector('.context-view .action-label, .monaco-menu .action-label', { timeout: 10_000 });
+  const menu = (await page.locator('.monaco-menu .action-label').allTextContents()).map((t) => t.trim());
+  check('the context menu of a table offers Pin and not Unpin', menu.includes('Pin') && !menu.includes('Unpin'), menu.join(' | '));
+  await menuItem(/^Pin$/);
+  await row('Pinned').waitFor({ timeout: 10_000 });
+  const y = async (text) => (await row(text).boundingBox())?.y ?? -1;
+  const schemaRows = await page.locator('.sidebar .monaco-list-row', { hasText: /^public$/ }).count();
+  check('a Pinned section appears', (await row('Pinned').count()) === 1);
+  check('below the schemas', (await y('Pinned')) > (await y('public')), `${await y('Pinned')} vs ${await y('public')}`);
+  const pinnedRow = page.locator('.sidebar .monaco-list-row', { hasText: 'bench_rows' }).last();
+  await pinnedRow.waitFor({ timeout: 10_000 });
+  const text = (await pinnedRow.textContent()) ?? '';
+  check('it lists the table with its schema and size', text.includes('bench_rows') && text.includes('public') && /rows/.test(text), text.replace(/\s+/g, ' ').trim());
+  check('the section is open by itself', (await page.locator('.sidebar .monaco-list-row', { hasText: 'bench_rows' }).count()) === 2, `${schemaRows} schema rows`);
+  await shot('07-pinned');
+  await pinnedRow.click({ button: 'right' });
+  await page.waitForSelector('.monaco-menu .action-label', { timeout: 10_000 });
+  const pinnedMenu = (await page.locator('.monaco-menu .action-label').allTextContents()).map((t) => t.trim());
+  check('a pinned table offers Unpin, and still the rest (Open Table Data, Script as…)', pinnedMenu.includes('Unpin') && !pinnedMenu.includes('Pin') && pinnedMenu.includes('Open Table Data') && pinnedMenu.includes('Script as'), pinnedMenu.join(' | '));
+  await shot('08-pinned-menu');
+  await menuItem(/^Unpin$/);
+  await page.waitForFunction(() => ![...document.querySelectorAll('.sidebar .monaco-list-row')].some((r) => r.textContent.includes('Pinned')), null, { timeout: 10_000 });
+  check('unpinning the last one takes the section away', (await page.locator('.sidebar .monaco-list-row', { hasText: 'Pinned' }).count()) === 0);
+}

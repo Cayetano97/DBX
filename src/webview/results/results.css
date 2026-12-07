@@ -1,0 +1,150 @@
+/* The results page builds on the table viewer's styles (toolbar, banner, grid host, value panel, footer); this is what it adds. */
+.dbx-r-state {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dbx-r-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dbx-s-failed {
+  color: var(--vscode-errorForeground);
+}
+.dbx-s-done {
+  color: var(--vscode-testing-iconPassed, var(--vscode-foreground));
+}
+.dbx-s-cancelled {
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-title {
+  flex: 0 1 auto;
+  margin-left: 12px;
+}
+
+/* tabs */
+.dbx-tabs {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.dbx-tabs:empty {
+  display: none;
+}
+.dbx-tabbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--vscode-panelTitle-inactiveForeground, var(--vscode-descriptionForeground));
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dbx-tabbtn:hover {
+  color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground));
+}
+.dbx-tabbtn.dbx-active {
+  color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground));
+  border-bottom-color: var(--vscode-panelTitle-activeBorder, var(--vscode-focusBorder));
+}
+.dbx-tabbtn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.dbx-tabbtn.dbx-failed .dbx-tablabel {
+  color: var(--vscode-errorForeground);
+}
+.dbx-tabcount {
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+.dbx-tabcount:empty {
+  display: none;
+}
+
+/* messages */
+.dbx-messages {
+  position: absolute;
+  inset: 0 0 var(--dbx-peek, 0px) 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  user-select: text;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+.dbx-messages:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.dbx-m-stmt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.dbx-m-sql {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbx-m-ms {
+  margin-left: auto;
+  padding-left: 12px;
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
+}
+.dbx-m-failed .codicon {
+  color: var(--vscode-errorForeground);
+}
+.dbx-m-done .codicon {
+  color: var(--vscode-testing-iconPassed, var(--vscode-foreground));
+}
+.dbx-m-line {
+  display: flex;
+  gap: 6px;
+  padding: 1px 0 1px 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dbx-m-line .codicon {
+  flex: none;
+  margin-top: 2px;
+}
+.dbx-m-error {
+  color: var(--vscode-errorForeground);
+}
+.dbx-m-fact {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* footer */
+.dbx-foot-note {
+  color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
+}
+.dbx-foot-note:empty {
+  display: none;
+}

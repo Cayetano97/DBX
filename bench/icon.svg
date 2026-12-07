@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="52" fill="#0b6bcb"/>
+  <!-- a database: three stacked discs, flat and heavy enough to read at 16 px -->
+  <g fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="128" cy="72" rx="72" ry="26"/>
+    <path d="M56 72v56c0 14.4 32.2 26 72 26s72-11.6 72-26V72"/>
+    <path d="M56 128v56c0 14.4 32.2 26 72 26s72-11.6 72-26v-56"/>
+  </g>
+</svg>

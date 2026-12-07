@@ -1,0 +1,428 @@
+/* The export page: a tree of what to export on the left, the format, the data and the file on the right, and a footer with the summary. It sits
+   on the base styles of the viewer (../table/table.css) and takes every colour from the editor's theme (or the DBX theme that is on). */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ex-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.ex-head h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ex-sub {
+  color: var(--vscode-descriptionForeground);
+}
+.ex-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(260px, 5fr) minmax(320px, 6fr);
+}
+.ex-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ex-pane + .ex-pane {
+  border-left: 1px solid var(--vscode-panel-border);
+}
+.ex-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 4px;
+}
+.ex-pane-head h2,
+.ex-section > h2 {
+  margin: 0 auto 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+.ex-filterbox {
+  flex: none;
+  padding: 2px 12px 6px;
+}
+
+/* the tree */
+.ex-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 8px;
+}
+.ex-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+.ex-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.ex-schema {
+  font-weight: 600;
+}
+.ex-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ex-meta {
+  margin-left: auto;
+  padding-left: 12px;
+  flex: none;
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+}
+.ex-column .ex-name {
+  flex: 0 1 auto;
+}
+.ex-object:not(.ex-on) .ex-name {
+  color: var(--vscode-descriptionForeground);
+}
+.ex-twisty,
+.ex-twisty-space {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ex-twisty:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.ex-twisty-space {
+  cursor: default;
+}
+.ex-note {
+  color: var(--vscode-descriptionForeground);
+}
+.ex-note:hover {
+  background: transparent;
+}
+.ex-error,
+.ex-error .ex-twisty-space + span {
+  color: var(--vscode-errorForeground);
+}
+.ex-row .codicon {
+  flex: none;
+  color: inherit;
+}
+
+/* the options */
+.ex-right {
+  overflow: auto;
+  padding: 0 16px 12px;
+}
+.ex-form.ex-busy,
+.ex-tree.ex-busy {
+  opacity: 0.55;
+}
+.ex-section {
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ex-section > h2 {
+  margin-bottom: 2px;
+}
+.ex-formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+}
+.ex-format {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.ex-format:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.ex-format.ex-selected {
+  border-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-inactiveSelectionBackground, transparent);
+}
+.ex-format:focus-within {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.ex-format input {
+  grid-row: 1;
+  grid-column: 1;
+  margin: 2px 0 0;
+  accent-color: var(--vscode-button-background);
+}
+.ex-format-name {
+  grid-row: 1;
+  grid-column: 2;
+  font-weight: 600;
+}
+.ex-format-hint {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.ex-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ex-option input {
+  margin: 2px 0 0;
+  accent-color: var(--vscode-button-background);
+}
+.ex-check {
+  flex: none;
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+.ex-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ex-where {
+  display: flex;
+  gap: 6px;
+}
+.ex-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ex-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ex-field-label {
+  color: var(--vscode-descriptionForeground);
+}
+.ex-hint {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+input[type='text'],
+select {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+.ex-filter,
+.ex-path {
+  width: 100%;
+}
+.ex-path {
+  flex: 1 1 auto;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+.ex-short {
+  width: 140px;
+}
+input[type='text']:focus,
+select:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+input[type='text']:disabled,
+select:disabled {
+  opacity: 0.55;
+}
+
+/* buttons */
+.ex-button {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.ex-button:hover:not(:disabled) {
+  background: var(--vscode-list-hoverBackground);
+}
+.ex-primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.ex-primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.ex-button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+.ex-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ex-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.ex-link:hover {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: underline;
+}
+.ex-link:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* the footer, and the progress and the result over the form */
+.ex-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.ex-summary {
+  font-weight: 600;
+}
+.ex-problem {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--vscode-descriptionForeground);
+}
+.ex-problem.ex-warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+.ex-panel {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: text;
+}
+.ex-panel-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ex-bar {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--vscode-focusBorder);
+  background: color-mix(in srgb, var(--vscode-focusBorder) 25%, transparent);
+}
+.ex-bar-fill {
+  height: 100%;
+  background: var(--vscode-focusBorder);
+  transition: width 120ms linear;
+}
+.ex-bar.ex-indeterminate .ex-bar-fill {
+  width: 30%;
+  animation: ex-slide 1.2s ease-in-out infinite;
+}
+@keyframes ex-slide {
+  from {
+    margin-left: -30%;
+  }
+  to {
+    margin-left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-bar.ex-indeterminate .ex-bar-fill {
+    animation: none;
+    width: 100%;
+  }
+  .ex-bar-fill {
+    transition: none;
+  }
+}
+.ex-current,
+.ex-progress-line {
+  color: var(--vscode-descriptionForeground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-notes,
+.ex-files {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--vscode-descriptionForeground);
+}
+.ex-files {
+  list-style: none;
+  padding-left: 0;
+}
+.ex-files .ex-link {
+  font-family: var(--vscode-editor-font-family, monospace);
+  word-break: break-all;
+}
+.ex-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .ex-main {
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(280px, auto);
+    overflow: auto;
+  }
+  .ex-pane + .ex-pane {
+    border-left: 0;
+    border-top: 1px solid var(--vscode-panel-border);
+  }
+}
+
+/* (placed last so that they win over the rules above) */
+.ex-notes.ex-error {
+  color: var(--vscode-errorForeground);
+}
+.ex-panel > .ex-button {
+  align-self: flex-start;
+}

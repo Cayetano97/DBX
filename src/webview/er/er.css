@@ -1,0 +1,177 @@
+/* The ER page builds on the table viewer's styles (toolbar, buttons, separators); this is what it adds. Colours are the themed ones only. */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.dbx-er-search {
+  width: 150px;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 2px;
+}
+.dbx-er-select {
+  padding: 2px 4px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 2px;
+}
+.dbx-er-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background: var(--vscode-editor-background);
+  outline-offset: -2px;
+  touch-action: none;
+}
+.dbx-er-stage:active {
+  cursor: grabbing;
+}
+.dbx-er-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+.dbx-er-status {
+  flex: none;
+  padding: 2px 12px;
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.dbx-er-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* tables */
+.dbx-er-table {
+  cursor: pointer;
+}
+.dbx-er-box {
+  fill: var(--vscode-editorWidget-background);
+  stroke: var(--vscode-panel-border);
+  stroke-width: 1;
+}
+.dbx-er-external .dbx-er-box {
+  stroke-dasharray: 5 4;
+}
+.dbx-er-rule {
+  fill: none;
+  stroke: var(--vscode-panel-border);
+  stroke-width: 1;
+}
+.dbx-er-title {
+  fill: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dbx-er-col {
+  fill: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+}
+.dbx-er-col.dbx-er-notnull {
+  font-weight: 600;
+}
+.dbx-er-type {
+  fill: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+}
+.dbx-er-badge {
+  font-family: var(--vscode-font-family);
+  font-size: 9px;
+  font-weight: 700;
+}
+.dbx-er-pk {
+  fill: var(--vscode-editorWarning-foreground);
+}
+.dbx-er-fk {
+  fill: var(--vscode-charts-blue);
+}
+.dbx-er-table:hover .dbx-er-box {
+  stroke: var(--vscode-descriptionForeground);
+}
+.dbx-er-table:focus {
+  outline: none;
+}
+.dbx-er-table:focus-visible .dbx-er-box {
+  stroke: var(--vscode-focusBorder);
+  stroke-width: 2;
+}
+.dbx-er-selected .dbx-er-box {
+  stroke: var(--vscode-charts-blue);
+  stroke-width: 2;
+}
+.dbx-er-related .dbx-er-box,
+.dbx-er-found .dbx-er-box {
+  stroke: var(--vscode-charts-blue);
+}
+
+/* lines */
+.dbx-er-line {
+  fill: none;
+  stroke: var(--vscode-descriptionForeground);
+  stroke-width: 1.2;
+}
+.dbx-er-optional {
+  stroke-dasharray: 6 4;
+}
+.dbx-er-mark path {
+  fill: none;
+  stroke: var(--vscode-descriptionForeground);
+  stroke-width: 1.4;
+}
+.dbx-er-ring {
+  fill: var(--vscode-editor-background);
+  stroke: var(--vscode-descriptionForeground);
+  stroke-width: 1.4;
+}
+.dbx-er-on .dbx-er-line,
+.dbx-er-on .dbx-er-mark path,
+.dbx-er-on .dbx-er-ring {
+  stroke: var(--vscode-charts-blue);
+  stroke-width: 2;
+}
+
+/* what is not tied to the selection, or to the search, steps back */
+.dbx-er-focus .dbx-er-table {
+  opacity: 0.35;
+}
+.dbx-er-focus .dbx-er-table.dbx-er-selected,
+.dbx-er-focus .dbx-er-table.dbx-er-related,
+.dbx-er-focus .dbx-er-table.dbx-er-found {
+  opacity: 1;
+}
+.dbx-er-focus .dbx-er-edge {
+  opacity: 0.15;
+}
+.dbx-er-focus .dbx-er-edge.dbx-er-on {
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .dbx-er-box,
+  .dbx-er-line,
+  .dbx-er-mark path {
+    stroke: CanvasText;
+  }
+  .dbx-er-selected .dbx-er-box {
+    stroke: Highlight;
+    stroke-width: 3;
+  }
+}

@@ -1,0 +1,25 @@
+# What a hosted Windows runner can check without databases: types, build, unit tests, the package and what is inside it
+# (`node bench/ci.mjs profile=fast`). The suites that need the dev containers and a window of VS Code run on the developer's
+# machine: `npm run ci`.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node bench/ci.mjs profile=fast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbx-vsix
+          path: dist/dbx.vsix
+          if-no-files-found: error

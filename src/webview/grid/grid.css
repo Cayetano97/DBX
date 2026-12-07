@@ -1,0 +1,328 @@
+/* The containers that clip what is moved with transforms (the grid, its header and the rows) use overflow: clip: with hidden they
+   could still be scrolled by script, by the focus or by assistive technology, and the header would no longer be over its columns. */
+.dbx-grid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
+  outline: none;
+  user-select: none;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground);
+  font: var(--vscode-font-size, 13px) var(--vscode-font-family, system-ui, sans-serif);
+  --dbx-line: color-mix(in srgb, var(--vscode-panel-border, #808080) 55%, transparent);
+  /* Text that says less than the rest (row numbers, NULL, DEFAULT, deleted rows). The theme's own "description" colour is a
+     contrast of 4.5 to 1 on the editor's background and no more, which is not enough over a selected, edited or deleted row. */
+  --dbx-muted: color-mix(in srgb, var(--vscode-editor-foreground) 92%, var(--vscode-editor-background));
+}
+.dbx-grid:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.dbx-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  overflow: hidden;
+  overflow: clip;
+  box-sizing: border-box;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+.dbx-corner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border-right: 1px solid var(--vscode-panel-border);
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-head-clip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+.dbx-head-inner,
+.dbx-rows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.dbx-viewport {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: auto;
+}
+/* Sized by CSS, not from clientWidth/clientHeight: those are rounded, and a layer 0.4 px taller than a fractionally sized
+   viewport (VS Code at 125% zoom) overflows it, which brings scrollbars in, which shrinks the viewport, which takes them
+   out again, on every frame. */
+.dbx-layer {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
+}
+.dbx-spacer {
+  pointer-events: none;
+}
+.dbx-gutter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  overflow: hidden;
+  overflow: clip;
+  box-sizing: border-box;
+  background: var(--vscode-editorGutter-background, var(--vscode-editor-background));
+  border-right: 1px solid var(--vscode-panel-border);
+  cursor: default;
+}
+.dbx-clip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+.dbx-row,
+.dbx-grow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.dbx-row {
+  width: 100%;
+  contain: layout style paint;
+}
+.dbx-grow {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 10px;
+  text-align: right;
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--dbx-muted);
+}
+.dbx-grow.dbx-active-row {
+  color: var(--vscode-editorLineNumber-activeForeground, var(--vscode-editor-foreground));
+}
+.dbx-row:hover,
+.dbx-grow:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.dbx-row.dbx-sel,
+.dbx-grow.dbx-sel {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+}
+.dbx-grid:focus-within .dbx-row.dbx-sel,
+.dbx-grid:focus-within .dbx-grow.dbx-sel {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+}
+/* the muted text is for the editor's background: over a selection it is the selection's own colour (the italics still say NULL) */
+.dbx-row.dbx-sel .dbx-cell.dbx-null,
+.dbx-row.dbx-sel .dbx-cell.dbx-default {
+  color: inherit;
+}
+.dbx-hcell,
+.dbx-cell {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.dbx-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The header cell does not clip: the resize handle straddles its right edge and must stay whole to be easy to grab. */
+.dbx-hcell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  border-right: 1px solid var(--vscode-panel-border);
+}
+.dbx-hcell.dbx-r {
+  justify-content: flex-end;
+}
+.dbx-hname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a header can be clicked (to sort) and dragged (to move the column) */
+.dbx-hcell {
+  cursor: default;
+  user-select: none;
+}
+.dbx-hcell:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.dbx-sortmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--vscode-foreground);
+}
+.dbx-sortmark .codicon {
+  font-size: 13px;
+}
+.dbx-hcell.dbx-moving {
+  opacity: 0.55;
+}
+.dbx-dropmark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  z-index: 3;
+  background: var(--vscode-focusBorder);
+  pointer-events: none;
+}
+.dbx-key {
+  flex: none;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.dbx-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 7px;
+  z-index: 1;
+  cursor: col-resize;
+}
+.dbx-resize:hover,
+.dbx-resize.dbx-resizing {
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+}
+.dbx-cell {
+  border-right: 1px solid var(--dbx-line);
+}
+.dbx-cell.dbx-r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dbx-null {
+  font-style: italic;
+  color: var(--dbx-muted);
+}
+.dbx-loading {
+  background: linear-gradient(90deg, transparent 8px, var(--dbx-line) 8px, var(--dbx-line) 60%, transparent 60%) no-repeat center / 100% 40%;
+}
+.dbx-active {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--vscode-focusBorder) 16%, transparent);
+}
+body.vscode-high-contrast .dbx-cell,
+body.vscode-high-contrast .dbx-hcell,
+body.vscode-high-contrast .dbx-gutter,
+body.vscode-high-contrast .dbx-corner {
+  border-color: var(--vscode-contrastBorder, currentColor);
+}
+body.vscode-high-contrast .dbx-active {
+  outline-width: 2px;
+}
+
+/* pending changes: an edited cell, a deleted row, a new row, a row the last save could not write */
+.dbx-cell.dbx-edited {
+  background: color-mix(in srgb, var(--vscode-editorGutter-modifiedBackground, #1b81a8) 28%, transparent);
+  box-shadow: inset 3px 0 0 var(--vscode-editorGutter-modifiedBackground, #1b81a8);
+}
+.dbx-cell.dbx-default {
+  font-style: italic;
+  color: var(--dbx-muted);
+}
+.dbx-row.dbx-deleted,
+.dbx-grow.dbx-deleted {
+  background: var(--vscode-diffEditor-removedLineBackground, color-mix(in srgb, #f14c4c 22%, transparent));
+}
+.dbx-row.dbx-deleted .dbx-cell {
+  text-decoration: line-through;
+  color: var(--dbx-muted);
+}
+.dbx-row.dbx-inserted,
+.dbx-grow.dbx-inserted {
+  background: var(--vscode-diffEditor-insertedLineBackground, color-mix(in srgb, #28a745 18%, transparent));
+}
+.dbx-grow.dbx-inserted {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-editorGutter-addedBackground));
+  font-weight: 700;
+}
+.dbx-row.dbx-problem {
+  outline: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+  outline-offset: -1px;
+}
+.dbx-grow.dbx-problem {
+  color: var(--vscode-errorForeground);
+  font-weight: 700;
+}
+.dbx-grow.dbx-problem::before {
+  content: '!';
+  margin-right: 6px;
+}
+body.vscode-high-contrast .dbx-cell.dbx-edited {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, currentColor);
+  outline-offset: -2px;
+}
+
+/* the editor over a cell (in a row and a cell of its own, for the sake of the accessibility tree: no box of its own) */
+.dbx-editing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.dbx-editor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid var(--vscode-focusBorder);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  user-select: text;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+.dbx-editor[aria-invalid='true'] {
+  border-color: var(--vscode-inputValidation-errorBorder, #be1100);
+  background: var(--vscode-inputValidation-errorBackground, var(--vscode-input-background));
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid bench</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --vscode-editor-background: #1e1e1e;
+    --vscode-editor-foreground: #cccccc;
+    --vscode-font-family: 'Segoe UI', system-ui, sans-serif;
+    --vscode-font-size: 13px;
+    --vscode-panel-border: #3c3c3c;
+    --vscode-focusBorder: #007fd4;
+    --vscode-list-hoverBackground: #2a2d2e;
+    --vscode-list-activeSelectionBackground: #04395e;
+    --vscode-descriptionForeground: #9d9d9d;
+    --vscode-editorWidget-background: #252526;
+  }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--vscode-editor-background); color: var(--vscode-editor-foreground); font: 13px var(--vscode-font-family); }
+  #bar { height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--vscode-panel-border); }
+  #host { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; }
+  #out { position: fixed; right: 8px; bottom: 8px; max-width: 50vw; max-height: 45vh; overflow: auto; margin: 0; padding: 8px; background: #000d; font: 11px/1.3 monospace; display: none; z-index: 10; }
+</style>
+<link id="css" rel="stylesheet">
+</head>
+<body>
+<div id="bar"><b id="title"></b><span id="status">idle</span></div>
+<div id="host"></div>
+<pre id="out"></pre>
+<script>
+  const grid = new URLSearchParams(location.search).get('grid') || 'custom';
+  document.getElementById('css').href = '/dist/webview/bench-' + grid + '.css';
+  const script = document.createElement('script');
+  script.src = '/dist/webview/bench-' + grid + '.js';
+  document.body.append(script);
+</script>
+</body>
+</html>

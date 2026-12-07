@@ -1,0 +1,183 @@
+name: dbx-spike
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: dbx-spike-pg
+    environment:
+      POSTGRES_USER: dbx
+      POSTGRES_PASSWORD: ${DBX_PG_PASSWORD:?copy dev/.env.example to dev/.env}
+      POSTGRES_DB: dbx
+    ports:
+      - "127.0.0.1:55432:5432"
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "max_wal_size=8GB", "-c", "checkpoint_timeout=30min"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbx -d dbx"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  mssql:
+    profiles: ["mssql"]
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: dbx-spike-mssql
+    environment:
+      # SQL Server refuses to start unless DBX_ACCEPT_EULA=Y is set in dev/.env.
+      ACCEPT_EULA: ${DBX_ACCEPT_EULA:-N}
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DBX_MSSQL_PASSWORD:?copy dev/.env.example to dev/.env}
+      MSSQL_MEMORY_LIMIT_MB: "3072"
+    ports:
+      - "127.0.0.1:41433:1433"
+    volumes:
+      - mssqldata:/var/opt/mssql
+
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    container_name: dbx-spike-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DBX_MYSQL_PASSWORD:?copy dev/.env.example to dev/.env}
+      MYSQL_DATABASE: dbx
+    ports:
+      - "127.0.0.1:43306:3306"
+    command: ["mysqld", "--local-infile=0", "--innodb-buffer-pool-size=512M"]
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mariadb:
+    profiles: ["mariadb"]
+    image: mariadb:11.4
+    container_name: dbx-spike-mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DBX_MYSQL_PASSWORD:?copy dev/.env.example to dev/.env}
+      MARIADB_DATABASE: dbx
+    ports:
+      - "127.0.0.1:43307:3306"
+    command: ["mariadbd", "--innodb-buffer-pool-size=512M"]
+    volumes:
+      - mariadbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mysql80:
+    profiles: ["legacy"]
+    image: mysql:8.0
+    container_name: dbx-spike-mysql80
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DBX_MYSQL_PASSWORD:?copy dev/.env.example to dev/.env}
+      MYSQL_DATABASE: dbx
+    ports:
+      - "127.0.0.1:43308:3306"
+    command: ["mysqld", "--local-infile=0", "--innodb-buffer-pool-size=512M"]
+    volumes:
+      - mysql80data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mariadb1011:
+    profiles: ["legacy"]
+    image: mariadb:10.11
+    container_name: dbx-spike-mariadb1011
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DBX_MYSQL_PASSWORD:?copy dev/.env.example to dev/.env}
+      MARIADB_DATABASE: dbx
+    ports:
+      - "127.0.0.1:43309:3306"
+    command: ["mariadbd", "--innodb-buffer-pool-size=512M"]
+    volumes:
+      - mariadb1011data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  oracle:
+    profiles: ["oracle"]
+    # Oracle Database Free (community image, Oracle Free Use Terms and Conditions). The service name is FREEPDB1; the user is dbx.
+    image: gvenzl/oracle-free:23-slim-faststart
+    container_name: dbx-spike-oracle
+    environment:
+      ORACLE_PASSWORD: ${DBX_ORACLE_PASSWORD:?copy dev/.env.example to dev/.env}
+      APP_USER: dbx
+      APP_USER_PASSWORD: ${DBX_ORACLE_PASSWORD:?copy dev/.env.example to dev/.env}
+    ports:
+      - "127.0.0.1:41521:1521"
+    volumes:
+      - oracledata:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  oracle21:
+    profiles: ["legacy"]
+    # Oracle Database XE 21c (an older server than the 23ai of the `oracle` profile; the service is XEPDB1).
+    image: gvenzl/oracle-xe:21-slim-faststart
+    container_name: dbx-spike-oracle21
+    environment:
+      ORACLE_PASSWORD: ${DBX_ORACLE_PASSWORD:?copy dev/.env.example to dev/.env}
+      APP_USER: dbx
+      APP_USER_PASSWORD: ${DBX_ORACLE_PASSWORD:?copy dev/.env.example to dev/.env}
+    ports:
+      - "127.0.0.1:41522:1521"
+    volumes:
+      - oracle21data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  redis:
+    profiles: ["redis"]
+    image: redis:7
+    container_name: dbx-spike-redis
+    command: ["redis-server", "--requirepass", "${DBX_REDIS_PASSWORD:?copy dev/.env.example to dev/.env}", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:46379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -E \"PONG|NOAUTH\""]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  mongodb:
+    profiles: ["mongodb"]
+    image: mongo:7
+    container_name: dbx-spike-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: dbx
+      MONGO_INITDB_ROOT_PASSWORD: ${DBX_MONGO_PASSWORD:?copy dev/.env.example to dev/.env}
+    ports:
+      - "127.0.0.1:47017:27017"
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' -u dbx -p \"$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin | grep 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+volumes:
+  pgdata:
+  mssqldata:
+  mysqldata:
+  mariadbdata:
+  mysql80data:
+  mariadb1011data:
+  oracledata:
+  oracle21data:
