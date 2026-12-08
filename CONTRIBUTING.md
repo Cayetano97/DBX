@@ -62,6 +62,7 @@ It writes `dist/dbx.vsix` and copies it to `./dbx.vsix`. The file is git-ignored
 | `src/` | Extension source: core, explorer, SQL, DDL, webview and worker |
 | `test/` | Unit tests; `test/db/` holds the engine tests |
 | `bench/` | Integration, UI and accessibility tests, benchmarks and CI scripts |
+| `docs/` | Screenshots used by the README; they are not packaged in the VSIX |
 | `dev/` | Docker setup and seed data for the test databases |
 | `media/` | Icons and the extension's icon |
 

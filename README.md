@@ -10,6 +10,15 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](https://github.com/Cayetano97/DBX/blob/main/LICENSE)
 [![VS Code 1.105+](https://img.shields.io/badge/VS%20Code-1.105%2B-007ACC?logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
 
+
+![The table viewer: rows read in windows, edited in place](docs/screenshots/table.png)
+
+![The SQL editor: a query and its results](docs/screenshots/sql.png)
+
+![The ER diagram: tables, keys and relations](docs/screenshots/er.png)
+
+![The settings: every DBX option, with the theme picker open](docs/screenshots/settings.png)
+
 ## Features
 
 - **Connections.** Add, edit and remove connections from the DBX view, or paste a connection string. Passwords go to the system keychain, never to settings.
@@ -26,15 +35,6 @@
 - **Redis and MongoDB.** Browse keys and collections, view and edit values and documents, and use a console that reads commands as data, with read-only and ask-before-changing guards.
 - **MCP server for AI clients.** Off by default: it lets Claude Code or another MCP client read the catalog and run read-only SELECTs on the connections you choose, behind a token and on 127.0.0.1 only.
 
-## Screenshots
-
-![The SQL editor and its results](https://raw.githubusercontent.com/Cayetano97/DBX/main/docs/screenshots/sql.png)
-
-*Run a query; rows stream into the results grid.*
-
-![The ER diagram of a schema](https://raw.githubusercontent.com/Cayetano97/DBX/main/docs/screenshots/er.png)
-
-*Draw a schema's tables, keys and foreign keys.*
 
 ## Supported databases
 
