@@ -1,6 +1,14 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Cayetano97/DBX/main/media/icon.png" alt="DBX logo" width="128" />
+</p>
+
 # DBX
 
 **Fast data browser and editor for VS Code.** Connect to PostgreSQL, SQL Server, MySQL / MariaDB, SQLite, Oracle, Redis and MongoDB, browse their objects, open tables with millions of rows, edit data, run queries and design tables without leaving the editor.
+
+[![CI](https://github.com/Cayetano97/DBX/actions/workflows/ci.yml/badge.svg)](https://github.com/Cayetano97/DBX/actions/workflows/ci.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](https://github.com/Cayetano97/DBX/blob/main/LICENSE)
+[![VS Code 1.105+](https://img.shields.io/badge/VS%20Code-1.105%2B-007ACC?logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
 
 ## Features
 
@@ -17,6 +25,16 @@
 - **ER diagrams.** Draw the tables of a schema with their keys and the foreign keys between them; save as SVG or copy as Mermaid.
 - **Redis and MongoDB.** Browse keys and collections, view and edit values and documents, and use a console that reads commands as data, with read-only and ask-before-changing guards.
 - **MCP server for AI clients.** Off by default: it lets Claude Code or another MCP client read the catalog and run read-only SELECTs on the connections you choose, behind a token and on 127.0.0.1 only.
+
+## Screenshots
+
+![The SQL editor and its results](https://raw.githubusercontent.com/Cayetano97/DBX/main/docs/screenshots/sql.png)
+
+*Run a query; rows stream into the results grid.*
+
+![The ER diagram of a schema](https://raw.githubusercontent.com/Cayetano97/DBX/main/docs/screenshots/er.png)
+
+*Draw a schema's tables, keys and foreign keys.*
 
 ## Supported databases
 

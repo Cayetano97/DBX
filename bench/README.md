@@ -1,4 +1,6 @@
-# Phase 0 spike: how to reproduce
+# Tests, benchmarks and the development databases
+
+`bench/` is the test harness: the integration, UI and accessibility suites, the benchmarks and the CI scripts. Nothing here is shipped in the VSIX.
 
 Requires Node 24, Docker and the VS Code installed locally. Test databases use their own containers (`dbx-spike-pg`, `dbx-spike-mssql`) on `127.0.0.1:55432` and `127.0.0.1:41433`, so existing instances are left alone.
 
@@ -101,6 +103,7 @@ Phase 7 (polish) needs the same databases and nothing else of its own: `ui-a11y`
 | `npm run test:vsix` (`node bench/ui-vsix.mjs [vsix=<file>]`) | installs the package in a clean profile with VS Code's own command line and uses it with nothing of the source tree around (12 checks): the first connection, the viewer, the results, a suggestion, the designer; then opens the same profile on a folder whose settings bring connections of their own and sees that they are not believed and that the saved password is not sent to the folder's server (a server of its own is listening) |
 | `npm run ci:fast` / `npm run ci` (`node bench/ci.mjs [profile=fast\|full] [only=a,b] [skip=a,b] [keep=1] [bail=1]`) | `fast` needs no database server: types, build, unit tests, the SQLite driver, package and what is inside it. `full` also starts the databases if they are down (and stops them again if it started them, unless `keep=1`; the big table is read once, because a database that has just started takes too long for the first deep jump of the viewer), and runs the databases' tests, the seven integration suites and the nine UI scripts (25 steps; the minutes are in the last run's `ci.json`). What each step printed is in `bench/results/ci/<step>.log` and the summary in `bench/results/ci.json`; a suite that cannot start does not pass with the result file of the last run (it is deleted first) |
 | `node bench/make-icon.mjs` | draws `media/icon.png` from `bench/icon.svg` with the Edge on the machine |
+| `node bench/make-screenshots.mjs [out=<dir>]` | draws the README screenshots (`docs/screenshots`) from a SQLite database it makes: no server and no Docker |
 
 Benchmarks (results land in `bench/results/*.json`):
 
