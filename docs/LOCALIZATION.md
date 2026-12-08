@@ -1,7 +1,7 @@
 # Localization
 
 DBX speaks English by default and is translated into German, Italian, French,
-Russian, Simplified Chinese, Japanese and Korean. The language is never chosen
+Spanish, Russian, Simplified Chinese, Japanese and Korean. The language is never chosen
 by DBX: it follows VS Code's display language, and anything a language does not
 translate stays in English.
 
@@ -34,9 +34,9 @@ unsupported language, or one missing message all end in the English text.
 | Message box helpers | `src/ui/messages.ts` |
 | Tests | `test/i18n.test.ts` |
 
-The locales are VS Code's names: `de`, `it`, `fr`, `ru`, `zh-cn`, `ja`, `ko`.
-Spanish, Portuguese and the rest of VS Code's languages fall back to English
-until their files exist; adding one is only adding two files (see below).
+The locales are VS Code's names: `de`, `it`, `fr`, `es`, `ru`, `zh-cn`, `ja`, `ko`.
+Portuguese and the rest of VS Code's languages fall back to English until
+their files exist; adding one is only adding two files (see below).
 
 ## Writing a string
 

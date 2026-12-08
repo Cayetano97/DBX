@@ -8,7 +8,7 @@ const read = (file: string): Record<string, string> => JSON.parse(readFileSync(j
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { l10n?: string; contributes?: unknown };
 
 /** The languages DBX is translated to (VS Code's names for them). */
-const LOCALES = ['de', 'it', 'fr', 'ru', 'zh-cn', 'ja', 'ko'];
+const LOCALES = ['de', 'it', 'fr', 'es', 'ru', 'zh-cn', 'ja', 'ko'];
 
 /** Every %key% the manifest asks for, wherever it is in package.json. */
 function manifestKeys(value: unknown, found = new Set<string>()): Set<string> {
@@ -72,7 +72,7 @@ test('each language really translates, and one without files falls back to Engli
     tried.push(`${locale}: ${shown}`);
     assert.notEqual(shown, 'Cancel', `${locale} does not translate "Cancel"`);
   }
-  // A language DBX has no files for (Spanish, say) is not guessed from a neighbour: English is used.
+  // A language DBX has no files for (Portuguese, say) is not guessed from a neighbour: English is used.
   (globalThis as any).window = { __dbxL10n: {} };
   assert.equal(t('Cancel'), 'Cancel');
   delete (globalThis as any).window;
