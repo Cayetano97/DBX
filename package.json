@@ -1,8 +1,8 @@
 {
   "name": "dbx",
-  "displayName": "DBX",
-  "description": "Fast data browser and editor for PostgreSQL, SQL Server, MySQL / MariaDB, SQLite, Oracle, Redis and MongoDB",
-  "version": "0.1.0",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.1",
   "publisher": "CayetanoLopez",
   "license": "GPL-3.0-only",
   "repository": {
@@ -40,6 +40,7 @@
     "virtualWorkspaces": true
   },
   "main": "./dist/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [
     "onLanguage:sql"
   ],
@@ -55,7 +56,7 @@
       "panel": [
         {
           "id": "dbx-results",
-          "title": "DBX Results",
+          "title": "%viewContainer.results.title%",
           "icon": "media/dbx.svg"
         }
       ]
@@ -65,20 +66,20 @@
         {
           "type": "webview",
           "id": "dbx.results",
-          "name": "Results",
+          "name": "%view.results.name%",
           "icon": "media/dbx.svg"
         }
       ],
       "dbx": [
         {
           "id": "dbx.connections",
-          "name": "Connections",
+          "name": "%view.connections.name%",
           "icon": "media/dbx.svg",
           "contextualTitle": "DBX"
         },
         {
           "id": "dbx.queries",
-          "name": "Saved Queries",
+          "name": "%view.queries.name%",
           "icon": "media/dbx.svg",
           "contextualTitle": "DBX",
           "visibility": "collapsed"
@@ -88,7 +89,7 @@
     "customEditors": [
       {
         "viewType": "dbx.tableViewer",
-        "displayName": "DBX Table Viewer",
+        "displayName": "%editor.table.displayName%",
         "priority": "option",
         "selector": [
           {
@@ -100,218 +101,218 @@
     "viewsWelcome": [
       {
         "view": "dbx.connections",
-        "contents": "No connections yet.\n[Add Connection](command:dbx.connection.add)\n[Add from a Connection String](command:dbx.connection.addFromUrl)\n[Add Redis Connection](command:dbx.redis.add)\n[Add MongoDB Connection](command:dbx.mongo.add)\nConnections are saved in your user settings (dbx.connections). Passwords go to the system keychain."
+        "contents": "%welcome.connections%"
       },
       {
         "view": "dbx.queries",
-        "contents": "No saved queries yet.\n[Save the Query in the Editor](command:dbx.queries.save)\nThey are .sql files in a folder you can choose (dbx.savedQueries.folder), so they can live in a repository.\n[Choose Folder](command:dbx.queries.chooseFolder)"
+        "contents": "%welcome.queries%"
       }
     ],
     "submenus": [
       {
         "id": "dbx.scriptAs",
-        "label": "Script as"
+        "label": "%submenu.scriptAs.label%"
       }
     ],
     "commands": [
       {
         "command": "dbx.connection.add",
-        "title": "Add Connection",
+        "title": "%command.dbx.connection.add.title%",
         "category": "DBX",
         "icon": "$(add)"
       },
       {
         "command": "dbx.connection.addFromUrl",
-        "title": "Add Connection from Connection String…",
+        "title": "%command.dbx.connection.addFromUrl.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.connection.editJson",
-        "title": "Edit Connections in settings.json",
+        "title": "%command.dbx.connection.editJson.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.connection.edit",
-        "title": "Edit Connection",
+        "title": "%command.dbx.connection.edit.title%",
         "category": "DBX",
         "icon": "$(edit)"
       },
       {
         "command": "dbx.connection.changeDatabase",
-        "title": "Change Database…",
+        "title": "%command.dbx.connection.changeDatabase.title%",
         "category": "DBX",
         "icon": "$(database)"
       },
       {
         "command": "dbx.connection.remove",
-        "title": "Remove Connection",
+        "title": "%command.dbx.connection.remove.title%",
         "category": "DBX",
         "icon": "$(trash)"
       },
       {
         "command": "dbx.connection.connect",
-        "title": "Connect",
+        "title": "%command.dbx.connection.connect.title%",
         "category": "DBX",
         "icon": "$(plug)"
       },
       {
         "command": "dbx.connection.disconnect",
-        "title": "Disconnect",
+        "title": "%command.dbx.connection.disconnect.title%",
         "category": "DBX",
         "icon": "$(debug-disconnect)"
       },
       {
         "command": "dbx.explorer.refresh",
-        "title": "Refresh",
+        "title": "%command.dbx.explorer.refresh.title%",
         "category": "DBX",
         "icon": "$(refresh)"
       },
       {
         "command": "dbx.explorer.refreshAll",
-        "title": "Refresh All Connections",
+        "title": "%command.dbx.explorer.refreshAll.title%",
         "category": "DBX",
         "icon": "$(refresh)"
       },
       {
         "command": "dbx.explorer.copyName",
-        "title": "Copy Name",
+        "title": "%command.dbx.explorer.copyName.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.explorer.copyQualifiedName",
-        "title": "Copy Qualified Name",
+        "title": "%command.dbx.explorer.copyQualifiedName.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.explorer.pin",
-        "title": "Pin",
+        "title": "%command.dbx.explorer.pin.title%",
         "category": "DBX",
         "icon": "$(pin)"
       },
       {
         "command": "dbx.explorer.unpin",
-        "title": "Unpin",
+        "title": "%command.dbx.explorer.unpin.title%",
         "category": "DBX",
         "icon": "$(pinned)"
       },
       {
         "command": "dbx.explorer.unpinAll",
-        "title": "Unpin All",
+        "title": "%command.dbx.explorer.unpinAll.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.theme.select",
-        "title": "Select Color Theme…",
+        "title": "%command.dbx.theme.select.title%",
         "category": "DBX",
         "icon": "$(symbol-color)"
       },
       {
         "command": "dbx.theme.mode",
-        "title": "Select Color Theme Mode…",
+        "title": "%command.dbx.theme.mode.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.theme.openFolder",
-        "title": "Open Custom Themes Folder",
+        "title": "%command.dbx.theme.openFolder.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.table.open",
-        "title": "Open Table Data",
+        "title": "%command.dbx.table.open.title%",
         "category": "DBX",
         "icon": "$(table)"
       },
       {
         "command": "dbx.table.goToRow",
-        "title": "Go to Row…",
+        "title": "%command.dbx.table.goToRow.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.table.filter",
-        "title": "Filter Rows…",
+        "title": "%command.dbx.table.filter.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.table.exportCsv",
-        "title": "Export Rows to CSV…",
+        "title": "%command.dbx.table.exportCsv.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.table.previewSql",
-        "title": "Preview SQL of Pending Changes",
+        "title": "%command.dbx.table.previewSql.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.sql.newQuery",
-        "title": "New Query",
+        "title": "%command.dbx.sql.newQuery.title%",
         "category": "DBX",
         "icon": "$(new-file)"
       },
       {
         "command": "dbx.sql.run",
-        "title": "Run Query (Selection or Statement at Cursor)",
+        "title": "%command.dbx.sql.run.title%",
         "category": "DBX",
         "icon": "$(play)"
       },
       {
         "command": "dbx.sql.runAll",
-        "title": "Run All Statements",
+        "title": "%command.dbx.sql.runAll.title%",
         "category": "DBX",
         "icon": "$(run-all)"
       },
       {
         "command": "dbx.sql.cancel",
-        "title": "Cancel Running Query",
+        "title": "%command.dbx.sql.cancel.title%",
         "category": "DBX",
         "icon": "$(debug-stop)"
       },
       {
         "command": "dbx.sql.commit",
-        "title": "Commit Transaction",
+        "title": "%command.dbx.sql.commit.title%",
         "category": "DBX",
         "icon": "$(check)"
       },
       {
         "command": "dbx.sql.rollback",
-        "title": "Roll Back Transaction",
+        "title": "%command.dbx.sql.rollback.title%",
         "category": "DBX",
         "icon": "$(discard)"
       },
       {
         "command": "dbx.sql.transaction",
-        "title": "Transaction Options…",
+        "title": "%command.dbx.sql.transaction.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.sql.explain",
-        "title": "Explain Query (Plan)",
+        "title": "%command.dbx.sql.explain.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.sql.explainAnalyze",
-        "title": "Explain Analyze Query (Runs It)",
+        "title": "%command.dbx.sql.explainAnalyze.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.sql.exportResult",
-        "title": "Export Query Results…",
+        "title": "%command.dbx.sql.exportResult.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.sql.selectConnection",
-        "title": "Select Connection for This Query…",
+        "title": "%command.dbx.sql.selectConnection.title%",
         "category": "DBX",
         "icon": "$(database)"
       },
       {
         "command": "dbx.sql.history",
-        "title": "Query History…",
+        "title": "%command.dbx.sql.history.title%",
         "category": "DBX",
         "icon": "$(history)"
       },
       {
         "command": "dbx.sql.clearHistory",
-        "title": "Clear Query History",
+        "title": "%command.dbx.sql.clearHistory.title%",
         "category": "DBX"
       },
       {
@@ -351,202 +352,202 @@
       },
       {
         "command": "dbx.definition.open",
-        "title": "Open Definition",
+        "title": "%command.dbx.definition.open.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.definition.apply",
-        "title": "Apply Definition to Database",
+        "title": "%command.dbx.definition.apply.title%",
         "category": "DBX",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "dbx.table.design",
-        "title": "Design Table…",
+        "title": "%command.dbx.table.design.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.table.new",
-        "title": "New Table…",
+        "title": "%command.dbx.table.new.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.export.open",
-        "title": "Export…",
+        "title": "%command.dbx.export.open.title%",
         "category": "DBX",
         "icon": "$(export)"
       },
       {
         "command": "dbx.queries.save",
-        "title": "Save Query…",
+        "title": "%command.dbx.queries.save.title%",
         "category": "DBX",
         "icon": "$(save)"
       },
       {
         "command": "dbx.queries.open",
-        "title": "Open Saved Query",
+        "title": "%command.dbx.queries.open.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.queries.insert",
-        "title": "Insert Saved Query into Editor",
+        "title": "%command.dbx.queries.insert.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.queries.newFolder",
-        "title": "New Query Folder…",
+        "title": "%command.dbx.queries.newFolder.title%",
         "category": "DBX",
         "icon": "$(new-folder)"
       },
       {
         "command": "dbx.queries.rename",
-        "title": "Rename",
+        "title": "%command.dbx.queries.rename.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.queries.delete",
-        "title": "Delete",
+        "title": "%command.dbx.queries.delete.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.queries.reveal",
-        "title": "Reveal Saved Queries in File Explorer",
+        "title": "%command.dbx.queries.reveal.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.queries.chooseFolder",
-        "title": "Choose Saved Queries Folder…",
+        "title": "%command.dbx.queries.chooseFolder.title%",
         "category": "DBX",
         "icon": "$(folder-opened)"
       },
       {
         "command": "dbx.queries.refresh",
-        "title": "Refresh Saved Queries",
+        "title": "%command.dbx.queries.refresh.title%",
         "category": "DBX",
         "icon": "$(refresh)"
       },
       {
         "command": "dbx.mcp.enable",
-        "title": "MCP: Turn On the Server",
+        "title": "%command.dbx.mcp.enable.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.disable",
-        "title": "MCP: Turn Off the Server",
+        "title": "%command.dbx.mcp.disable.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.chooseConnections",
-        "title": "MCP: Choose Connections to Share…",
+        "title": "%command.dbx.mcp.chooseConnections.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.copyClaudeCommand",
-        "title": "MCP: Copy the Command for Claude Code",
+        "title": "%command.dbx.mcp.copyClaudeCommand.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.copyConfig",
-        "title": "MCP: Copy a .mcp.json Entry",
+        "title": "%command.dbx.mcp.copyConfig.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.copyToken",
-        "title": "MCP: Copy Token",
+        "title": "%command.dbx.mcp.copyToken.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.regenerateToken",
-        "title": "MCP: New Token…",
+        "title": "%command.dbx.mcp.regenerateToken.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mcp.menu",
-        "title": "MCP: Options…",
+        "title": "%command.dbx.mcp.menu.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.import.open",
-        "title": "Import Data…",
+        "title": "%command.dbx.import.open.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.er.open",
-        "title": "Show ER Diagram",
+        "title": "%command.dbx.er.open.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.redis.add",
-        "title": "Add Redis Connection",
+        "title": "%command.dbx.redis.add.title%",
         "category": "DBX",
         "icon": "$(server)"
       },
       {
         "command": "dbx.redis.openKey",
-        "title": "Open Key",
+        "title": "%command.dbx.redis.openKey.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.redis.openConsole",
-        "title": "Open Redis Console",
+        "title": "%command.dbx.redis.openConsole.title%",
         "category": "DBX",
         "icon": "$(terminal)"
       },
       {
         "command": "dbx.redis.search",
-        "title": "Search Redis Keys…",
+        "title": "%command.dbx.redis.search.title%",
         "category": "DBX",
         "icon": "$(search)"
       },
       {
         "command": "dbx.redis.newKey",
-        "title": "New Redis Key…",
+        "title": "%command.dbx.redis.newKey.title%",
         "category": "DBX",
         "icon": "$(add)"
       },
       {
         "command": "dbx.redis.delete",
-        "title": "Delete Redis Key or Keys…",
+        "title": "%command.dbx.redis.delete.title%",
         "category": "DBX",
         "icon": "$(trash)"
       },
       {
         "command": "dbx.redis.info",
-        "title": "Show Redis Server Info",
+        "title": "%command.dbx.redis.info.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mongo.add",
-        "title": "Add MongoDB Connection",
+        "title": "%command.dbx.mongo.add.title%",
         "category": "DBX",
         "icon": "$(server)"
       },
       {
         "command": "dbx.mongo.openCollection",
-        "title": "Open Collection",
+        "title": "%command.dbx.mongo.openCollection.title%",
         "category": "DBX"
       },
       {
         "command": "dbx.mongo.openConsole",
-        "title": "Open MongoDB Console",
+        "title": "%command.dbx.mongo.openConsole.title%",
         "category": "DBX",
         "icon": "$(terminal)"
       },
       {
         "command": "dbx.mongo.createCollection",
-        "title": "New MongoDB Collection…",
+        "title": "%command.dbx.mongo.createCollection.title%",
         "category": "DBX",
         "icon": "$(add)"
       },
       {
         "command": "dbx.mongo.drop",
-        "title": "Drop MongoDB Collection or Database…",
+        "title": "%command.dbx.mongo.drop.title%",
         "category": "DBX",
         "icon": "$(trash)"
       },
       {
         "command": "dbx.mongo.info",
-        "title": "Show MongoDB Statistics",
+        "title": "%command.dbx.mongo.info.title%",
         "category": "DBX"
       }
     ],
@@ -1141,7 +1142,7 @@
           "type": "array",
           "default": [],
           "scope": "application",
-          "markdownDescription": "Database connections shown in the DBX view. Passwords are never stored here; they go to the system keychain. Use **DBX: Add Connection** to create one. They can only be set in your user settings: a folder you open cannot add or change them, which would let it point a saved password at another server.",
+          "markdownDescription": "%config.dbx.connections.md%",
           "items": {
             "type": "object",
             "required": [
@@ -1383,18 +1384,18 @@
         "dbx.explorer.showSystemSchemas": {
           "type": "boolean",
           "default": false,
-          "description": "Show system schemas (pg_catalog, sys, ...) in the DBX view."
+          "description": "%config.dbx.explorer.showSystemSchemas.description%"
         },
         "dbx.explorer.cacheSeconds": {
           "type": "number",
           "default": 300,
           "minimum": 0,
-          "description": "Seconds an object list is served from memory before it is refreshed in the background. 0 turns the cache off."
+          "description": "%config.dbx.explorer.cacheSeconds.description%"
         },
         "dbx.theme": {
           "type": "string",
           "default": "default",
-          "markdownDescription": "Color theme of DBX's own pages (table viewer, results, table designer) and of the icons in the DBX view. `default` uses the colors of the editor's theme. Use **DBX: Select Color Theme** to see the built-in ones (Tokyo Night, Catppuccin, Gruvbox, Nord, Dracula…) or to pick your own: a file `<name>.json` in the folder **DBX: Open Custom Themes Folder** opens. A high contrast editor theme always wins, so what you need to see is never recolored."
+          "markdownDescription": "%config.dbx.theme.md%"
         },
         "dbx.themeMode": {
           "type": "string",
@@ -1404,35 +1405,35 @@
             "light"
           ],
           "enumDescriptions": [
-            "Dark colors when the editor's theme is dark, light colors when it is light.",
-            "Always the dark colors of the theme.",
-            "Always the light colors of the theme."
+            "%config.dbx.themeMode.enum.system%",
+            "%config.dbx.themeMode.enum.dark%",
+            "%config.dbx.themeMode.enum.light%"
           ],
           "default": "system",
-          "description": "Which colors of a DBX color theme to use. A theme that has one mode only uses it in both."
+          "description": "%config.dbx.themeMode.description%"
         },
         "dbx.connection.timeoutSeconds": {
           "type": "number",
           "default": 15,
           "minimum": 1,
-          "description": "Seconds to wait for a connection to open."
+          "description": "%config.dbx.connection.timeoutSeconds.description%"
         },
         "dbx.sql.maxRows": {
           "type": "number",
           "default": 1000000,
           "minimum": 1,
-          "description": "Rows kept for each result set of a query. A query is stopped when a result reaches this."
+          "description": "%config.dbx.sql.maxRows.description%"
         },
         "dbx.sql.maxResultMB": {
           "type": "number",
           "default": 512,
           "minimum": 16,
-          "description": "Memory, in megabytes, one result set may take. A query is stopped when a result reaches this."
+          "description": "%config.dbx.sql.maxResultMB.description%"
         },
         "dbx.sql.intellisense.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Complete, show hovers and parameter help in SQL editors that are bound to a DBX connection. Turn it off if another SQL extension should do it."
+          "description": "%config.dbx.sql.intellisense.enabled.description%"
         },
         "dbx.sql.completion.keywordCase": {
           "type": "string",
@@ -1442,7 +1443,7 @@
             "lower"
           ],
           "default": "auto",
-          "description": "The case of the keywords that are offered: auto follows what is written around the cursor."
+          "description": "%config.dbx.sql.completion.keywordCase.description%"
         },
         "dbx.sql.format.keywordCase": {
           "type": "string",
@@ -1452,43 +1453,43 @@
             "lower"
           ],
           "default": "preserve",
-          "description": "The case DBX writes SQL keywords in when it formats a document or a selection: preserve leaves them as they are."
+          "description": "%config.dbx.sql.format.keywordCase.description%"
         },
         "dbx.sql.format.lineWidth": {
           "type": "number",
           "default": 100,
           "minimum": 30,
           "maximum": 400,
-          "description": "Lists (columns, values, arguments) that do not fit in this many columns are formatted one item per line."
+          "description": "%config.dbx.sql.format.lineWidth.description%"
         },
         "dbx.sql.historySize": {
           "type": "number",
           "default": 500,
           "minimum": 0,
-          "description": "Queries kept in the history (DBX: Query History). 0 turns the history off."
+          "description": "%config.dbx.sql.historySize.description%"
         },
         "dbx.table.warnAutoSave": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "description": "Warn once per session, when a table is first edited, that VS Code auto save is on: it would write changes to the database without Save being pressed. It can only be set in your user settings: a folder that turns auto save on must not be able to turn the warning off."
+          "description": "%config.dbx.table.warnAutoSave.description%"
         },
         "dbx.table.maxCellChars": {
           "type": "number",
           "default": 4096,
           "minimum": 64,
           "maximum": 1000000,
-          "description": "Characters read per cell when a table is shown. Longer values are cut in the grid and read in full when you open the value panel or copy the cell."
+          "description": "%config.dbx.table.maxCellChars.description%"
         },
         "dbx.export.header": {
           "type": "boolean",
           "default": true,
-          "description": "Write the column names in the first line of an exported CSV file."
+          "description": "%config.dbx.export.header.description%"
         },
         "dbx.export.nullText": {
           "type": "string",
           "default": "",
-          "description": "What NULL is written as in an exported CSV file. Empty (the default) writes nothing, and an empty string is then written as \"\" so the two stay apart. It cannot have the delimiter, quotes or line breaks in it."
+          "description": "%config.dbx.export.nullText.description%"
         },
         "dbx.export.newline": {
           "type": "string",
@@ -1497,7 +1498,7 @@
             "lf"
           ],
           "default": "crlf",
-          "description": "How lines end in an exported CSV file: crlf (what the CSV standard and Excel expect) or lf."
+          "description": "%config.dbx.export.newline.description%"
         },
         "dbx.sql.transactionMode": {
           "type": "string",
@@ -1506,24 +1507,24 @@
             "manual"
           ],
           "default": "auto",
-          "markdownDescription": "How SQL editors commit. `auto`: each statement is committed as it ends. `manual`: a transaction is begun when you run something and stays open until you commit or roll back (status bar, editor title or **DBX: Commit Transaction**). A connection can set its own with `transactions`. Changing it applies to the next run of each editor."
+          "markdownDescription": "%config.dbx.sql.transactionMode.md%"
         },
         "dbx.sql.parameters": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Treat `:name` (and `@name` in SQL Server) in a query as a parameter: its value is asked for when the query runs and written into the statement as a literal. Strings, comments, `::` casts and variables the script declares are not parameters. Turn it off for scripts that use those markers for something else."
+          "markdownDescription": "%config.dbx.sql.parameters.md%"
         },
         "dbx.savedQueries.folder": {
           "type": "string",
           "default": "",
           "scope": "application",
-          "markdownDescription": "Folder where saved queries are kept, as .sql files (each one starts with a comment naming its connection). Empty uses a folder of the extension's own. It can be in a repository or a synced folder. `~` is your home folder."
+          "markdownDescription": "%config.dbx.savedQueries.folder.md%"
         },
         "dbx.mcp.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Run a read-only **MCP server** on `127.0.0.1` so an AI client such as Claude Code can look at the connections listed in `dbx.mcp.connections`: the catalog, `describe_table`, and `SELECT` queries. It needs the token (**DBX: MCP: Copy Token**). What a query returns is sent to the model: share only what you are happy to show it. Nothing it can do changes data or structure."
+          "markdownDescription": "%config.dbx.mcp.enabled.md%"
         },
         "dbx.mcp.connections": {
           "type": "array",
@@ -1532,7 +1533,7 @@
           },
           "default": [],
           "scope": "application",
-          "markdownDescription": "Names of the connections the MCP server may read. Empty shares none. **DBX: MCP: Choose Connections to Share…** edits it."
+          "markdownDescription": "%config.dbx.mcp.connections.md%"
         },
         "dbx.mcp.port": {
           "type": "integer",
@@ -1540,7 +1541,7 @@
           "minimum": 1024,
           "maximum": 65535,
           "scope": "application",
-          "markdownDescription": "Port of the MCP server on `127.0.0.1`. A client is set up with it, so it stays the same between runs."
+          "markdownDescription": "%config.dbx.mcp.port.md%"
         },
         "dbx.mcp.maxRows": {
           "type": "integer",
@@ -1548,7 +1549,7 @@
           "minimum": 1,
           "maximum": 5000,
           "scope": "application",
-          "markdownDescription": "Most rows a query through MCP may return, however many the client asks for."
+          "markdownDescription": "%config.dbx.mcp.maxRows.md%"
         },
         "dbx.mcp.defaultRows": {
           "type": "integer",
@@ -1556,21 +1557,21 @@
           "minimum": 1,
           "maximum": 1000,
           "scope": "application",
-          "markdownDescription": "Rows a query through MCP returns when the client does not say."
+          "markdownDescription": "%config.dbx.mcp.defaultRows.md%"
         },
         "dbx.mcp.timeoutSeconds": {
           "type": "integer",
           "default": 30,
           "minimum": 1,
           "scope": "application",
-          "markdownDescription": "A query through MCP that takes longer than this is stopped."
+          "markdownDescription": "%config.dbx.mcp.timeoutSeconds.md%"
         },
         "dbx.chart.maxRows": {
           "type": "integer",
           "default": 50000,
           "minimum": 1000,
           "maximum": 500000,
-          "markdownDescription": "The most rows of a query result that a chart reads. A result with more is drawn from its first rows, and the chart says so: add up in the query (`GROUP BY`) to chart all of it."
+          "markdownDescription": "%config.dbx.chart.maxRows.md%"
         }
       }
     }
@@ -1618,7 +1619,7 @@
     "@types/vscode": "~1.105.0",
     "@vscode/codicons": "^0.0.46-24",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "ag-grid-community": "^36.2.0",
     "axe-core": "^4.14.0",
     "esbuild": "^0.28.2",
