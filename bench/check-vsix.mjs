@@ -103,7 +103,8 @@ check('the package is version ' + pkg.version, new RegExp(`Version="${pkg.versio
 // of that engine opens, so what the budget is about, the cost of PostgreSQL's and SQL Server's first connection, did not change.)
 // (Redis adds ioredis, half a megabyte in a bundle of its own that is read when the first Redis connection opens: nobody else pays for it.)
 // (MongoDB adds the official driver, about 1 MB unpacked, in a bundle of its own read when the first MongoDB connection opens.)
-const MAX_VSIX_KB = 1600;
+// (The language bundles add about 185 KB compressed: the manifest and the pages in seven languages.)
+const MAX_VSIX_KB = 1800;
 const MAX_WORKER_KB = 2500;
 const kb = zip.length / 1024;
 const workerKb = (entries.get('extension/dist/dataWorker.main.js')?.size ?? 0) / 1024;

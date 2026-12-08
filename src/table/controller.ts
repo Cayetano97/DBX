@@ -13,6 +13,7 @@ import type { CallMessage, EditMessage, EditRules, TableInfo, ToHost, ToWebview 
 import { plain } from '../ui/plain.ts';
 import type { TableTarget } from './uri.ts';
 import { validateChanges, validateValue, type ColumnRules, type Problem } from './validate.ts';
+import { showWarning } from '../ui/messages.ts';
 
 export interface ControllerDeps {
   manager: ConnectionManager;
@@ -141,7 +142,7 @@ export class TableController implements vscode.Disposable {
     const session = this.session;
     this.session = undefined;
     if (session !== undefined) void this.deps.manager.closeSession(session);
-    for (const waiter of this.tests.values()) waiter.reject(new Error('The viewer was closed'));
+    for (const waiter of this.tests.values()) waiter.reject(new Error(vscode.l10n.t('The viewer was closed')));
     this.tests.clear();
     this.flushed?.();
   }
@@ -235,7 +236,7 @@ export class TableController implements vscode.Disposable {
       this.post({ type: 'reply', id: m.id, ok: true, result });
     } catch (err) {
       this.fail(m.id, err);
-      if (isConnectionLost(err) && session === this.session) this.markClosed('The connection to the database was lost.');
+      if (isConnectionLost(err) && session === this.session) this.markClosed(vscode.l10n.t('The connection to the database was lost.'));
     }
   }
 
@@ -274,7 +275,7 @@ export class TableController implements vscode.Disposable {
     if (!info || session === undefined) throw new Error(this.closedReason ?? 'The table is not open.');
     const known = new Set(info.columns.map((c) => c.name));
     const shown = columns.filter((c) => known.has(c));
-    if (shown.length === 0) throw new Error('There are no columns to export.');
+    if (shown.length === 0) throw new Error(vscode.l10n.t('There are no columns to export.'));
     return runExport({ manager: this.deps.manager, session, name: this.name, columns: shown, pending: this.document.changes.size });
   }
 
@@ -309,7 +310,7 @@ export class TableController implements vscode.Disposable {
     if ('column' in m && !column) return this.notice(`The table has no column "${m.column}".`, 'error');
     switch (m.action) {
       case 'set': {
-        if (!privileges.update) return this.notice('You do not have permission to update this table.', 'error');
+        if (!privileges.update) return this.notice(vscode.l10n.t('You do not have permission to update this table.'), 'error');
         if (!column!.updatable) return this.notice(`"${m.column}" cannot be changed: the database fills it in.`, 'error');
         const problem = validateValue(info.engine, column!, m.value);
         if (problem) return this.notice(problem, 'error');
@@ -320,24 +321,24 @@ export class TableController implements vscode.Disposable {
         if (!column!.insertable) return this.notice(`"${m.column}" cannot be given a value: the database fills it in.`, 'error');
         const problem = validateValue(info.engine, column!, m.value);
         if (problem) return this.notice(problem, 'error');
-        return this.record(changes.planEditNew(m.n, m.column, m.value), 'Edit new row');
+        return this.record(changes.planEditNew(m.n, m.column, m.value), vscode.l10n.t('Edit new row'));
       }
       case 'delete':
-        if (!privileges.delete) return this.notice('You do not have permission to delete rows from this table.', 'error');
-        return this.record(changes.planDelete(m.keys), m.keys.length === 1 ? 'Delete row' : `Delete ${m.keys.length} rows`);
+        if (!privileges.delete) return this.notice(vscode.l10n.t('You do not have permission to delete rows from this table.'), 'error');
+        return this.record(changes.planDelete(m.keys), m.keys.length === 1 ? vscode.l10n.t('Delete row') : vscode.l10n.t('Delete {0} rows', m.keys.length));
       case 'add': {
-        if (!privileges.insert) return this.notice('You do not have permission to add rows to this table.', 'error');
+        if (!privileges.insert) return this.notice(vscode.l10n.t('You do not have permission to add rows to this table.'), 'error');
         const change = changes.planAdd();
         return this.record(change, 'Add row', Number(change.after[0].id));
       }
       case 'discard':
-        return this.record(changes.planDiscard(m.targets), 'Discard changes');
+        return this.record(changes.planDiscard(m.targets), vscode.l10n.t('Discard changes'));
     }
   }
 
   /** Changing a key changes which row everything else refers to: ask once, with the facts. */
   private async confirmKeyChange(column: string): Promise<boolean> {
-    const answer = await vscode.window.showWarningMessage(
+    const answer = await showWarning(
       `Change the value of "${column}"?`,
       { modal: true, detail: `"${column}" identifies the row. Other tables that refer to it may stop matching, and rows that refer to the old value are not updated.` },
       'Change',
@@ -369,7 +370,7 @@ export class TableController implements vscode.Disposable {
 
   private replay(entries: Entry[], generation: number): void {
     if (!this.document.replay(entries, generation)) {
-      this.notice('That change was already saved to the database. Edit the cell again to change it back.', 'info');
+      this.notice(vscode.l10n.t('That change was already saved to the database. Edit the cell again to change it back.'), 'info');
     } else {
       this.post({ type: 'problems', problems: this.document.problems });
     }
@@ -405,7 +406,7 @@ export class TableController implements vscode.Disposable {
     const doc = this.document;
     const { info, session } = this;
     if (doc.changes.empty) return;
-    if (!info || session === undefined) throw new Error(this.closedReason ?? 'The connection is closed. Reconnect, then save again.');
+    if (!info || session === undefined) throw new Error(this.closedReason ?? vscode.l10n.t('The connection is closed. Reconnect, then save again.'));
     if (info.edit.readOnlyReason) throw new Error(info.edit.readOnlyReason);
     const problems = validateChanges(info.engine, this.rules(), doc.changes);
     if (problems.length > 0) {
@@ -419,7 +420,7 @@ export class TableController implements vscode.Disposable {
     try {
       result = await this.deps.manager.apply(session, ops);
     } catch (err) {
-      if (isConnectionLost(err) && session === this.session) this.markClosed('The connection to the database was lost.');
+      if (isConnectionLost(err) && session === this.session) this.markClosed(vscode.l10n.t('The connection to the database was lost.'));
       throw err;
     }
     if (!result.ok) {
@@ -444,7 +445,7 @@ export class TableController implements vscode.Disposable {
     try {
       await this.setView(session, this.view);
     } catch (err) {
-      void vscode.window.showWarningMessage(plain(`${this.name}: the sort and filter could not be applied again, so rows may not be where they belong until you refresh. ${err instanceof Error ? err.message : String(err)}`));
+      void showWarning(plain(vscode.l10n.t('{0}: the sort and filter could not be applied again, so rows may not be where they belong until you refresh. {1}', this.name, err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -470,7 +471,7 @@ export class TableController implements vscode.Disposable {
     const doc = this.document;
     if (!info || session === undefined) throw new Error(this.closedReason ?? 'The table is not open.');
     if (doc.changes.empty) {
-      this.notice('There are no pending changes to preview.', 'info');
+      this.notice(vscode.l10n.t('There are no pending changes to preview.'), 'info');
       return;
     }
     await this.flushEditor();
@@ -501,11 +502,11 @@ export class TableController implements vscode.Disposable {
     const { write } = opened;
     const profile = this.deps.store.get(this.target.conn);
     let readOnlyReason: string | undefined;
-    if (profile?.readOnly) readOnlyReason = 'This connection is read-only.';
-    else if (opened.objectKind !== 'table') readOnlyReason = 'Views and foreign tables are read-only.';
-    else if (opened.keyKind === 'none') readOnlyReason = 'This table has no primary or unique key, so its rows cannot be told apart.';
+    if (profile?.readOnly) readOnlyReason = vscode.l10n.t('This connection is read-only.');
+    else if (opened.objectKind !== 'table') readOnlyReason = vscode.l10n.t('Views and foreign tables are read-only.');
+    else if (opened.keyKind === 'none') readOnlyReason = vscode.l10n.t('This table has no primary or unique key, so its rows cannot be told apart.');
     else if (write.blocked) readOnlyReason = write.blocked;
-    else if (!write.privileges.insert && !write.privileges.update && !write.privileges.delete) readOnlyReason = 'You do not have permission to change this table.';
+    else if (!write.privileges.insert && !write.privileges.update && !write.privileges.delete) readOnlyReason = vscode.l10n.t('You do not have permission to change this table.');
     return { readOnlyReason, privileges: write.privileges, columns: write.columns };
   }
 
@@ -553,7 +554,7 @@ export class TableController implements vscode.Disposable {
       }
     } catch (err) {
       if (this.disposed || generation !== this.generation) return;
-      const message = err instanceof CancelledError ? 'Connecting was cancelled.' : err instanceof Error ? err.message : String(err);
+      const message = err instanceof CancelledError ? vscode.l10n.t('Connecting was cancelled.') : err instanceof Error ? err.message : String(err);
       log.warn(`Could not open ${schema}.${table}: ${message}`);
       this.failure = { message, kind: err instanceof WorkerError ? err.kind : 'other' };
     }
@@ -570,7 +571,7 @@ export class TableController implements vscode.Disposable {
       this.view = NO_VIEW;
       const message = `The sort and filter could not be applied again, so the table is shown as it is. ${err instanceof Error ? err.message : String(err)}`;
       this.deps.log.warn(`[${this.name}] ${message}`);
-      void vscode.window.showWarningMessage(plain(`${this.name}: ${message}`));
+      void showWarning(plain(vscode.l10n.t('{0}: {1}', this.name, message)));
     }
   }
 
@@ -601,7 +602,7 @@ export class TableController implements vscode.Disposable {
   private onConnectionState(conn: string): void {
     if (conn !== this.target.conn || this.session === undefined) return;
     const state = this.deps.manager.state(conn);
-    if (state.kind === 'disconnected') this.markClosed('The connection was closed.');
+    if (state.kind === 'disconnected') this.markClosed(vscode.l10n.t('The connection was closed.'));
     else if (state.kind === 'error') this.markClosed(state.message);
   }
 

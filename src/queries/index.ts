@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { SqlDocuments } from '../sql/documents.ts';
 import { fileNameFor, freeName, nameProblem, readHeader, titleOf, withHeader } from './header.ts';
+import { showError, showWarning, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface QueriesDeps {
   store: ConnectionStore;
@@ -143,25 +144,25 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     if (wanted) {
       const profile = deps.store.list().find((p) => p.name === wanted || p.id === wanted);
       if (profile) deps.documents.bind(doc, profile.id);
-      else void vscode.window.showWarningMessage(`The connection "${wanted}" of this query is not in your connections: choose one to run it.`);
+      else void showWarning(vscode.l10n.t('The connection "{0}" of this query is not in your connections: choose one to run it.', wanted));
     }
     await vscode.window.showTextDocument(doc, { preview: false });
   }
 
   async function save(arg?: Entry): Promise<void> {
     const editor = vscode.window.activeTextEditor;
-    if (!editor) return void vscode.window.showInformationMessage('Open the query you want to save in an editor first.');
+    if (!editor) return void showInfo('Open the query you want to save in an editor first.');
     const text = editor.selection.isEmpty ? editor.document.getText() : editor.document.getText(editor.selection);
-    if (text.trim() === '') return void vscode.window.showInformationMessage('There is nothing to save.');
+    if (text.trim() === '') return void showInfo('There is nothing to save.');
     const root = await provider.root();
     let target = uriOf(arg) && arg?.folder ? arg.uri : undefined;
     if (!target) {
       const choices = await folders(root);
-      const picked = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, { placeHolder: 'Folder to save the query in' });
+      const picked = choices.length === 1 ? choices[0] : await showPick(choices, { placeHolder: 'Folder to save the query in' });
       if (!picked) return;
       target = picked.uri;
     }
-    const name = await vscode.window.showInputBox({ title: 'Save query', prompt: 'Name of the query', value: titleOf(text), validateInput: (v) => nameProblem(v) });
+    const name = await showInput({ title: 'Save query', prompt: 'Name of the query', value: titleOf(text), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const existing = (await fs.readdir(target.fsPath).catch(() => [])) as string[];
     const file = freeName(fileNameFor(name), existing);
@@ -169,20 +170,20 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     const dest = vscode.Uri.joinPath(target, file);
     await fs.writeFile(dest.fsPath, withHeader(text, connection), 'utf8');
     provider.refresh();
-    const answer = await vscode.window.showInformationMessage(`Saved as ${file}${connection ? ` for ${connection}` : ''}.`, 'Open');
+    const answer = await showInfo(vscode.l10n.t('Saved as {0}{1}.', file, connection ? vscode.l10n.t(' for {0}', connection) : ''), 'Open');
     if (answer === 'Open') await open({ uri: dest, folder: false });
   }
 
   async function newFolder(arg?: Entry): Promise<void> {
     const root = await provider.root();
     const parent = arg?.folder ? arg.uri : root;
-    const name = await vscode.window.showInputBox({ title: 'New folder', prompt: 'Name of the folder', validateInput: (v) => nameProblem(v) });
+    const name = await showInput({ title: 'New folder', prompt: 'Name of the folder', validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const dest = vscode.Uri.joinPath(parent, name.trim());
     try {
       await fs.mkdir(dest.fsPath);
     } catch (err) {
-      return void vscode.window.showErrorMessage(`Could not create the folder: ${err instanceof Error ? err.message : String(err)}`);
+      return void showError(vscode.l10n.t('Could not create the folder: {0}', err instanceof Error ? err.message : String(err)));
     }
     provider.refresh();
   }
@@ -191,13 +192,13 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     const uri = uriOf(arg);
     if (!uri || !arg) return;
     const old = path.basename(uri.fsPath);
-    const name = await vscode.window.showInputBox({ title: 'Rename', prompt: 'New name', value: arg.folder ? old : old.replace(/\.sql$/i, ''), validateInput: (v) => nameProblem(v) });
+    const name = await showInput({ title: 'Rename', prompt: 'New name', value: arg.folder ? old : old.replace(/\.sql$/i, ''), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const next = vscode.Uri.joinPath(vscode.Uri.file(path.dirname(uri.fsPath)), arg.folder ? name.trim() : fileNameFor(name));
     if (next.fsPath !== uri.fsPath) {
       try {
         await fs.access(next.fsPath);
-        return void vscode.window.showErrorMessage(`There is already something called ${path.basename(next.fsPath)} there.`);
+        return void showError(vscode.l10n.t('There is already something called {0} there.', path.basename(next.fsPath)));
       } catch {
         // free
       }
@@ -210,7 +211,7 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     const uri = uriOf(arg);
     if (!uri || !arg) return;
     const name = path.basename(uri.fsPath);
-    const answer = await vscode.window.showWarningMessage(`Delete ${arg.folder ? `the folder "${name}" and everything in it` : `"${name}"`}?`, { modal: true, detail: 'It goes to the trash.' }, 'Delete');
+    const answer = await showWarning(vscode.l10n.t('Delete {0}?', arg.folder ? vscode.l10n.t('the folder "{0}" and everything in it', name) : vscode.l10n.t('"{0}"', name)), { modal: true, detail: 'It goes to the trash.' }, 'Delete');
     if (answer !== 'Delete') return;
     await vscode.workspace.fs.delete(uri, { recursive: true, useTrash: true });
     provider.refresh();
@@ -220,7 +221,7 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     const uri = uriOf(arg);
     const editor = vscode.window.activeTextEditor;
     if (!uri || arg?.folder) return;
-    if (!editor) return void vscode.window.showInformationMessage('Open an editor to insert the query into.');
+    if (!editor) return void showInfo('Open an editor to insert the query into.');
     const text = readHeader(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8')).body;
     await editor.edit((edit) => edit.replace(editor.selection, text));
   }

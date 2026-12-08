@@ -13,6 +13,7 @@ import type { PageThemes } from '../theme/pages.ts';
 import { plain } from '../ui/plain.ts';
 import { Designers, type DesignerSession } from './designer.ts';
 import type { DefinitionInfo, DefinitionKind } from './model.ts';
+import { showError, showWarning, showInfo } from '../ui/messages.ts';
 import {
   createTableScript,
   deleteScript,
@@ -139,10 +140,10 @@ export function create(deps: DdlDeps): Implementation {
       const text = await scriptFor(what, node);
       await sql.openQuery(node.conn, text);
     } catch (err) {
-      if (err instanceof Unavailable) void vscode.window.showInformationMessage(plain(err.message));
+      if (err instanceof Unavailable) void showInfo(plain(err.message));
       else {
         log.warn(`Script as ${what} failed: ${message(err)}`);
-        void vscode.window.showErrorMessage(plain(`Could not write the script: ${message(err)}`));
+        void showError(plain(vscode.l10n.t('Could not write the script: {0}', message(err))));
       }
     }
   }
@@ -166,10 +167,10 @@ export function create(deps: DdlDeps): Implementation {
         deps.refreshContext();
       }
     } catch (err) {
-      if (err instanceof Unavailable) void vscode.window.showInformationMessage(plain(err.message));
+      if (err instanceof Unavailable) void showInfo(plain(err.message));
       else {
         log.warn(`Open definition failed: ${message(err)}`);
-        void vscode.window.showErrorMessage(plain(`Could not open the definition: ${message(err)}`));
+        void showError(plain(vscode.l10n.t('Could not open the definition: {0}', message(err))));
       }
     }
   }
@@ -177,20 +178,20 @@ export function create(deps: DdlDeps): Implementation {
   async function applyDefinition(): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !deps.definitions.has(docKey(editor.document))) {
-      void vscode.window.showInformationMessage('Open a definition first (Open Definition in the DBX view).');
+      void showInfo('Open a definition first (Open Definition in the DBX view).');
       return;
     }
     const doc = editor.document;
     const profile = sql.documents.connectionOf(doc);
     if (!profile) {
-      void vscode.window.showInformationMessage('This editor is not bound to a connection. Pick one with Select Connection.');
+      void showInfo('This editor is not bound to a connection. Pick one with Select Connection.');
       return;
     }
     // the whole text, whatever is selected: what is applied is the definition, not a part of it
     const text = doc.getText();
     const pieces = splitScript(text, profile.engine).map((unit) => ({ text: unit.text, start: unit.start }));
     if (pieces.length === 0) {
-      void vscode.window.showInformationMessage('There is nothing to apply.');
+      void showInfo('There is nothing to apply.');
       return;
     }
     const session = await sql.service.execute(doc, profile, pieces, text);
@@ -206,7 +207,7 @@ export function create(deps: DdlDeps): Implementation {
     extensionUri: deps.extensionUri,
     themes: deps.themes,
     schemaChanged: deps.schemaChanged,
-    confirm: async (title, detail) => (await vscode.window.showWarningMessage(title, { modal: true, detail }, 'Apply')) === 'Apply',
+    confirm: async (title, detail) => (await showWarning(title, { modal: true, detail }, 'Apply')) === 'Apply',
   });
 
   return { script, openDefinition, applyDefinition, designTable: (node) => designers.openTable(node), newTable: (node) => designers.newTable(node), designers };

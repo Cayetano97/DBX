@@ -7,6 +7,7 @@ import type { ConnectionStore } from '../core/connectionStore.ts';
 import { createBackend } from './backend.ts';
 import { createHandler, type McpConnection, type McpOptions } from './core.ts';
 import { startMcpHttp, type McpHttp } from './http.ts';
+import { showError, showWarning, showInfo, showPick } from '../ui/messages.ts';
 
 export interface McpDeps {
   context: vscode.ExtensionContext;
@@ -89,7 +90,7 @@ class McpService implements vscode.Disposable {
         this.deps.log.info(`MCP server listening on 127.0.0.1:${this.server.port} for ${this.allowed().length} connection(s)`);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        void vscode.window.showErrorMessage(/EADDRINUSE/.test(message) ? `DBX MCP: port ${port()} is in use. Choose another in dbx.mcp.port.` : `DBX MCP could not start: ${message}`);
+        void showError(/EADDRINUSE/.test(message) ? `DBX MCP: port ${port()} is in use. Choose another in dbx.mcp.port.` : `DBX MCP could not start: ${message}`);
       }
     }
     this.refresh();
@@ -127,7 +128,7 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
 
   async function ensureOn(): Promise<boolean> {
     if (service.running !== undefined) return true;
-    const answer = await vscode.window.showInformationMessage('The DBX MCP server is off.', 'Turn On');
+    const answer = await showInfo('The DBX MCP server is off.', 'Turn On');
     if (answer !== 'Turn On') return false;
     await config().update('enabled', true, vscode.ConfigurationTarget.Global);
     await service.sync();
@@ -136,20 +137,20 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
 
   async function warnNoConnections(): Promise<void> {
     if (service.allowed().length > 0) return;
-    const answer = await vscode.window.showWarningMessage('No connection is shared yet: a client could connect but would see nothing.', 'Choose Connections');
+    const answer = await showWarning('No connection is shared yet: a client could connect but would see nothing.', 'Choose Connections');
     if (answer === 'Choose Connections') await chooseConnections();
   }
 
   async function copy(text: string, what: string): Promise<void> {
     await vscode.env.clipboard.writeText(text);
-    void vscode.window.showInformationMessage(`${what} copied. It holds the token: keep it out of repositories and chats.`);
+    void showInfo(vscode.l10n.t('{0} copied. It holds the token: keep it out of repositories and chats.', what));
   }
 
   async function chooseConnections(): Promise<void> {
     const profiles = deps.store.list();
-    if (profiles.length === 0) return void vscode.window.showInformationMessage('There are no connections yet.');
+    if (profiles.length === 0) return void showInfo('There are no connections yet.');
     const names = new Set(allowedNames());
-    const picked = await vscode.window.showQuickPick(
+    const picked = await showPick(
       profiles.map((p) => ({ label: p.name, description: [p.engine, p.environment].filter(Boolean).join(' · '), detail: p.environment === 'production' || p.environment === 'prod' ? 'Production: what a query returns goes to the model.' : undefined, picked: names.has(p.name) || names.has(p.id) })),
       { canPickMany: true, title: 'Connections the MCP server may read', placeHolder: 'Everything a query returns is sent to the model, so share only what you are happy to show it' },
     );
@@ -167,7 +168,7 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
       async () => {
         if (!(await ensureOn())) return;
         await warnNoConnections();
-        await copy(`claude mcp add --transport http dbx ${url()} --header "Authorization: Bearer ${await service.token()}"`, 'The command');
+        await copy(`claude mcp add --transport http dbx ${url()} --header "Authorization: Bearer ${await service.token()}"`, vscode.l10n.t('The command'));
       },
     ],
     [
@@ -183,13 +184,13 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
       'dbx.mcp.copyToken',
       async () => {
         if (!(await ensureOn())) return;
-        await copy(await service.token(), 'The token');
+        await copy(await service.token(), vscode.l10n.t('The token'));
       },
     ],
     [
       'dbx.mcp.regenerateToken',
       async () => {
-        const answer = await vscode.window.showWarningMessage('Make a new token?', { modal: true, detail: 'Every client that uses the old one stops working until it is given the new one.' }, 'Make New Token');
+        const answer = await showWarning('Make a new token?', { modal: true, detail: 'Every client that uses the old one stops working until it is given the new one.' }, 'Make New Token');
         if (answer === 'Make New Token') await service.regenerate();
       },
     ],
@@ -204,7 +205,7 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
           { label: '$(refresh) New token', id: 'dbx.mcp.regenerateToken' },
           { label: '$(debug-stop) Turn off', id: 'dbx.mcp.disable' },
         ];
-        const pick = await vscode.window.showQuickPick(items, { placeHolder: service.running === undefined ? 'The MCP server is off' : `MCP server on ${url()}` });
+        const pick = await showPick(items, { placeHolder: service.running === undefined ? 'The MCP server is off' : `MCP server on ${url()}` });
         if (pick) await vscode.commands.executeCommand(pick.id);
       },
     ],

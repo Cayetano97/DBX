@@ -7,6 +7,7 @@ import { followTheme } from '../theme.ts';
 import type { ColumnEntry, HostMessage, ObjectEntry, PageFormat, PageInit, PageItem, PageMessage, PageProbe, PageRequest } from '../../export/protocol.ts';
 import type { ExportJobResult, ObjectKind } from '../../worker/protocol.ts';
 import { el, fmt, icon } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -191,7 +192,7 @@ function check(label: string, state: 'all' | 'some' | 'none', onChange: (on: boo
   box.type = 'checkbox';
   box.checked = state === 'all';
   box.indeterminate = state === 'some';
-  box.setAttribute('aria-label', label);
+  box.setAttribute('aria-label', t(label));
   // (a box that is half chosen becomes chosen when it is clicked)
   box.addEventListener('change', () => onChange(box.checked));
   box.addEventListener('click', (e) => e.stopPropagation());
@@ -210,7 +211,7 @@ function twisty(open: boolean, label: string, loading: boolean, toggle: () => vo
 
 const tree = el('div', 'ex-tree');
 tree.setAttribute('role', 'tree');
-tree.setAttribute('aria-label', 'What to export');
+tree.setAttribute('aria-label', t('What to export'));
 tree.setAttribute('aria-multiselectable', 'true');
 
 function row(level: number, className = ''): HTMLDivElement {
@@ -232,7 +233,7 @@ function renderTree(): void {
     if (filter !== '' && s.objs && shown.length === 0) continue;
     const r = row(1, 'ex-schema');
     r.setAttribute('aria-expanded', String(s.open));
-    r.append(twisty(s.open, s.name, s.loading, () => toggleSchema(s)), check(`Export all of ${s.name}`, state, (on) => setSchema(s, on)), icon('symbol-namespace'), el('span', 'ex-name', s.name));
+    r.append(twisty(s.open, s.name, s.loading, () => toggleSchema(s)), check(t('Export all of {0}', s.name), state, (on) => setSchema(s, on)), icon('symbol-namespace'), el('span', 'ex-name', s.name));
     if (s.objs) r.append(el('span', 'ex-meta', `${state === 'none' ? '' : `${fmt((s.objs ?? []).filter((o) => o.on).length)} of `}${plural(s.objs.length, 'object')}`));
     r.addEventListener('dblclick', () => toggleSchema(s));
     rows.push(r);
@@ -260,7 +261,7 @@ function renderTree(): void {
       else if (!o.cols) rows.push(note(3, 'Loading…'));
       for (const c of o.cols ?? []) {
         const cr = row(3, 'ex-column');
-        cr.append(el('span', 'ex-twisty-space'), check(`Export column ${c.name}`, c.on ? 'all' : 'none', (on) => setColumn(o, c, on)), icon('symbol-field'), el('span', 'ex-name', c.name), el('span', 'ex-meta', c.type));
+        cr.append(el('span', 'ex-twisty-space'), check(t('Export column {0}', c.name), c.on ? 'all' : 'none', (on) => setColumn(o, c, on)), icon('symbol-field'), el('span', 'ex-name', c.name), el('span', 'ex-meta', c.type));
         rows.push(cr);
       }
     }
@@ -323,21 +324,21 @@ function labelled(box: HTMLInputElement, type: 'checkbox' | 'radio', text: strin
 
 function field(text: string, control: HTMLElement, hint = ''): HTMLElement {
   const wrapper = el('label', 'ex-field');
-  wrapper.append(el('span', 'ex-field-label', text), control);
-  if (hint) wrapper.append(el('span', 'ex-hint', hint));
+  wrapper.append(el('span', 'ex-field-label', t(text)), control);
+  if (hint) wrapper.append(el('span', 'ex-hint', t(hint)));
   return wrapper;
 }
 
 function section(title: string, ...children: (HTMLElement | string)[]): HTMLElement {
   const s = el('section', 'ex-section');
-  s.append(el('h2', '', title), ...children);
+  s.append(el('h2', '', t(title)), ...children);
   return s;
 }
 
 function buildForm(): void {
   ui.filter.type = 'text';
-  ui.filter.placeholder = 'Filter tables and views';
-  ui.filter.setAttribute('aria-label', 'Filter tables and views');
+  ui.filter.placeholder = t('Filter tables and views');
+  ui.filter.setAttribute('aria-label', t('Filter tables and views'));
   ui.filter.addEventListener('input', () => {
     filter = ui.filter.value.trim().toLowerCase();
     // a schema that is looked into by the filter has to be loaded
@@ -390,11 +391,11 @@ function buildForm(): void {
     updateSummary();
   });
   ui.browse.type = 'button';
-  ui.browse.textContent = 'Browse…';
+  ui.browse.textContent = t('Browse…');
   ui.browse.addEventListener('click', () => post({ type: 'browse', layout: form.layout, format: form.format, current: form.path }));
   ui.header.addEventListener('change', () => (form.header = ui.header.checked));
   ui.nullText.type = 'text';
-  ui.nullText.placeholder = '(nothing)';
+  ui.nullText.placeholder = t('(nothing)');
   ui.nullText.addEventListener('input', () => {
     form.nullText = ui.nullText.value;
     updateSummary();
@@ -413,16 +414,16 @@ function buildForm(): void {
   }
   ui.parallel.addEventListener('change', () => (form.parallel = Number(ui.parallel.value)));
   ui.run.type = 'button';
-  ui.run.textContent = 'Export';
+  ui.run.textContent = t('Export');
   ui.run.addEventListener('click', run);
 
   const all = el('button', 'ex-link');
   all.type = 'button';
-  all.textContent = 'Select all';
+  all.textContent = t('Select all');
   all.addEventListener('click', () => selectEverything(true));
   const none = el('button', 'ex-link');
   none.type = 'button';
-  none.textContent = 'Clear';
+  none.textContent = t('Clear');
   none.addEventListener('click', () => selectEverything(false));
 
   ui.csvOptions.append(labelled(ui.header, 'checkbox', 'Column names in the first line'), field('NULL is written as', ui.nullText, 'Nothing by default: an empty text is then written as "".'));
@@ -570,7 +571,7 @@ function run(): void {
 }
 
 function button(text: string, onClick: () => void, className = 'ex-button'): HTMLButtonElement {
-  const b = el('button', className, text);
+  const b = el('button', className, t(text));
   b.type = 'button';
   b.addEventListener('click', onClick);
   return b;
@@ -593,7 +594,7 @@ function showPanel(): void {
     const p = progress;
     const bar = el('div', 'ex-bar');
     bar.setAttribute('role', 'progressbar');
-    bar.setAttribute('aria-label', 'Export progress');
+    bar.setAttribute('aria-label', t('Export progress'));
     const fill = el('div', 'ex-bar-fill');
     if (p && p.total > 0) {
       const pct = Math.min(100, Math.round((p.done / p.total) * 100));
@@ -602,7 +603,7 @@ function showPanel(): void {
     } else bar.classList.add('ex-indeterminate');
     bar.append(fill);
     const line = p ? `${p.total > 0 ? `${fmt(p.done)} of ${plural(p.total, 'table')} · ` : ''}${plural(p.rows, 'row')} · ${formatBytes(p.bytes)}` : 'Starting…';
-    const now = el('div', 'ex-current', p?.current ? `Reading ${p.current}` : '');
+    const now = el('div', 'ex-current', p?.current ? t('Reading {0}', p.current) : '');
     panel.append(el('div', 'ex-panel-title', 'Exporting…'), bar, el('div', 'ex-progress-line', line), now, button('Cancel', () => post({ type: 'cancel' })));
     ui.run.disabled = true;
     return;
@@ -634,12 +635,12 @@ function showPanel(): void {
       const li = el('li');
       const link = el('button', 'ex-link', f.path);
       link.type = 'button';
-      link.title = 'Show in the file explorer';
+      link.title = t('Show in the file explorer');
       link.addEventListener('click', () => post({ type: 'reveal', path: f.path }));
       li.append(link, el('span', 'ex-meta', ` ${formatBytes(f.bytes)}`));
       files.append(li);
     }
-    if (result.files.length > 8) files.append(el('li', 'ex-meta', `… and ${fmt(result.files.length - 8)} more`));
+    if (result.files.length > 8) files.append(el('li', 'ex-meta', t('… and {0} more', fmt(result.files.length - 8))));
     panel.append(files);
   }
   const actions = el('div', 'ex-actions');

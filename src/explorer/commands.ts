@@ -13,6 +13,7 @@ import type { MongoHandlers } from '../mongo/commands.ts';
 import type { RedisHandlers } from '../redis/commands.ts';
 import { qualifiedName, type Node } from './model.ts';
 import { VIEW_ID, type ExplorerProvider } from './provider.ts';
+import { showError, showWarning, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface CommandDeps {
   store: ConnectionStore;
@@ -43,11 +44,11 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (direct) return direct;
     const profiles = store.list();
     if (profiles.length === 0) {
-      const action = await vscode.window.showInformationMessage('There are no connections yet.', 'Add Connection');
+      const action = await showInfo('There are no connections yet.', 'Add Connection');
       if (action) await vscode.commands.executeCommand('dbx.connection.add');
       return undefined;
     }
-    const choice = await vscode.window.showQuickPick(
+    const choice = await showPick(
       profiles.map((profile) => ({ label: profile.name, description: `${ENGINE_LABEL[profile.engine]} · ${profile.engine === 'sqlite' ? profile.database : profile.host}`, profile })),
       { placeHolder },
     );
@@ -67,7 +68,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
         const message = err instanceof Error ? err.message : String(err);
         const certificate = err instanceof WorkerError && err.kind === 'certificate';
         const actions = ['Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : [])];
-        const choice = await vscode.window.showErrorMessage(`Could not connect to ${candidate.name}`, { modal: true, detail: message }, ...actions);
+        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, ...actions);
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -103,7 +104,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
 
   // A connection string (the one a hosting panel or a .env file gives) becomes the wizard's answers, to check and name before saving.
   async function addFromUrl(): Promise<void> {
-    const url = await vscode.window.showInputBox({
+    const url = await showInput({
       title: 'Add connection from a connection string',
       prompt: 'postgresql://user:password@host:5432/database?sslmode=require (also mysql, mariadb, sqlserver, oracle, redis://, mongodb:// and sqlite: paths)',
       password: true,
@@ -118,7 +119,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (/^rediss?:\/\//i.test(url.trim())) return redis.addFromUrl(url);
     if (/^mongodb(\+srv)?:\/\//i.test(url.trim())) return mongo.addFromUrl(url);
     const parsed = parseConnectionUrl(url);
-    if (!parsed.ok) return void vscode.window.showErrorMessage(parsed.error);
+    if (!parsed.ok) return void showError(parsed.error);
     await addConnection({ profile: parsed.profile, password: parsed.password });
   }
 
@@ -160,10 +161,10 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
       return;
     }
     if (databases.length <= 1) {
-      void vscode.window.showInformationMessage(profile.engine === 'sqlite' ? `${profile.name} is one database file.` : `${profile.name} has no other database to browse (${databases[0] ?? profile.database}).`);
+      void showInfo(profile.engine === 'sqlite' ? `${profile.name} is one database file.` : `${profile.name} has no other database to browse (${databases[0] ?? profile.database}).`);
       return;
     }
-    const choice = await vscode.window.showQuickPick(
+    const choice = await showPick(
       databases.map((database) => ({ label: database, description: database === profile.database ? 'current' : undefined })),
       { placeHolder: `Database to browse (now ${profile.database})` },
     );
@@ -177,7 +178,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (mongo.owns(node)) return mongo.remove(node);
     const profile = await pickConnection(node, 'Connection to remove');
     if (!profile) return;
-    const answer = await vscode.window.showWarningMessage(`Remove connection "${profile.name}"?`, { modal: true, detail: 'The saved password is deleted too. Nothing changes in the database.' }, 'Remove');
+    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes in the database.' }, 'Remove');
     if (answer !== 'Remove') return;
     await manager.disconnect(profile.id);
     await store.remove(profile.id);
@@ -189,12 +190,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const message = err instanceof Error ? err.message : String(err);
     const kind = err instanceof WorkerError ? err.kind : 'other';
     const actions = kind === 'certificate' ? ['Trust Certificate and Retry', 'Edit Connection'] : kind === 'auth' ? ['Edit Connection'] : ['Retry', 'Edit Connection'];
-    const choice = await vscode.window.showErrorMessage(plain(`Could not connect to ${profile.name}: ${message}`), ...actions);
+    const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
     if (choice === 'Trust Certificate and Retry') {
       // It is saved in the connection, so it is asked with what it means: a button on a notification is clicked without reading,
       // and a certificate that fails is also what somebody in the middle of the connection looks like.
-      const answer = await vscode.window.showWarningMessage(
-        `Stop checking the certificate of ${profile.host}?`,
+      const answer = await showWarning(
+        vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
         {
           modal: true,
           detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.`,
@@ -299,7 +300,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (node?.kind !== 'pinned') return;
     const profile = store.get(node.conn);
     if (!profile) return;
-    const answer = await vscode.window.showWarningMessage(`Unpin all ${node.count} ${node.count === 1 ? 'table or view' : 'tables and views'} of ${profile.name}?`, { modal: true, detail: 'Nothing changes in the database.' }, 'Unpin All');
+    const answer = await showWarning(vscode.l10n.t('Unpin all {0} {1} of {2}?', node.count, vscode.l10n.t(node.count === 1 ? 'table or view' : 'tables and views'), profile.name), { modal: true, detail: 'Nothing changes in the database.' }, 'Unpin All');
     if (answer === 'Unpin All') await pins.clear(node.conn, profile.database);
   };
 

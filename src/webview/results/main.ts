@@ -7,6 +7,7 @@ import { applyEvent, describeRun, finishRun, firstTab, formatDuration, type RunM
 import type { FromResults, ResultsCallMessage, ResultsCallName, ResultsCalls, ResultsState, ToResults } from '../../sql/protocol.ts';
 import type { QueryEvent, RunSummary } from '../../worker/protocol.ts';
 import { describe, el, fmt, icon, makeMeasure, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 import { peekContent } from '../peek.ts';
 import { Grid, type GridColumn } from '../grid/grid.ts';
 import { MAX_COPY_ROWS, toTsv } from '../table/copy.ts';
@@ -99,14 +100,14 @@ function buildUi(root: HTMLElement): Ui {
   const title = el('div', 'dbx-title');
   const bar = el('div', 'dbx-toolbar');
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'Query results');
+  bar.setAttribute('aria-label', t('Query results'));
   const state = el('span', 'dbx-r-state');
   state.append(statusIcon, status);
   bar.append(state, cancel, el('span', 'dbx-sep'), copy, exportButton, chartButton, peekButton, title);
 
   const tabs = el('div', 'dbx-tabs');
   tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Results');
+  tabs.setAttribute('aria-label', t('Results'));
 
   const banner = el('div', 'dbx-banner');
   banner.setAttribute('role', 'note');
@@ -125,12 +126,12 @@ function buildUi(root: HTMLElement): Ui {
   const peekMode = tool('symbol-binary', 'Show as hex', 'Show this binary column as hexadecimal', 'peek-mode');
   peekMode.hidden = true;
   const peekClose = tool('close', '', 'Close (Escape)', 'peek-close');
-  peekClose.setAttribute('aria-label', 'Close the value panel');
+  peekClose.setAttribute('aria-label', t('Close the value panel'));
   const peekHead = el('div', 'dbx-peek-head');
   peekHead.append(peekTitle, peekNote, peekMode, peekCopy, peekClose);
   const peekBody = el('pre', 'dbx-peek-body');
   peekBody.tabIndex = 0;
-  peekBody.setAttribute('aria-label', 'Cell value');
+  peekBody.setAttribute('aria-label', t('Cell value'));
   const peek = el('div', 'dbx-peek');
   peek.hidden = true;
   peek.append(peekHead, peekBody);
@@ -556,7 +557,7 @@ class ResultsViewer implements TestSurface {
 
   private showEmpty(text: string, keepGrid = false): void {
     const { empty, gridHost, messages } = this.ui;
-    empty.textContent = text;
+    empty.textContent = t(text);
     empty.hidden = false;
     if (!keepGrid) {
       gridHost.hidden = true;
@@ -706,9 +707,10 @@ class ResultsViewer implements TestSurface {
 
   private setMessage(text: string, kind: 'info' | 'error'): void {
     window.clearTimeout(this.messageTimer);
-    this.ui.message.textContent = text;
+    const shown = t(text);
+    this.ui.message.textContent = shown;
     this.ui.message.className = `dbx-message dbx-${kind}`;
-    this.ui.message.title = text;
+    this.ui.message.title = shown;
     if (kind === 'info') this.messageTimer = window.setTimeout(() => this.clearMessage(), MESSAGE_MS);
   }
 
@@ -742,7 +744,7 @@ class ResultsViewer implements TestSurface {
     try {
       if (range) {
         const last = Math.min(range.to, range.from + MAX_COPY_ROWS - 1, store.rowCount - 1);
-        if (last - range.from > WINDOW_ROWS) this.setMessage(`Copying ${fmt(last - range.from + 1)} rows…`, 'info');
+        if (last - range.from > WINDOW_ROWS) this.setMessage(t('Copying {0} rows…', fmt(last - range.from + 1)), 'info');
         const release = await store.ensure(range.from, last);
         const rows: (string | null)[][] = [];
         try {
@@ -761,7 +763,7 @@ class ResultsViewer implements TestSurface {
         this.setMessage('Copied cell', 'info');
       }
     } catch (error) {
-      this.setMessage(`Could not copy: ${describe(error)}`, 'error');
+      this.setMessage(t('Could not copy: {0}', describe(error)), 'error');
     }
   }
 
@@ -836,8 +838,8 @@ class ResultsViewer implements TestSurface {
     ui.peekBody.classList.remove('dbx-null');
     ui.peekMode.hidden = true;
     if (!active) {
-      ui.peekTitle.textContent = 'Value';
-      ui.peekBody.textContent = 'Select a cell to see its whole value.';
+      ui.peekTitle.textContent = t('Value');
+      ui.peekBody.textContent = t('Select a cell to see its whole value.');
       return;
     }
     const view = this.views[active.col];
@@ -904,7 +906,7 @@ class ResultsViewer implements TestSurface {
     this.ui.gridHost.hidden = true;
     void this.chart
       .show(set.columns.map((c) => ({ name: c.name, kind: c.kind })), set.rows, set.done, this.saved.charts?.[this.chartKey()], this.state?.chartMaxRows)
-      .catch((err) => this.setMessage(`Could not read the rows for the chart: ${describe(err)}`, 'error'));
+      .catch((err) => this.setMessage(t('Could not read the rows for the chart: {0}', describe(err)), 'error'));
   }
 
   // ---- wiring ----

@@ -8,6 +8,7 @@ import { csvSettings } from '../core/settings.ts';
 import { plain } from '../ui/plain.ts';
 import { DEFAULT_CSV } from '../worker/csv.ts';
 import type { CsvOptions, CsvResult } from '../worker/protocol.ts';
+import { showError, showInfo, showPick } from '../ui/messages.ts';
 
 interface Format {
   label: string;
@@ -19,7 +20,7 @@ interface Format {
 
 export const FORMATS: readonly Format[] = [
   { label: 'Comma-separated', description: '.csv · UTF-8, what most tools expect', extension: 'csv', options: {} },
-  { label: 'Semicolon-separated, for Excel', description: '.csv · UTF-8 with a byte order mark: Excel in Spanish and other languages that write 1,5 opens it in columns', extension: 'csv', options: { delimiter: ';', bom: true } },
+  { label: vscode.l10n.t('Semicolon-separated, for Excel'), description: vscode.l10n.t('.csv · UTF-8 with a byte order mark: Excel in Spanish and other languages that write 1,5 opens it in columns'), extension: 'csv', options: { delimiter: ';', bom: true } },
   { label: 'Tab-separated', description: '.tsv · UTF-8, pastes into a spreadsheet', extension: 'tsv', options: { delimiter: '\t' } },
 ];
 
@@ -62,7 +63,7 @@ const OPEN_LIMIT_BYTES = 50 * 1024 * 1024;
 export async function runExport(request: ExportRequest): Promise<ExportOutcome | undefined> {
   const { manager, session, name, columns } = request;
   const order = [lastFormat, ...FORMATS.keys()].filter((v, i, all) => all.indexOf(v) === i);
-  const picked = await vscode.window.showQuickPick(
+  const picked = await showPick(
     order.map((i) => ({ label: FORMATS[i].label, description: FORMATS[i].description, index: i })),
     { title: `Export ${name}`, placeHolder: `How should the ${columns.length === 1 ? 'column' : `${columns.length} columns`} be written?` },
   );
@@ -74,7 +75,7 @@ export async function runExport(request: ExportRequest): Promise<ExportOutcome |
     title: `Export ${name}`,
     saveLabel: 'Export',
     defaultUri: vscode.Uri.file(path.join(folder, fileNameFor(name, format.extension))),
-    filters: format.extension === 'csv' ? { 'CSV files': ['csv'], 'All files': ['*'] } : { 'Tab-separated files': ['tsv', 'tab'], 'All files': ['*'] },
+    filters: format.extension === 'csv' ? { [vscode.l10n.t('CSV files')]: ['csv'], [vscode.l10n.t('All files')]: ['*'] } : { [vscode.l10n.t('Tab-separated files')]: ['tsv', 'tab'], [vscode.l10n.t('All files')]: ['*'] },
   });
   if (!target) return undefined;
   const file = target.fsPath;
@@ -97,20 +98,20 @@ export async function runExport(request: ExportRequest): Promise<ExportOutcome |
       },
     );
     if (result.cancelled) {
-      void vscode.window.showInformationMessage('Export cancelled. No file was written.');
+      void showInfo('Export cancelled. No file was written.');
       return { path: file, result };
     }
     const seconds = result.ms < 1000 ? `${Math.round(result.ms)} ms` : `${(result.ms / 1000).toFixed(1)} s`;
     const note = request.pending > 0 ? ` The ${count(request.pending)} pending ${request.pending === 1 ? 'change is' : 'changes are'} not in it: it has what is in the database.` : '';
     const actions = result.bytes <= OPEN_LIMIT_BYTES ? ['Open', 'Show in Folder'] : ['Show in Folder'];
-    void vscode.window.showInformationMessage(`Exported ${count(result.rows)} ${result.rows === 1 ? 'row' : 'rows'} (${formatBytes(result.bytes)}) to ${file} in ${seconds}.${note}`, ...actions).then((choice) => {
+    void showInfo(vscode.l10n.t('Exported {0} {1} ({2}) to {3} in {4}.{5}', count(result.rows), vscode.l10n.t(result.rows === 1 ? 'row' : 'rows'), formatBytes(result.bytes), file, seconds, note), ...actions).then((choice) => {
       if (choice === 'Open') void vscode.commands.executeCommand('vscode.open', target);
       else if (choice === 'Show in Folder') void vscode.commands.executeCommand('revealFileInOS', target);
     });
     return { path: file, result };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    void vscode.window.showErrorMessage(plain(`Could not export ${name}: ${message}`));
+    void showError(plain(vscode.l10n.t('Could not export {0}: {1}', name, message)));
     throw err;
   }
 }

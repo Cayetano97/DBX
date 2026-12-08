@@ -15,6 +15,7 @@ import { DEFAULT_KEY_DELIMITER, parseRedisUrl, type RedisProfile } from './profi
 import { prefixPattern } from './keyTree.ts';
 import type { RedisTree } from './tree.ts';
 import { allowWrite, ConsolePanel, KeyPanel, type ViewDeps } from './views.ts';
+import { showError, showWarning, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface RedisCommandDeps {
   store: ConnectionStore;
@@ -64,11 +65,11 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     if (direct) return direct;
     const all = store.listRedis();
     if (all.length === 0) {
-      const action = await vscode.window.showInformationMessage('There are no Redis connections yet.', 'Add Redis Connection');
+      const action = await showInfo('There are no Redis connections yet.', 'Add Redis Connection');
       if (action) await vscode.commands.executeCommand('dbx.redis.add');
       return undefined;
     }
-    return (await vscode.window.showQuickPick(all.map((profile) => ({ label: profile.name, description: `${profile.host}:${profile.port}`, profile })), { placeHolder }))?.profile;
+    return (await showPick(all.map((profile) => ({ label: profile.name, description: `${profile.host}:${profile.port}`, profile })), { placeHolder }))?.profile;
   }
 
   // ---- connections ----
@@ -88,7 +89,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
-        const choice = await vscode.window.showErrorMessage(`Could not connect to ${candidate.name}`, { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
+        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -123,7 +124,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
 
   async function addFromUrl(url: string): Promise<void> {
     const parsed = parseRedisUrl(url);
-    if (!parsed.ok) return void vscode.window.showErrorMessage(parsed.error);
+    if (!parsed.ok) return void showError(parsed.error);
     await add({ profile: parsed.profile, password: parsed.password });
   }
 
@@ -149,7 +150,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
   async function remove(node?: Node): Promise<void> {
     const profile = await pickRedis(node, 'Redis connection to remove');
     if (!profile) return;
-    const answer = await vscode.window.showWarningMessage(`Remove connection "${profile.name}"?`, { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
+    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
     if (answer !== 'Remove') return;
     await redis.disconnect(profile.id);
     await store.remove(profile.id);
@@ -170,12 +171,12 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection'] : kind.auth ? ['Edit Connection'] : ['Retry', 'Edit Connection'];
-      const choice = await vscode.window.showErrorMessage(plain(`Could not connect to ${profile.name}: ${message}`), ...actions);
+      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Retry') await connect({ kind: 'redisConn', conn: profile.id });
       else if (choice === 'Edit Connection') await edit({ kind: 'redisConn', conn: profile.id });
       else if (choice === 'Trust Certificate and Retry') {
-        const answer = await vscode.window.showWarningMessage(
-          `Stop checking the certificate of ${profile.host}?`,
+        const answer = await showWarning(
+          vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
           { modal: true, detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.` },
           'Trust Certificate',
         );
@@ -262,7 +263,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       return profile ? { conn: profile.id, db: profile.database, prefix: '' } : undefined;
     })());
     if (!place) return;
-    const typed = await vscode.window.showInputBox({
+    const typed = await showInput({
       title: `Search keys in db${place.db}`,
       prompt: 'A pattern: * any text, ? one character, [ab] one of them (a text with none of these is searched inside the key names)',
       value: place.prefix ? prefixPattern(place.prefix) : '',
@@ -272,16 +273,16 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const pattern = /[*?[\]]/.test(typed) ? typed : `*${typed}*`;
     try {
       const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Searching ${pattern}…` }, () => tree.search(place.conn, place.db, pattern));
-      if (found.keys.length === 0) return void vscode.window.showInformationMessage(`No key matches ${pattern}.`);
+      if (found.keys.length === 0) return void showInfo(vscode.l10n.t('No key matches {0}.', pattern));
       const described = await (await redis.session(place.conn)).describe(place.db, found.keys.slice(0, 1000));
-      const pick = await vscode.window.showQuickPick(described.map((k) => ({ label: k.key, description: k.type })), {
+      const pick = await showPick(described.map((k) => ({ label: k.key, description: k.type })), {
         title: `${found.keys.length}${found.complete ? '' : '+'} ${found.keys.length === 1 ? 'key' : 'keys'} match ${pattern}`,
         placeHolder: 'Open a key',
         matchOnDescription: true,
       });
       if (pick) await openKey(place.conn, place.db, pick.label, false);
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Search failed: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Search failed: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -290,7 +291,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const profile = await pickRedis(node, 'Redis connection for the new key');
     if (!profile) return;
     const db = place?.db ?? profile.database;
-    const type = await vscode.window.showQuickPick(
+    const type = await showPick(
       [
         { label: 'string', description: 'text, a number, JSON…' },
         { label: 'hash', description: 'fields with values' },
@@ -302,7 +303,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       { placeHolder: 'Type of the new key' },
     );
     if (!type) return;
-    const name = await vscode.window.showInputBox({
+    const name = await showInput({
       title: `New ${type.label} in db${db}`,
       prompt: `Name of the key (${profile.keyDelimiter ?? DEFAULT_KEY_DELIMITER} makes folders in the tree)`,
       value: place?.prefix ?? '',
@@ -310,7 +311,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       validateInput: (v) => (v === '' ? 'A key needs a name' : undefined),
     });
     if (name === undefined || name === '') return;
-    const ask = (prompt: string, value = ''): Thenable<string | undefined> => vscode.window.showInputBox({ title: `New ${type.label}: ${name}`, prompt, value, ignoreFocusOut: true });
+    const ask = (prompt: string, value = ''): Thenable<string | undefined> => showInput({ title: `New ${type.label}: ${name}`, prompt, value, ignoreFocusOut: true });
     let op: Parameters<typeof applyOp>[3];
     switch (type.label) {
       case 'string': {
@@ -357,14 +358,14 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     try {
       const session = await redis.session(profile.id);
       if (Number(await session.call(db, ['EXISTS', name])) === 1) {
-        const answer = await vscode.window.showWarningMessage(`A key named "${name}" exists.`, { modal: true, detail: 'Writing to it changes it: a string is replaced, the other types get one more row.' }, 'Continue');
+        const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', name), { modal: true, detail: 'Writing to it changes it: a string is replaced, the other types get one more row.' }, 'Continue');
         if (answer !== 'Continue') return;
       }
       await applyOp(session, db, name, op, false);
       deps.refresh(profile.id);
       await openKey(profile.id, db, name, false);
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not create the key: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Could not create the key: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -382,7 +383,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const prefix = node.kind === 'redisFolder' ? node.prefix : '';
     const pattern = prefix === '' ? '*' : prefixPattern(prefix);
     const { count, exact } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Counting the keys…' }, () => session.count(node.db, pattern, MAX_DELETE_SCAN));
-    if (count === 0) return void vscode.window.showInformationMessage('There are no keys to delete.');
+    if (count === 0) return void showInfo('There are no keys to delete.');
     const what = prefix === '' ? `all ${exact ? '' : 'at least '}${count.toLocaleString('en')} keys of db${node.db}` : `the ${exact ? '' : 'at least '}${count.toLocaleString('en')} keys that start with "${prefix}"`;
     if (!(await allowWrite(profile, `Delete ${what}`, 'It cannot be undone.', true))) return;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Deleting ${what}…`, cancellable: true }, async (progress, token) => {
@@ -391,7 +392,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
         progress.report({ increment: ((deleted - last) / Math.max(1, count)) * 100, message: `${deleted.toLocaleString('en')} deleted` });
         last = deleted;
       });
-      void vscode.window.showInformationMessage(`${result.deleted.toLocaleString('en')} ${result.deleted === 1 ? 'key was' : 'keys were'} deleted${result.cancelled ? ' before it was stopped' : ''}.`);
+      void showInfo(vscode.l10n.t('{0} {1} deleted{2}.', result.deleted.toLocaleString('en'), vscode.l10n.t(result.deleted === 1 ? 'key was' : 'keys were'), result.cancelled ? vscode.l10n.t(' before it was stopped') : ''));
     });
     deps.refresh(node.conn);
   }
@@ -405,7 +406,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       const doc = await vscode.workspace.openTextDocument({ content: `# ${profile.name}: INFO\n${text}`, language: 'ini' });
       await vscode.window.showTextDocument(doc, { preview: true });
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not read INFO: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Could not read INFO: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 

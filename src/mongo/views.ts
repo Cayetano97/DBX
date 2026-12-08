@@ -14,6 +14,7 @@ import { DEFAULT_PAGE_SIZE } from './profile.ts';
 import type { CollInit, DocRow, FromColl, IndexRow, Query, ToColl } from './protocol.ts';
 import type { Json } from './shell.ts';
 import { parseDocument, parseDocuments, parseOptionalDocument } from './shell.ts';
+import { showWarning } from '../ui/messages.ts';
 
 export interface ViewDeps {
   mongo: MongoManager;
@@ -228,14 +229,14 @@ export class CollPanel {
     const original = parseDocument(originalText);
     const edited = parseDocument(editedText);
     if (!original.ok || !edited.ok) return this.post({ type: 'error', message: !edited.ok ? edited.error : (original as { error: string }).error });
-    if (!sameJson(original.value._id, edited.value._id)) return this.post({ type: 'error', message: 'The _id of a document cannot be changed. To give it another _id, duplicate it and delete this one.' });
+    if (!sameJson(original.value._id, edited.value._id)) return this.post({ type: 'error', message: vscode.l10n.t('The _id of a document cannot be changed. To give it another _id, duplicate it and delete this one.') });
     const changes = diffDocument(original.value, edited.value);
     const count = Object.keys(changes.set).length + changes.unset.length;
     if (count === 0) return this.post({ type: 'notice', message: 'Nothing was changed.' });
     const names = [...Object.keys(changes.set), ...changes.unset.map((k) => `${k} (removed)`)];
     if (!(await allowWrite(profile, 'Change a document', `${this.db}.${this.coll} · _id ${toShell(id, 0)}\n${names.join(', ')}`))) return;
     const session = await this.deps.mongo.session(this.conn);
-    if (!(await session.update(this.db, this.coll, id, changes.set, changes.unset))) return this.post({ type: 'error', message: 'The document is not there any more.' });
+    if (!(await session.update(this.db, this.coll, id, changes.set, changes.unset))) return this.post({ type: 'error', message: vscode.l10n.t('The document is not there any more.') });
     this.touched();
     this.post({ type: 'saved', id });
     this.post({ type: 'notice', message: `Saved: ${names.join(', ')}` });
@@ -257,7 +258,7 @@ export class CollPanel {
     for (const d of docs) await session.insert(this.db, this.coll, d);
     this.touched();
     this.post({ type: 'saved', id: null });
-    this.post({ type: 'notice', message: docs.length === 1 ? 'The document was inserted.' : `${docs.length} documents were inserted.` });
+    this.post({ type: 'notice', message: docs.length === 1 ? vscode.l10n.t('The document was inserted.') : vscode.l10n.t('{0} documents were inserted.', docs.length) });
     this.deps.changed(this.conn);
     await this.load();
   }
@@ -267,7 +268,7 @@ export class CollPanel {
     if (!profile) return;
     if (!(await allowWrite(profile, 'Delete a document', `${this.db}.${this.coll} · _id ${idText}\nIt cannot be undone.`, true))) return;
     const session = await this.deps.mongo.session(this.conn);
-    if (!(await session.remove(this.db, this.coll, id))) this.post({ type: 'error', message: 'The document is not there any more.' });
+    if (!(await session.remove(this.db, this.coll, id))) this.post({ type: 'error', message: vscode.l10n.t('The document is not there any more.') });
     this.touched();
     this.deps.changed(this.conn);
     await this.load();
@@ -298,7 +299,7 @@ export class CollPanel {
   private async dropIndex(name: string): Promise<void> {
     const profile = this.profile();
     if (!profile) return;
-    if (name === '_id_') return this.post({ type: 'error', message: 'The index on _id cannot be dropped.' });
+    if (name === '_id_') return this.post({ type: 'error', message: vscode.l10n.t('The index on _id cannot be dropped.') });
     if (!(await allowWrite(profile, `Drop the index ${name}`, `${this.db}.${this.coll}`, true))) return;
     const session = await this.deps.mongo.session(this.conn);
     await session.dropIndex(this.db, this.coll, name);
@@ -397,7 +398,7 @@ export class ConsolePanel {
       isCancelled: () => this.cancelled,
       confirm: async (kind, what) => {
         const title = kind === 'dangerous' ? `Run a dangerous command on ${guardedLabel(profile)}?` : `Change data on ${guardedLabel(profile)}?`;
-        return (await vscode.window.showWarningMessage(plain(title), { modal: true, detail: plain(what) }, 'Run')) !== undefined;
+        return (await showWarning(plain(title), { modal: true, detail: plain(what) }, 'Run')) !== undefined;
       },
     };
     let changed = false;

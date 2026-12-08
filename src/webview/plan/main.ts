@@ -6,6 +6,7 @@ import { followTheme } from '../theme.ts';
 import { flatten, share, type Plan, type PlanNode } from '../../sql/plan.ts';
 import type { FromPlan, PlanPageInit, ToPlan } from '../../sql/planProtocol.ts';
 import { el, fmt, icon, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
@@ -52,19 +53,19 @@ class PlanPage {
   constructor(app: HTMLElement) {
     this.app = app;
     this.bar.setAttribute('role', 'toolbar');
-    this.bar.setAttribute('aria-label', 'Query plan');
+    this.bar.setAttribute('aria-label', t('Query plan'));
     this.viewTree.setAttribute('aria-pressed', 'true');
     this.viewRaw.setAttribute('aria-pressed', 'false');
     this.bar.append(this.viewTree, this.viewRaw, el('span', 'dbx-sep'), this.collapseAll, this.expandAll, el('span', 'dbx-sep'), this.copyPlan, this.copySql, this.title);
     this.tree.setAttribute('role', 'tree');
-    this.tree.setAttribute('aria-label', 'Steps of the plan');
+    this.tree.setAttribute('aria-label', t('Steps of the plan'));
     this.tree.tabIndex = 0;
     this.status.setAttribute('role', 'status');
     this.status.setAttribute('aria-live', 'polite');
     this.raw.hidden = true;
     this.raw.tabIndex = 0;
-    this.raw.setAttribute('aria-label', 'What the server answered');
-    this.detail.setAttribute('aria-label', 'Selected step');
+    this.raw.setAttribute('aria-label', t('What the server answered'));
+    this.detail.setAttribute('aria-label', t('Selected step'));
     const main = el('div', 'dbx-p-main');
     main.append(this.tree, this.raw);
     this.body.append(main, this.detail);
@@ -115,12 +116,12 @@ class PlanPage {
     const { plan } = init;
     this.summary.replaceChildren();
     const facts: string[] = [];
-    facts.push(plan.analyzed ? 'Run for real (nothing was kept: it ran in a transaction that was rolled back)' : 'Estimated: the statement was not run');
+    facts.push(plan.analyzed ? t('Run for real (nothing was kept: it ran in a transaction that was rolled back)') : t('Estimated: the statement was not run'));
     if (plan.executionMs !== undefined) facts.push(`Execution ${ms(plan.executionMs)}`);
     else if (plan.analyzed && plan.root.ms !== undefined) facts.push(`Execution ${ms(plan.root.ms)}`);
     if (plan.planningMs !== undefined) facts.push(`Planning ${ms(plan.planningMs)}`);
     if (plan.totalCost !== undefined) facts.push(`Total cost ${cost(plan.totalCost)} ${ENGINE_COST[plan.engine]}`.trim());
-    facts.push(`${plan.nodes} ${plan.nodes === 1 ? 'step' : 'steps'}`);
+    facts.push(`${plan.nodes} ${plan.nodes === 1 ? t('step') : t('steps')}`);
     this.summary.append(el('div', 'dbx-p-facts', facts.join(' · ')));
     const sql = el('div', 'dbx-p-sql', init.sql.replace(/\s+/g, ' ').trim());
     sql.title = init.sql;
@@ -288,13 +289,13 @@ class PlanPage {
       if (value === undefined) return;
       table.append(el('dt', '', label), el('dd', '', value));
     };
-    add('Cost, with what is below', node.cost === undefined ? undefined : cost(node.cost));
-    add('Cost of this step', node.selfCost === undefined ? undefined : cost(node.selfCost));
-    add('Rows expected', node.rows === undefined ? undefined : rowsText(node.rows));
-    add('Rows really', node.actualRows === undefined ? undefined : rowsText(node.actualRows));
-    add('Time, with what is below', node.ms === undefined ? undefined : ms(node.ms));
-    add('Time of this step', node.selfMs === undefined ? undefined : ms(node.selfMs));
-    add('Times it ran', node.loops === undefined ? undefined : fmt(node.loops));
+    add(t('Cost, with what is below'), node.cost === undefined ? undefined : cost(node.cost));
+    add(t('Cost of this step'), node.selfCost === undefined ? undefined : cost(node.selfCost));
+    add(t('Rows expected'), node.rows === undefined ? undefined : rowsText(node.rows));
+    add(t('Rows really'), node.actualRows === undefined ? undefined : rowsText(node.actualRows));
+    add(t('Time, with what is below'), node.ms === undefined ? undefined : ms(node.ms));
+    add(t('Time of this step'), node.selfMs === undefined ? undefined : ms(node.selfMs));
+    add(t('Times it ran'), node.loops === undefined ? undefined : fmt(node.loops));
     this.detail.append(table);
     if (node.detail.length > 0) {
       const list = el('ul', 'dbx-p-dlist');

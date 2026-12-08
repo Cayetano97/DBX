@@ -7,6 +7,7 @@ import type { ConnectionStore } from '../core/connectionStore.ts';
 import { csvSettings } from '../core/settings.ts';
 import type { DocSession } from './service.ts';
 import { RESULT_FORMATS, writeResult, type ResultFormat } from './resultFile.ts';
+import { showError, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface ExportResultDeps {
   manager: ConnectionManager;
@@ -19,16 +20,16 @@ const sizeText = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : bytes
 /** Asks what to write and where, and writes result set `setId` of the editor's last run. */
 export async function exportResultSet(deps: ExportResultDeps, session: DocSession | undefined, setId: number | undefined): Promise<void> {
   const run = session?.run;
-  if (!session || !run || session.queryId === undefined) return void vscode.window.showInformationMessage('Run a query first: there are no results to export.');
+  if (!session || !run || session.queryId === undefined) return void showInfo('Run a query first: there are no results to export.');
   const sets = run.sets.filter((s) => s !== undefined);
-  if (sets.length === 0) return void vscode.window.showInformationMessage('This run has no result set to export.');
-  if (run.status === 'running') return void vscode.window.showInformationMessage('Wait for the query to finish, or cancel it, before exporting.');
+  if (sets.length === 0) return void showInfo('This run has no result set to export.');
+  if (run.status === 'running') return void showInfo('Wait for the query to finish, or cancel it, before exporting.');
 
   let set = sets.find((s) => s.id === setId);
   if (!set) {
     if (sets.length === 1) set = sets[0];
     else {
-      const pick = await vscode.window.showQuickPick(
+      const pick = await showPick(
         sets.map((s) => ({ label: `Result ${s.id + 1}`, description: `${s.rows.toLocaleString('en')} rows · ${s.columns.length} columns`, set: s })),
         { placeHolder: 'Result set to export' },
       );
@@ -39,7 +40,7 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
   const chosen = set;
   const profile = deps.store.get(session.conn);
 
-  const format = await vscode.window.showQuickPick(
+  const format = await showPick(
     RESULT_FORMATS.map((f) => ({ label: f.label, description: f.description, format: f.value, extension: f.extension })),
     { placeHolder: `Export ${chosen.rows.toLocaleString('en')} rows as…`, matchOnDescription: true },
   );
@@ -47,7 +48,7 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
 
   let table = 'result';
   if (format.format === 'sql') {
-    const name = await vscode.window.showInputBox({ title: 'Export as INSERT statements', prompt: 'Name of the table the rows go into', value: table, validateInput: (v) => (v.trim() === '' ? 'A name is required' : undefined) });
+    const name = await showInput({ title: 'Export as INSERT statements', prompt: 'Name of the table the rows go into', value: table, validateInput: (v) => (v.trim() === '' ? 'A name is required' : undefined) });
     if (name === undefined) return;
     table = name.trim();
   }
@@ -55,12 +56,12 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
   const base = path.basename(session.uri.path).replace(/\.[^.]*$/, '') || 'results';
   const folder = vscode.workspace.getWorkspaceFolder(session.uri)?.uri ?? vscode.Uri.file(path.dirname(session.uri.fsPath));
   const target = await vscode.window.showSaveDialog({
-    title: 'Export results',
+    title: vscode.l10n.t('Export results'),
     defaultUri: vscode.Uri.joinPath(folder, `${base}${sets.length > 1 ? `-${chosen.id + 1}` : ''}.${format.extension}`),
     filters: { [format.label]: [format.extension] },
   });
   if (!target) return;
-  if (target.scheme !== 'file') return void vscode.window.showErrorMessage('Results can only be exported to a file on this machine.');
+  if (target.scheme !== 'file') return void showError('Results can only be exported to a file on this machine.');
 
   const queryId = session.queryId;
   const csv = csvSettings();
@@ -85,14 +86,14 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
         },
       });
     });
-    if (outcome.cancelled) return void vscode.window.setStatusBarMessage('Export cancelled', 3000);
+    if (outcome.cancelled) return void vscode.window.setStatusBarMessage(vscode.l10n.t('Export cancelled'), 3000);
     const notes = [chosen.truncated ? `The result itself was cut at ${chosen.rows.toLocaleString('en')} rows (a limit of the query).` : undefined, outcome.clipped ? 'Excel holds 1,048,576 rows per sheet: the rest was left out.' : undefined].filter(Boolean).join(' ');
-    const open = await vscode.window.showInformationMessage(`Exported ${outcome.rows.toLocaleString('en')} rows (${sizeText(outcome.bytes)}) to ${path.basename(target.fsPath)}.${notes ? ` ${notes}` : ''}`, 'Open', 'Reveal');
+    const open = await showInfo(vscode.l10n.t('Exported {0} rows ({1}) to {2}.{3}', outcome.rows.toLocaleString('en'), sizeText(outcome.bytes), path.basename(target.fsPath), notes ? ` ${notes}` : ''), 'Open', 'Reveal');
     if (open === 'Open') await vscode.commands.executeCommand('vscode.open', target);
     else if (open === 'Reveal') await vscode.commands.executeCommand('revealFileInOS', target);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     deps.log.error(`Export of results failed: ${message}`);
-    void vscode.window.showErrorMessage(`Could not export the results: ${message}`);
+    void showError(vscode.l10n.t('Could not export the results: {0}', message));
   }
 }

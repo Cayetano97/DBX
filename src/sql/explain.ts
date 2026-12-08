@@ -12,6 +12,7 @@ import { fetchPlan } from './planFetch.ts';
 import type { FromPlan, PlanPageInit, ToPlan } from './planProtocol.ts';
 import { isReadOnlyStatement } from './readOnly.ts';
 import { summarize } from './split.ts';
+import { showError, showWarning, showInfo } from '../ui/messages.ts';
 
 export interface ExplainDeps {
   manager: ConnectionManager;
@@ -34,9 +35,9 @@ export class PlanPanels implements vscode.Disposable {
   async explain(profile: ConnectionProfile, statement: string, analyze: boolean): Promise<void> {
     const { manager, log } = this.deps;
     if (analyze) {
-      if (!canAnalyze(profile.engine)) return void vscode.window.showInformationMessage(`${profile.engine === 'sqlite' ? 'SQLite' : 'Oracle'} cannot run a statement and report what happened: use Explain for the estimated plan.`);
+      if (!canAnalyze(profile.engine)) return void showInfo(vscode.l10n.t('{0} cannot run a statement and report what happened: use Explain for the estimated plan.', profile.engine === 'sqlite' ? 'SQLite' : 'Oracle'));
       const reads = isReadOnlyStatement(statement);
-      const answer = await vscode.window.showWarningMessage(
+      const answer = await showWarning(
         `Run the statement on ${labelOf(profile)} to measure it?`,
         {
           modal: true,
@@ -56,7 +57,7 @@ export class PlanPanels implements vscode.Disposable {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn(`Explain on ${profile.name} failed: ${message}`);
-      void vscode.window.showErrorMessage(`Could not get the plan: ${message}`);
+      void showError(vscode.l10n.t('Could not get the plan: {0}', message));
       return;
     }
     this.show({ title: summarize(statement, 40), connection: profile.name, environment: profile.environment, engine: profile.engine, sql: statement.trim(), plan });

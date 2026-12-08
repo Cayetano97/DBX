@@ -9,6 +9,7 @@ import { parseTablePath, tablePath, TABLE_SCHEME, VIEWER_TYPE, type TableTarget 
 import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { PageThemes } from '../theme/pages.ts';
+import { showInfo } from '../ui/messages.ts';
 
 export interface ProviderDeps {
   manager: ConnectionManager;
@@ -85,13 +86,13 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
     const { controller } = document;
     if (!controller) {
       if (document.changes.empty) return;
-      throw new Error('Open the table to save its changes.');
+      throw new Error(vscode.l10n.t('Open the table to save its changes.'));
     }
     await controller.save();
   }
 
   saveCustomDocumentAs(): Promise<void> {
-    return Promise.reject(new Error('A table cannot be saved as a file. Use Save to write the changes to the database.'));
+    return Promise.reject(new Error(vscode.l10n.t('A table cannot be saved as a file. Use Save to write the changes to the database.')));
   }
 
   revertCustomDocument(document: TableDocument): Promise<void> {
@@ -127,7 +128,7 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   /** Command: writes the rows of the viewer that has focus (as sorted, filtered and shown) to a CSV file. */
   exportCsv(): void {
     if (!this.active) {
-      void vscode.window.showInformationMessage('Open a table first.');
+      void showInfo('Open a table first.');
       return;
     }
     this.active.askExport();
@@ -136,7 +137,7 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   /** Command: shows the SQL that saving the focused viewer would run. */
   async previewSql(): Promise<void> {
     if (!this.active) {
-      void vscode.window.showInformationMessage('Open a table first.');
+      void showInfo('Open a table first.');
       return;
     }
     await this.active.previewSql();

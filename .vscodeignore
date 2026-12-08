@@ -31,6 +31,9 @@
 !dist/webview/codicon.ttf
 !media/**
 !package.json
+!package.nls.json
+!package.nls.*.json
+!l10n/**
 !README.md
 !CHANGELOG.md
 !LICENSE

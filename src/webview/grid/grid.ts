@@ -1,4 +1,5 @@
 import './grid.css';
+import { t } from '../i18n.ts';
 
 export interface GridColumn {
   name: string;
@@ -184,7 +185,7 @@ export class Grid {
     this.head.setAttribute('role', 'row');
     this.head.style.height = `${this.headH}px`;
     this.corner.style.height = `${this.headH}px`;
-    this.corner.title = 'Row number';
+    this.corner.title = t('Row number');
     this.corner.textContent = '#';
     this.headInner.style.height = `${this.headH}px`;
     this.headClip.append(this.headInner);
@@ -829,7 +830,7 @@ export class Grid {
         cell.el.className = cls;
         cell.cls = cls;
       }
-      const cellNote = edited ? (edited.kind === 'default' ? 'Set to its default, not saved yet' : 'Edited, not saved yet') : '';
+      const cellNote = edited ? (edited.kind === 'default' ? t('Set to its default, not saved yet') : t('Edited, not saved yet')) : '';
       if (cell.note !== cellNote) {
         if (cellNote) cell.el.setAttribute('aria-description', cellNote);
         else cell.el.removeAttribute('aria-description');
@@ -867,7 +868,7 @@ export class Grid {
       row.problem = problem;
     }
     // what the colours and the strike-through say to the eye, said to a screen reader too
-    const pending = state === 'deleted' ? 'Marked for deletion, not saved yet' : state === 'inserted' ? 'New row, not saved yet' : '';
+    const pending = state === 'deleted' ? t('Marked for deletion, not saved yet') : state === 'inserted' ? t('New row, not saved yet') : '';
     const note = problem !== '' && pending !== '' ? `${pending}. ${problem}` : problem || pending;
     if (row.note !== note) {
       if (note) row.el.setAttribute('aria-description', note);

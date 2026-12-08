@@ -7,6 +7,7 @@ import type { CallMessage, TableInfo, ToHost, ToWebview, ViewerCallName, ViewerC
 import type { Entry } from '../../table/changes.ts';
 import type { Problem } from '../../table/validate.ts';
 import { describe, el, fmt, icon, makeMeasure, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 import { Grid, type GridColumn } from '../grid/grid.ts';
 import { ColumnsPanel } from './columnsPanel.ts';
 import { MAX_COPY_ROWS, parseRowNumber, toTsv } from './copy.ts';
@@ -144,7 +145,7 @@ function buildUi(root: HTMLElement): Ui {
   const title = el('div', 'dbx-title');
   const toolbar = el('div', 'dbx-toolbar');
   toolbar.setAttribute('role', 'toolbar');
-  toolbar.setAttribute('aria-label', 'Table actions');
+  toolbar.setAttribute('aria-label', t('Table actions'));
   toolbar.append(refresh, el('span', 'dbx-sep'), goto, count, el('span', 'dbx-sep'), filter, columns, exportCsv, el('span', 'dbx-sep'), copy, peekButton, editGroup, title);
 
   const banner = el('div', 'dbx-banner');
@@ -159,12 +160,12 @@ function buildUi(root: HTMLElement): Ui {
   const peekMode = tool('symbol-binary', 'Show as hex', 'Show this binary column as hexadecimal', 'peek-mode');
   peekMode.hidden = true;
   const peekClose = tool('close', '', 'Close (Escape)', 'peek-close');
-  peekClose.setAttribute('aria-label', 'Close the value panel');
+  peekClose.setAttribute('aria-label', t('Close the value panel'));
   const peekHead = el('div', 'dbx-peek-head');
   peekHead.append(peekTitle, peekNote, peekMode, peekCopy, peekClose);
   const peekBody = el('pre', 'dbx-peek-body');
   peekBody.tabIndex = 0;
-  peekBody.setAttribute('aria-label', 'Cell value');
+  peekBody.setAttribute('aria-label', t('Cell value'));
   const peek = el('div', 'dbx-peek');
   peek.hidden = true;
   peek.append(peekHead, peekBody);
@@ -174,10 +175,10 @@ function buildUi(root: HTMLElement): Ui {
   gotoInput.inputMode = 'numeric';
   gotoInput.spellcheck = false;
   gotoInput.autocomplete = 'off';
-  gotoInput.setAttribute('aria-label', 'Row number');
+  gotoInput.setAttribute('aria-label', t('Row number'));
   const gotoBox = el('div', 'dbx-goto');
   gotoBox.setAttribute('role', 'dialog');
-  gotoBox.setAttribute('aria-label', 'Go to row');
+  gotoBox.setAttribute('aria-label', t('Go to row'));
   gotoBox.hidden = true;
   gotoBox.append(gotoInput);
 
@@ -209,10 +210,10 @@ function buildUi(root: HTMLElement): Ui {
 }
 
 const ERROR_HINT: Partial<Record<ErrorKind, string>> = {
-  auth: 'Check the user and password of this connection.',
-  network: 'Check that the server is reachable.',
-  timeout: 'The server did not answer in time.',
-  certificate: 'The server certificate was not trusted. Edit the connection to trust it.',
+  auth: t('Check the user and password of this connection.'),
+  network: t('Check that the server is reachable.'),
+  timeout: t('The server did not answer in time.'),
+  certificate: t('The server certificate was not trusted. Edit the connection to trust it.'),
 };
 
 // ---- the viewer -----------------------------------------------------------------------------------------------------
@@ -459,7 +460,7 @@ class Viewer implements TestSurface {
     this.grid = undefined;
     this.session++; // from here on, whatever is still in flight belongs to a table that is gone
     this.epoch++;
-    for (const entry of this.pending.values()) entry.reject(new HostError('The table was reopened', 'other'));
+    for (const entry of this.pending.values()) entry.reject(new HostError(t('The table was reopened'), 'other'));
     this.pending.clear();
     this.inflight = 0;
     this.counting = false;
@@ -558,7 +559,7 @@ class Viewer implements TestSurface {
     title.append(el('span', '', table.connection));
     title.title = `${table.connection} · ${table.schema}.${table.name}`;
     // Why nothing can be changed, when that is so; and the one thing a table without a key adds to it.
-    const note = [table.edit.readOnlyReason, table.keyKind === 'none' ? 'Rows are read by position, so their order can shift while the data changes.' : undefined].filter(Boolean).join(' ');
+    const note = [table.edit.readOnlyReason, table.keyKind === 'none' ? t('Rows are read by position, so their order can shift while the data changes.') : undefined].filter(Boolean).join(' ');
     banner.hidden = note === '';
     banner.textContent = note;
   }
@@ -645,9 +646,9 @@ class Viewer implements TestSurface {
       const result = await this.call('count', request);
       if (session !== this.session || epoch !== this.epoch) return;
       if (this.counter.counted(result)) this.applyCount();
-      if (manual) this.setMessage(`${fmt(result.count)} ${result.count === 1 ? 'row' : 'rows'}`, 'info');
+      if (manual) this.setMessage(t('{0} {1}', fmt(result.count), t(result.count === 1 ? 'row' : 'rows')), 'info');
     } catch (error) {
-      if (session === this.session && epoch === this.epoch) this.setMessage(`Could not count rows: ${describe(error)}`, 'error');
+      if (session === this.session && epoch === this.epoch) this.setMessage(t('Could not count rows: {0}', describe(error)), 'error');
     } finally {
       if (session === this.session && epoch === this.epoch) {
         this.counting = false;
@@ -677,15 +678,15 @@ class Viewer implements TestSurface {
   /** A cell's whole value: windows cut long ones, so those are read again by key. */
   private async fullValue(row: number, col: number): Promise<{ value: string | null; complete: boolean }> {
     const { store, table } = this;
-    if (!store || !table) throw new Error('The table is not open');
+    if (!store || !table) throw new Error(t('The table is not open'));
     const pending = this.edits.rowOverlay(row)?.cells?.get(col);
     if (pending) return { value: pending.text, complete: true }; // what is about to be saved is the value
-    if (row >= this.counter.state.value) throw new Error('That row is new and has no value yet.');
+    if (row >= this.counter.state.value) throw new Error(t('That row is new and has no value yet.'));
     const release = await store.ensure(row, row);
     const raw = store.getCell(row, col);
     const key = table.keyColumns.map((name) => store.getCell(row, table.columns.findIndex((c) => c.name === name)));
     release();
-    if (raw === undefined) throw new Error('The row could not be loaded');
+    if (raw === undefined) throw new Error(t('The row could not be loaded'));
     const cap = this.settings.maxCellChars;
     if (raw === null) return { value: null, complete: true };
     if (!isTruncated(raw, cap)) return { value: raw, complete: true };
@@ -757,7 +758,7 @@ class Viewer implements TestSurface {
     const view = this.views[col];
     if (!table || !view) return;
     if (!isSortable(table.engine, view.type)) {
-      this.setMessage(`"${view.name}" is ${view.type}, which cannot be sorted.`, 'error');
+      this.setMessage(t('"{0}" is {1}, which cannot be sorted.', view.name, view.type), 'error');
       return;
     }
     void this.requestView({ sort: change(this.sortOf(), view.name), filter: this.filterOf() });
@@ -813,7 +814,7 @@ class Viewer implements TestSurface {
       if (filtering) {
         this.filterBar.reveal();
         this.filterBar.setError(describe(error));
-      } else this.setMessage(`Could not sort: ${describe(error)}`, 'error');
+      } else this.setMessage(t('Could not sort: {0}', describe(error)), 'error');
     } finally {
       window.clearTimeout(this.viewTimer);
       if (session === this.session) {
@@ -1030,7 +1031,7 @@ class Viewer implements TestSurface {
     try {
       if (range) {
         const last = Math.min(range.to, range.from + MAX_COPY_ROWS - 1);
-        if (last - range.from > WINDOW_ROWS) this.setMessage(`Copying ${fmt(last - range.from + 1)} rows…`, 'info');
+        if (last - range.from > WINDOW_ROWS) this.setMessage(t('Copying {0} rows…', fmt(last - range.from + 1)), 'info');
         const stored = this.counter.state.value - 1; // rows added and not saved yet are not in the database to be loaded
         const release = Math.min(last, stored) >= range.from ? await store.ensure(range.from, Math.min(last, stored)) : undefined;
         // the columns that are shown, in the order they are shown
@@ -1049,10 +1050,10 @@ class Viewer implements TestSurface {
         const view = this.views[active.col];
         const text = value === null ? '' : view.kind === 'boolean' ? view.format(value) : view.plain(value);
         post({ type: 'copy', text: withHeaders ? toTsv([[text]], [view.name]) : text });
-        this.setMessage(complete ? 'Copied cell' : `Copied the first ${fmt(this.settings.maxCellChars)} characters of the cell`, 'info');
+        this.setMessage(complete ? 'Copied cell' : t('Copied the first {0} characters of the cell', fmt(this.settings.maxCellChars)), 'info');
       }
     } catch (error) {
-      this.setMessage(`Could not copy: ${describe(error)}`, 'error');
+      this.setMessage(t('Could not copy: {0}', describe(error)), 'error');
     }
   }
 
@@ -1077,8 +1078,8 @@ class Viewer implements TestSurface {
     const { peekMode } = this.ui;
     peekMode.hidden = view.binaryMode === undefined;
     const label = peekMode.querySelector('.dbx-tool-label');
-    if (label) label.textContent = view.binaryMode === 'text' ? 'Show as hex' : 'Show as text';
-    peekMode.title = view.binaryMode === 'text' ? 'Show this binary column as hexadecimal' : 'Show this binary column as text where it holds text';
+    if (label) label.textContent = view.binaryMode === 'text' ? t('Show as hex') : t('Show as text');
+    peekMode.title = view.binaryMode === 'text' ? t('Show this binary column as hexadecimal') : t('Show this binary column as text where it holds text');
   }
 
   private toggleBinaryMode(col: number): void {
@@ -1124,8 +1125,8 @@ class Viewer implements TestSurface {
     ui.peekBody.classList.remove('dbx-null');
     ui.peekMode.hidden = true;
     if (!active) {
-      ui.peekTitle.textContent = 'Value';
-      ui.peekBody.textContent = 'Select a cell to see its whole value.';
+      ui.peekTitle.textContent = t('Value');
+      ui.peekBody.textContent = t('Select a cell to see its whole value.');
       return;
     }
     const view = this.views[active.col];
@@ -1188,7 +1189,7 @@ class Viewer implements TestSurface {
     const { footerRows, footerView, footerPos, footerPending } = this.ui;
     const filter = this.view.filter.trim();
     footerRows.textContent = exact ? `${fmt(value)} ${value === 1 ? 'row' : 'rows'}` : `~${fmt(value)} rows`;
-    footerRows.title = exact ? '' : filter === '' ? 'Estimated from table statistics. Use "Count rows" for the exact number.' : 'Not counted yet. Use "Count rows" for the exact number.';
+    footerRows.title = exact ? '' : filter === '' ? t('Estimated from table statistics. Use "Count rows" for the exact number.') : t('Not counted yet. Use "Count rows" for the exact number.');
     const { sort } = this.view;
     footerView.textContent = [sort.length > 0 ? `Sorted by ${sort.map((s) => `${s.column} ${s.desc ? '▼' : '▲'}`).join(', ')}` : '', filter === '' ? '' : 'Filtered'].filter(Boolean).join(' · ');
     footerView.title = [sort.length > 0 ? sortSummary(sort) : '', filter === '' ? '' : `only rows where ${filter}`].filter(Boolean).join('; ');
@@ -1223,14 +1224,15 @@ class Viewer implements TestSurface {
     const on = this.busyWindows || this.switching !== undefined;
     this.ui.busy.hidden = !on;
     if (!on) return;
-    this.ui.busyText.textContent = this.switching ? (this.switching === 'sorting' ? 'Sorting…' : 'Filtering…') : this.positioning === 'building' ? 'Preparing fast positioning…' : 'Loading…';
+    this.ui.busyText.textContent = this.switching ? (this.switching === 'sorting' ? t('Sorting…') : t('Filtering…')) : this.positioning === 'building' ? t('Preparing fast positioning…') : t('Loading…');
   }
 
   private setMessage(text: string, kind: 'info' | 'error'): void {
     window.clearTimeout(this.messageTimer);
-    this.ui.message.textContent = text;
+    const shown = t(text);
+    this.ui.message.textContent = shown;
     this.ui.message.className = `dbx-message dbx-${kind}`;
-    this.ui.message.title = text;
+    this.ui.message.title = shown;
     if (kind === 'info') this.messageTimer = window.setTimeout(() => this.clearMessage(), MESSAGE_MS);
   }
 
@@ -1277,7 +1279,7 @@ class Viewer implements TestSurface {
         box.append(icon('debug-disconnect'), el('div', 'dbx-ov-title', 'The connection was closed'), el('div', 'dbx-ov-detail', detail), retry('Reconnect'));
         break;
       case 'empty':
-        box.append(icon('info'), el('div', '', this.view.filter.trim() === '' ? 'This table has no rows.' : 'No row meets the filter.'));
+        box.append(icon('info'), el('div', '', this.view.filter.trim() === '' ? t('This table has no rows.') : t('No row meets the filter.')));
         break;
     }
     const button = box.querySelector('button');

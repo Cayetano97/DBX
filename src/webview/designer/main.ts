@@ -10,6 +10,7 @@ import type { ColumnDef, ForeignKeyDef, IndexDef, KeyColumn, RefAction, TableDef
 import { canonicalType } from '../../ddl/types.ts';
 import { dialectInfo, type Dialect } from '../../sql/dialect.ts';
 import { el, icon, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -111,7 +112,7 @@ class Designer {
 
   constructor(root: HTMLElement) {
     this.toolbar.setAttribute('role', 'toolbar');
-    this.toolbar.setAttribute('aria-label', 'Table designer');
+    this.toolbar.setAttribute('aria-label', t('Table designer'));
     this.live.setAttribute('role', 'status');
     this.live.setAttribute('aria-live', 'polite');
     this.apply.classList.add('dbx-primary');
@@ -161,7 +162,7 @@ class Designer {
         this.plan = m.plan;
         this.failure = undefined;
         this.waiting = false;
-        this.notice = m.type === 'applied' ? 'Applied. The table was read again from the database.' : undefined;
+        this.notice = m.type === 'applied' ? t('Applied. The table was read again from the database.') : undefined;
         this.render();
         break;
       case 'plan':
@@ -261,9 +262,9 @@ class Designer {
     const changes = this.plan.steps.length;
     const ok = !this.busy && !this.waiting && !this.init.readOnly && this.plan.problems.length === 0 && changes > 0;
     this.apply.disabled = !ok;
-    this.apply.title = this.init.readOnly ?? (this.plan.problems.length > 0 ? 'Fix what the form says is wrong first' : changes === 0 ? 'There is nothing to apply' : 'Run the changes in one transaction (Ctrl+S)');
+    this.apply.title = this.init.readOnly ?? (this.plan.problems.length > 0 ? t('Fix what the form says is wrong first') : changes === 0 ? t('There is nothing to apply') : t('Run the changes in one transaction (Ctrl+S)'));
     this.copy.disabled = this.open.disabled = changes === 0;
-    this.title.replaceChildren(el('b', '', `${this.init.schema}.${this.model.name || '…'}`), el('span', 'dbx-badge', this.init.original ? (changes > 0 ? `${changes} statement${changes === 1 ? '' : 's'}` : 'no changes') : 'new table'));
+    this.title.replaceChildren(el('b', '', `${this.init.schema}.${this.model.name || '…'}`), el('span', 'dbx-badge', this.init.original ? (changes > 0 ? (changes === 1 ? t('1 statement') : t('{0} statements', changes)) : t('no changes')) : t('new table')));
     this.drawBanner();
     // (what the banner says is told by it; with no banner, how many statements the form now makes)
     if (this.banner.hidden) this.announce(this.init.original ? (changes > 0 ? `${changes} statement${changes === 1 ? '' : 's'} to apply` : 'No changes') : changes > 0 ? 'Ready to create the table' : '');
@@ -294,7 +295,7 @@ class Designer {
       kind = 'dd-banner-error';
       symbol = 'error';
       const step = this.failure.step !== undefined ? this.plan.steps[this.failure.step] : undefined;
-      lines.push(`The server refused${step ? ` (${step.note.toLowerCase()})` : ''}: ${this.failure.message}`, 'Nothing was changed.');
+      lines.push(t('The server refused{0}: {1}', step ? ` (${t(step.note).toLowerCase()})` : '', this.failure.message), t('Nothing was changed.'));
     } else if (this.plan.problems.length > 0) lines.push(...this.plan.problems);
     else if (this.init?.readOnly) lines.push(this.init.readOnly);
     else if (this.notice) {
@@ -306,7 +307,7 @@ class Designer {
     this.banner.className = `dbx-banner dd-multi ${kind}`;
     if (lines.length === 0) return;
     const list = el('ul', 'dd-problems');
-    for (const line of lines) list.append(el('li', '', line));
+    for (const line of lines) list.append(el('li', '', t(line)));
     this.banner.replaceChildren(icon(symbol), list);
     this.announce(lines.join(' '));
   }
@@ -323,12 +324,12 @@ class Designer {
     node.type = 'text';
     node.value = value;
     node.dataset.key = key;
-    node.setAttribute('aria-label', label);
+    node.setAttribute('aria-label', t(label));
     node.spellcheck = false;
     if (options.list) node.setAttribute('list', options.list);
     if (options.disabled) node.disabled = true;
-    if (options.title) node.title = options.title;
-    if (options.placeholder) node.placeholder = options.placeholder;
+    if (options.title) node.title = t(options.title);
+    if (options.placeholder) node.placeholder = t(options.placeholder);
     node.addEventListener(options.on ?? 'input', () => set(node.value));
     return node;
   }
@@ -339,8 +340,8 @@ class Designer {
     node.checked = checked;
     node.disabled = disabled;
     node.dataset.key = key;
-    node.setAttribute('aria-label', label);
-    if (title) node.title = title;
+    node.setAttribute('aria-label', t(label));
+    if (title) node.title = t(title);
     node.addEventListener('change', () => set(node.checked));
     return node;
   }
@@ -348,11 +349,11 @@ class Designer {
   private select(key: string, label: string, options: readonly (readonly [string, string])[], value: string, set: (value: string) => void, disabled = false, title?: string): HTMLSelectElement {
     const node = el('select');
     node.dataset.key = key;
-    node.setAttribute('aria-label', label);
+    node.setAttribute('aria-label', t(label));
     node.disabled = disabled;
-    if (title) node.title = title;
+    if (title) node.title = t(title);
     for (const [optionValue, text] of options) {
-      const option = el('option', '', text);
+      const option = el('option', '', t(text));
       option.value = optionValue;
       option.selected = optionValue === value;
       node.append(option);
@@ -365,7 +366,7 @@ class Designer {
     const node = tool(iconName, label, title, label || title);
     node.disabled = disabled;
     // A button with a label is named by it (the title says more, as a tooltip); one with only an icon is named by the title.
-    if (!label) node.setAttribute('aria-label', title);
+    if (!label) node.setAttribute('aria-label', t(title));
     node.addEventListener('click', click);
     return node;
   }
@@ -373,19 +374,19 @@ class Designer {
   private section(title: string, ...extra: HTMLElement[]): HTMLElement {
     const section = el('section', 'dd-section');
     const heading = el('div', 'dd-heading');
-    heading.append(el('h2', '', title), ...extra);
+    heading.append(el('h2', '', t(title)), ...extra);
     section.append(heading);
     return section;
   }
 
   private grid(headers: readonly string[], rows: HTMLElement[], narrow: readonly number[] = [], className = '', label = ''): HTMLElement {
     const table = el('table', `dd-grid ${className}`.trim());
-    if (label) table.setAttribute('aria-label', label);
+    if (label) table.setAttribute('aria-label', t(label));
     const head = el('tr');
     headers.forEach((text, i) => {
-      const cell = el('th', narrow.includes(i) ? 'dd-narrow' : '', text);
+      const cell = el('th', narrow.includes(i) ? 'dd-narrow' : '', t(text));
       // (the column of buttons has no heading to see, and a screen reader says "blank" for it)
-      if (text === '') cell.append(el('span', 'dd-sr', 'Actions'));
+      if (text === '') cell.append(el('span', 'dd-sr', t('Actions')));
       head.append(cell);
     });
     const thead = el('thead');
@@ -467,7 +468,7 @@ class Designer {
       const exists = column.origin !== undefined;
       const generated = column.generated !== undefined;
       row.append(
-        this.cell(this.input(key('name'), `Name of column ${i + 1}`, column.name, (value) => {
+        this.cell(this.input(key('name'), t('Name of column {0}', i + 1), column.name, (value) => {
           const wanted = value.trim();
           const fold = (name: string): string => foldName(this.dialect, name);
           // a name that is empty or is another column's is not taken (the box goes back to what it was): every key, index and check
@@ -484,22 +485,22 @@ class Designer {
           renameColumn(this.model, this.dialect, column.name, wanted);
           this.edited(true);
         }, { on: 'change' })),
-        this.cell(this.input(key('type'), `Type of ${column.name}`, generated ? `${column.type}` : column.type, (value) => {
+        this.cell(this.input(key('type'), t('Type of {0}', column.name), generated ? `${column.type}` : column.type, (value) => {
           column.type = value;
           this.edited();
         }, { list: 'dd-types', code: true, disabled: generated, title: generated ? 'The type of a computed column follows its expression' : undefined })),
-        this.cell(this.checkbox(key('null'), `${column.name} allows NULL`, column.nullable, (checked) => {
+        this.cell(this.checkbox(key('null'), t('{0} allows NULL', column.name), column.nullable, (checked) => {
           column.nullable = checked;
           this.edited(true);
         }, inKey || Boolean(column.identity), inKey ? 'A key column cannot be NULL' : column.identity ? 'An identity column cannot be NULL' : 'Allow NULL'), true),
-        this.cell(this.checkbox(key('key'), `${column.name} is in the primary key`, inKey, (checked) => {
+        this.cell(this.checkbox(key('key'), t('{0} is in the primary key', column.name), inKey, (checked) => {
           setInPrimaryKey(this.model, this.dialect, column.name, checked);
           this.edited(true);
         }, false, 'In the primary key'), true),
         this.cell(
           generated
-            ? el('span', 'dd-readonly', `= ${column.generated!.expr}${column.generated!.stored ? ' (stored)' : ''}`)
-            : this.input(key('default'), `Default of ${column.name}`, column.default ?? '', (value) => {
+            ? el('span', 'dd-readonly', `= ${column.generated!.expr}${column.generated!.stored ? t(' (stored)') : ''}`)
+            : this.input(key('default'), t('Default of {0}', column.name), column.default ?? '', (value) => {
                 if (value === '') delete column.default;
                 else column.default = value;
                 this.edited();
@@ -525,7 +526,7 @@ class Designer {
           ),
           true,
         ),
-        this.cell(this.input(key('comment'), `Comment of ${column.name}`, column.comment ?? '', (value) => {
+        this.cell(this.input(key('comment'), t('Comment of {0}', column.name), column.comment ?? '', (value) => {
           if (value === '') delete column.comment;
           else column.comment = value;
           this.edited();
@@ -552,7 +553,7 @@ class Designer {
   // ---- keys and constraints ---------------------------------------------------------------------------------------------------------
 
   private constraintsSection(): HTMLElement {
-    const section = this.section('Keys and constraints');
+    const section = this.section(t('Keys and constraints'));
     const model = this.model;
     const mssql = this.dialect === 'mssql';
     const columns = model.columns.map((c) => c.name);
@@ -582,7 +583,7 @@ class Designer {
             const row = el('tr', key.origin === undefined ? 'dd-new' : '');
             row.append(
               this.cell(this.input(`unique:${i}:name`, 'Unique constraint name', key.name, (value) => ((key.name = value), this.edited()))),
-              this.cell(this.input(`unique:${i}:columns`, `Columns of ${key.name}`, formatKeyColumns(key.columns), (value) => ((key.columns = parseKeyColumns(value)), this.edited()), { list: 'dd-columns', code: true })),
+              this.cell(this.input(`unique:${i}:columns`, t('Columns of {0}', key.name), formatKeyColumns(key.columns), (value) => ((key.columns = parseKeyColumns(value)), this.edited()), { list: 'dd-columns', code: true })),
               this.cell(this.button('trash', '', `Drop ${key.name}`, () => ((model.uniques = model.uniques.filter((k) => k !== key)), this.edited(true))), true),
             );
             return row;
@@ -596,7 +597,7 @@ class Designer {
 
     // checks
     const addCheckButton = this.button('add', 'Add check', 'Add a check constraint', () => (addCheck(model, this.dialect), this.edited(true)));
-    section.append(el('h3', 'dd-sub', 'Checks'), addCheckButton);
+    section.append(el('h3', 'dd-sub', t('Checks')), addCheckButton);
     if (model.checks.length > 0) {
       section.append(
         this.grid(
@@ -605,7 +606,7 @@ class Designer {
             const row = el('tr', check.origin === undefined ? 'dd-new' : '');
             row.append(
               this.cell(this.input(`check:${i}:name`, 'Check name', check.name, (value) => ((check.name = value), this.edited()))),
-              this.cell(this.input(`check:${i}:expr`, `Condition of ${check.name}`, check.expr, (value) => ((check.expr = value), this.edited()), { code: true, placeholder: mssql ? '[price] > 0' : 'price > 0' })),
+              this.cell(this.input(`check:${i}:expr`, t('Condition of {0}', check.name), check.expr, (value) => ((check.expr = value), this.edited()), { code: true, placeholder: mssql ? '[price] > 0' : 'price > 0' })),
               this.cell(this.button('trash', '', `Drop ${check.name}`, () => ((model.checks = model.checks.filter((c) => c !== check)), this.edited(true))), true),
             );
             return row;
@@ -671,17 +672,17 @@ class Designer {
     const actions = ACTIONS[this.dialect];
     row.append(
       this.cell(this.input(`fk:${i}:name`, 'Foreign key name', key.name, (value) => ((key.name = value), this.edited()))),
-      this.cell(this.input(`fk:${i}:columns`, `Columns of ${key.name}`, key.columns.join(', '), (value) => ((key.columns = parseList(value)), this.edited()), { list: 'dd-columns', code: true })),
-      this.cell(this.input(`fk:${i}:table`, `Table ${key.name} points to`, target, (value) => {
+      this.cell(this.input(`fk:${i}:columns`, t('Columns of {0}', key.name), key.columns.join(', '), (value) => ((key.columns = parseList(value)), this.edited()), { list: 'dd-columns', code: true })),
+      this.cell(this.input(`fk:${i}:table`, t('Table {0} points to', key.name), target, (value) => {
         const dot = value.indexOf('.');
         key.refSchema = dot < 0 ? model.schema : value.slice(0, dot);
         key.refTable = dot < 0 ? value : value.slice(dot + 1);
         this.edited();
         post({ type: 'columnsOf', table: `${key.refSchema}.${key.refTable}` });
       }, { list: 'dd-tables', on: 'change', code: true })),
-      this.cell(this.input(`fk:${i}:refcolumns`, `Columns ${key.name} points to`, key.refColumns.join(', '), (value) => ((key.refColumns = parseList(value)), this.edited()), { list: known ? `dd-ref-${i}` : undefined, code: true })),
-      this.cell(this.select(`fk:${i}:delete`, `On delete of ${key.name}`, actions.delete.map((a) => [a, a] as const), key.onDelete, (value) => ((key.onDelete = value as RefAction), this.edited()))),
-      this.cell(this.select(`fk:${i}:update`, `On update of ${key.name}`, actions.update.map((a) => [a, a] as const), key.onUpdate, (value) => ((key.onUpdate = value as RefAction), this.edited()), actions.update.length === 1, actions.update.length === 1 ? `${dialectInfo(this.dialect).label} has no ON UPDATE for foreign keys` : undefined)),
+      this.cell(this.input(`fk:${i}:refcolumns`, t('Columns {0} points to', key.name), key.refColumns.join(', '), (value) => ((key.refColumns = parseList(value)), this.edited()), { list: known ? `dd-ref-${i}` : undefined, code: true })),
+      this.cell(this.select(`fk:${i}:delete`, t('On delete of {0}', key.name), actions.delete.map((a) => [a, a] as const), key.onDelete, (value) => ((key.onDelete = value as RefAction), this.edited()))),
+      this.cell(this.select(`fk:${i}:update`, t('On update of {0}', key.name), actions.update.map((a) => [a, a] as const), key.onUpdate, (value) => ((key.onUpdate = value as RefAction), this.edited()), actions.update.length === 1, actions.update.length === 1 ? `${dialectInfo(this.dialect).label} has no ON UPDATE for foreign keys` : undefined)),
       this.cell(this.button('trash', '', `Drop ${key.name}`, () => ((model.foreignKeys = model.foreignKeys.filter((k) => k !== key)), this.edited(true))), true),
     );
     return row;
@@ -704,9 +705,9 @@ class Designer {
       row.append(
         this.cell(this.input(`index:${i}:name`, 'Index name', index.name, (value) => ((index.name = value), this.edited()))),
         this.cell(this.checkbox(`index:${i}:unique`, `${index.name} is unique`, index.unique, (checked) => ((index.unique = checked), this.edited()), opaque, opaque ? 'This index is kept as the server writes it' : 'Unique'), true),
-        this.cell(opaque ? el('span', 'dd-readonly', index.raw ?? '') : this.input(`index:${i}:columns`, `Columns of ${index.name}`, formatKeyColumns(index.columns), (value) => ((index.columns = parseKeyColumns(value)), this.edited()), { list: 'dd-columns', code: true, placeholder: 'name, price desc' })),
-        this.cell(opaque ? '' : this.input(`index:${i}:include`, `Included columns of ${index.name}`, index.include.join(', '), (value) => ((index.include = parseList(value)), this.edited()), { list: 'dd-columns', code: true, disabled: !features.includes, title: features.includes ? undefined : `${dialectInfo(this.dialect).label} has no included columns` })),
-        this.cell(opaque ? '' : this.input(`index:${i}:where`, `Filter of ${index.name}`, index.where ?? '', (value) => ((index.where = value === '' ? undefined : value), this.edited()), { code: true, disabled: !features.filters, title: features.filters ? undefined : `${dialectInfo(this.dialect).label} has no filtered indexes`, placeholder: this.dialect === 'mssql' ? '[qty] > 0' : '(qty > 0)' })),
+        this.cell(opaque ? el('span', 'dd-readonly', index.raw ?? '') : this.input(`index:${i}:columns`, t('Columns of {0}', index.name), formatKeyColumns(index.columns), (value) => ((index.columns = parseKeyColumns(value)), this.edited()), { list: 'dd-columns', code: true, placeholder: 'name, price desc' })),
+        this.cell(opaque ? '' : this.input(`index:${i}:include`, t('Included columns of {0}', index.name), index.include.join(', '), (value) => ((index.include = parseList(value)), this.edited()), { list: 'dd-columns', code: true, disabled: !features.includes, title: features.includes ? undefined : `${dialectInfo(this.dialect).label} has no included columns` })),
+        this.cell(opaque ? '' : this.input(`index:${i}:where`, t('Filter of {0}', index.name), index.where ?? '', (value) => ((index.where = value === '' ? undefined : value), this.edited()), { code: true, disabled: !features.filters, title: features.filters ? undefined : `${dialectInfo(this.dialect).label} has no filtered indexes`, placeholder: this.dialect === 'mssql' ? '[qty] > 0' : '(qty > 0)' })),
         this.cell(this.button('trash', '', `Drop ${index.name}`, () => ((model.indexes = model.indexes.filter((x) => x !== index)), this.edited(true))), true),
       );
       return row;
@@ -734,7 +735,7 @@ class Designer {
 
   private drawSteps(into: HTMLElement): void {
     if (this.plan.steps.length === 0) {
-      into.replaceChildren(el('div', 'dd-empty', this.plan.problems.length > 0 ? 'Nothing can be run until what is wrong is fixed.' : this.init?.original ? 'No changes yet: what you edit shows up here as SQL.' : 'Nothing to run yet.'));
+      into.replaceChildren(el('div', 'dd-empty', this.plan.problems.length > 0 ? t('Nothing can be run until what is wrong is fixed.') : this.init?.original ? t('No changes yet: what you edit shows up here as SQL.') : t('Nothing to run yet.')));
       return;
     }
     into.replaceChildren(

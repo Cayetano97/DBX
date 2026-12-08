@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import { ENGINE_LABEL, type ConnectionProfile } from '../core/profiles.ts';
+import { showInfo, showPick } from '../ui/messages.ts';
 
 const KEY = 'dbx.sql.bindings';
 /** Files come and go: the oldest associations are forgotten past this many. */
@@ -64,11 +65,11 @@ export class SqlDocuments implements vscode.Disposable {
   async pick(placeHolder: string, current?: string): Promise<ConnectionProfile | undefined> {
     const profiles = this.store.list();
     if (profiles.length === 0) {
-      const action = await vscode.window.showInformationMessage('There are no connections yet.', 'Add Connection');
+      const action = await showInfo('There are no connections yet.', 'Add Connection');
       if (action) await vscode.commands.executeCommand('dbx.connection.add');
       return undefined;
     }
-    const choice = await vscode.window.showQuickPick(
+    const choice = await showPick(
       profiles.map((profile) => ({
         label: profile.name,
         description: profile.id === current ? 'current' : undefined,
@@ -107,10 +108,14 @@ export class SqlDocuments implements vscode.Disposable {
       return;
     }
     const profile = this.connectionOf(doc);
-    this.status.text = profile ? `$(${profile.confirmWrites ? 'shield' : 'database'}) ${profile.name}${profile.environment ? ` [${profile.environment}]` : ''}` : '$(database) Select connection';
+    this.status.text = profile
+      ? `$(${profile.confirmWrites ? 'shield' : 'database'}) ${profile.name}${profile.environment ? ` [${profile.environment}]` : ''}`
+      : `$(database) ${vscode.l10n.t('Select connection')}`;
     // A connection that asks before it changes anything is flagged the way VS Code flags a warning, so it is seen at a glance.
     this.status.backgroundColor = profile?.confirmWrites ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
-    this.status.tooltip = profile ? `Queries in this editor run on ${profile.name} (${ENGINE_LABEL[profile.engine]}). Click to change.` : 'Choose the DBX connection queries in this editor run on.';
+    this.status.tooltip = profile
+      ? vscode.l10n.t('Queries in this editor run on {0} ({1}). Click to change.', profile.name, ENGINE_LABEL[profile.engine])
+      : vscode.l10n.t('Choose the DBX connection queries in this editor run on.');
     this.status.show();
   }
 }

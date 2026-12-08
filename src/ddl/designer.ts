@@ -17,6 +17,7 @@ import { newTable, startDesign } from './design.ts';
 import type { DesignerInit, HostMessage, PageMessage, PlanView } from './designerProtocol.ts';
 import type { TableDef } from './model.ts';
 import { SUGGESTED_TYPES } from './types.ts';
+import { showError, showInfo } from '../ui/messages.ts';
 
 export interface DesignerDeps {
   manager: ConnectionManager;
@@ -232,7 +233,7 @@ export class Designers implements vscode.Disposable {
 
   async openTable(node: Node | undefined): Promise<DesignerSession | undefined> {
     if (!node || node.kind !== 'object' || (node.objectKind !== 'table')) {
-      void vscode.window.showInformationMessage('Only tables can be designed.');
+      void showInfo('Only tables can be designed.');
       return undefined;
     }
     const profile = this.deps.store.get(node.conn);
@@ -246,7 +247,7 @@ export class Designers implements vscode.Disposable {
       const table = await this.deps.manager.tableDefinition(node.conn, node.schema, node.name);
       return this.show(`table:${node.conn}:${node.schema}:${node.name}`, node.conn, profile.engine, table, startDesign(table));
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not read ${node.schema}.${node.name}: ${message(err)}`));
+      void showError(plain(vscode.l10n.t('Could not read {0}.{1}: {2}', node.schema, node.name, message(err))));
       return undefined;
     }
   }
@@ -260,7 +261,7 @@ export class Designers implements vscode.Disposable {
       const fresh = newTable(node.schema, profile.engine, taken);
       return this.show(`new:${node.conn}:${node.schema}:${Date.now()}`, node.conn, profile.engine, undefined, fresh);
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not start a new table in ${node.schema}: ${message(err)}`));
+      void showError(plain(vscode.l10n.t('Could not start a new table in {0}: {1}', node.schema, message(err))));
       return undefined;
     }
   }

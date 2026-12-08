@@ -17,6 +17,7 @@ import { ResultsView } from './resultsView.ts';
 import { QueryService, type DocSession } from './service.ts';
 import { Transactions } from './transactions.ts';
 import { summarize } from './split.ts';
+import { showWarning, showInfo } from '../ui/messages.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface SqlApi {
@@ -91,7 +92,7 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
   async function runActive(mode: 'statement' | 'all'): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !(isSql(editor.document) || documents.connectionOf(editor.document))) {
-      void vscode.window.showInformationMessage('Open a SQL editor first (DBX: New Query).');
+      void showInfo('Open a SQL editor first (DBX: New Query).');
       return;
     }
     await service.run(editor, mode);
@@ -102,14 +103,14 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
   async function explainActive(analyze: boolean): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !(isSql(editor.document) || documents.connectionOf(editor.document))) {
-      void vscode.window.showInformationMessage('Open a SQL editor first (DBX: New Query).');
+      void showInfo('Open a SQL editor first (DBX: New Query).');
       return;
     }
     const profile = await documents.ensure(editor.document);
     if (!profile) return;
     const statement = service.statementOf(editor, profile.engine);
     if (!statement || statement.trim() === '') {
-      void vscode.window.showInformationMessage('Put the cursor in a statement (or select it) to explain it.');
+      void showInfo('Put the cursor in a statement (or select it) to explain it.');
       return;
     }
     await plans.explain(profile, statement, analyze);
@@ -117,7 +118,7 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
 
   async function endTransaction(how: 'commit' | 'rollback'): Promise<void> {
     const active = activeTx();
-    if (!active) return void vscode.window.showInformationMessage('Open a SQL editor with a connection first.');
+    if (!active) return void showInfo('Open a SQL editor with a connection first.');
     await (how === 'commit' ? transactions.commit(active.session, active.profile) : transactions.rollback(active.session, active.profile));
   }
 
@@ -134,7 +135,7 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
 
   function showHistory(): void {
     if (history.all().length === 0) {
-      void vscode.window.showInformationMessage('Nothing has been run yet.');
+      void showInfo('Nothing has been run yet.');
       return;
     }
     const pick = vscode.window.createQuickPick<HistoryItem>();
@@ -170,7 +171,7 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
   }
 
   async function clearHistory(): Promise<void> {
-    const answer = await vscode.window.showWarningMessage('Clear the query history?', { modal: true, detail: 'Only the list is cleared; nothing changes in any database.' }, 'Clear');
+    const answer = await showWarning('Clear the query history?', { modal: true, detail: 'Only the list is cleared; nothing changes in any database.' }, 'Clear');
     if (answer === 'Clear') await history.clear();
   }
 

@@ -12,6 +12,7 @@ import { runText, type RunPolicy } from './consoleRun.ts';
 import type { RedisManager } from './manager.ts';
 import type { RedisProfile } from './profile.ts';
 import type { ConsoleEntry, FromConsole, FromKey, KeyBody, KeyHead, ToConsole, ToKey } from './protocol.ts';
+import { showWarning, showInput } from '../ui/messages.ts';
 
 export interface ViewDeps {
   redis: RedisManager;
@@ -179,10 +180,10 @@ export class KeyPanel {
     const profile = this.profile();
     if (!profile) return;
     const ms = text === '' ? undefined : parseTtl(text);
-    if (text !== '' && ms === undefined) return this.post({ type: 'error', message: `"${text}" is not a time. Use 90, 90s, 5m, 2h or 3d.` });
+    if (text !== '' && ms === undefined) return this.post({ type: 'error', message: vscode.l10n.t('"{0}" is not a time. Use 90, 90s, 5m, 2h or 3d.', text) });
     if (!(await allowWrite(profile, ms === undefined ? 'Remove the expiry' : `Make the key expire in ${formatTtl(ms)}`, this.key))) return;
     const session = await this.deps.redis.session(this.conn);
-    if (!(await session.setTtl(this.db, this.key, ms))) this.post({ type: 'error', message: 'The key is not there any more.' });
+    if (!(await session.setTtl(this.db, this.key, ms))) this.post({ type: 'error', message: vscode.l10n.t('The key is not there any more.') });
     this.touched();
     await this.load();
   }
@@ -190,12 +191,12 @@ export class KeyPanel {
   private async rename(): Promise<void> {
     const profile = this.profile();
     if (!profile) return;
-    const to = await vscode.window.showInputBox({ title: 'Rename key', prompt: `New name for ${this.key}`, value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'That is the name it has' : undefined) });
+    const to = await showInput({ title: 'Rename key', prompt: `New name for ${this.key}`, value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'That is the name it has' : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Rename a key', `${this.key} → ${to}`))) return;
     const session = await this.deps.redis.session(this.conn);
     if (!(await session.rename(this.db, this.key, to, false))) {
-      const answer = await vscode.window.showWarningMessage(`A key named "${to}" exists.`, { modal: true, detail: 'Renaming over it deletes it.' }, 'Replace It');
+      const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', to), { modal: true, detail: 'Renaming over it deletes it.' }, 'Replace It');
       if (answer !== 'Replace It') return;
       await session.rename(this.db, this.key, to, true);
     }
@@ -209,11 +210,11 @@ export class KeyPanel {
     if (!profile) return;
     const session = await this.deps.redis.session(this.conn);
     const suggestion = await freeCopyName(session, this.db, this.key);
-    const to = await vscode.window.showInputBox({ title: 'Duplicate key', prompt: `Name of the copy of ${this.key}`, value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'Choose another name' : undefined) });
+    const to = await showInput({ title: 'Duplicate key', prompt: `Name of the copy of ${this.key}`, value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'Choose another name' : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Copy a key', `${this.key} → ${to}`))) return;
     if (!(await session.copy(this.db, this.key, to, false))) {
-      const answer = await vscode.window.showWarningMessage(`A key named "${to}" exists.`, { modal: true, detail: 'Copying over it replaces it.' }, 'Replace It');
+      const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', to), { modal: true, detail: 'Copying over it replaces it.' }, 'Replace It');
       if (answer !== 'Replace It') return;
       await session.copy(this.db, this.key, to, true);
     }
@@ -309,7 +310,7 @@ export class ConsolePanel {
       isCancelled: () => this.cancelled,
       confirm: async (kind, what) => {
         const title = kind === 'dangerous' ? `Run a dangerous command on ${label(profile)}?` : kind === 'heavy' ? `Run a slow command on ${label(profile)}?` : `Change data on ${label(profile)}?`;
-        return (await vscode.window.showWarningMessage(plain(title), { modal: true, detail: plain(what) }, 'Run')) !== undefined;
+        return (await showWarning(plain(title), { modal: true, detail: plain(what) }, 'Run')) !== undefined;
       },
     };
     let changed = false;

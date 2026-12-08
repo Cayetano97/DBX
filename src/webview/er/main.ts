@@ -8,6 +8,7 @@ import { layout, type ColumnsShown, type Edge, type Layout } from '../../er/layo
 import { toMermaid, type ErModel } from '../../er/model.ts';
 import type { ErInit, FromEr, ToEr } from '../../er/protocol.ts';
 import { el, fmt, icon, tool } from '../dom.ts';
+import { t as tr } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -45,7 +46,7 @@ class ErPage {
   private readonly columnsSelect = el('select', 'dbx-er-select');
   private readonly status = el('div', 'dbx-er-status');
   private readonly stage = el('div', 'dbx-er-stage');
-  private readonly svg = svgEl('svg', { role: 'group', 'aria-label': 'Entity relationship diagram' }, 'dbx-er-svg');
+  private readonly svg = svgEl('svg', { role: 'group', 'aria-label': tr('Entity relationship diagram') }, 'dbx-er-svg');
   private readonly viewport = svgEl('g');
   private readonly description = el('ul', 'dbx-er-sr');
   private readonly fit = tool('screen-full', 'Fit', 'Fit the whole diagram in the window (0)', 'fit');
@@ -61,17 +62,17 @@ class ErPage {
   constructor(app: HTMLElement) {
     this.app = app;
     this.search.type = 'search';
-    this.search.placeholder = 'Find a table';
-    this.search.setAttribute('aria-label', 'Find a table');
-    this.columnsSelect.setAttribute('aria-label', 'Columns shown');
-    for (const [value, label] of [['all', 'All columns'], ['keys', 'Keys only'], ['none', 'Names only']] as const) {
+    this.search.placeholder = tr('Find a table');
+    this.search.setAttribute('aria-label', tr('Find a table'));
+    this.columnsSelect.setAttribute('aria-label', tr('Columns shown'));
+    for (const [value, label] of [['all', tr('All columns')], ['keys', tr('Keys only')], ['none', tr('Names only')]] as const) {
       const option = el('option', '', label);
       option.value = value;
       this.columnsSelect.append(option);
     }
     this.all.hidden = true;
     this.bar.setAttribute('role', 'toolbar');
-    this.bar.setAttribute('aria-label', 'Diagram');
+    this.bar.setAttribute('aria-label', tr('Diagram'));
     this.bar.append(this.search, this.columnsSelect, el('span', 'dbx-sep'), this.fit, this.zoomOut, this.zoomIn, el('span', 'dbx-sep'), this.all, this.refresh, this.saveSvg, this.copyMermaid, this.title);
     this.svg.append(this.viewport);
     this.stage.append(this.svg);
@@ -210,7 +211,7 @@ class ErPage {
     const nameOf = (id: string): string => picture.boxes.find((b) => b.id === id)?.label ?? '';
     for (const t of picture.boxes) {
       const out = picture.edges.filter((e) => e.from === t.id).map((e) => `${nameOf(e.to)}${e.optional ? ' (optional)' : ''}`);
-      this.description.append(el('li', '', `${t.label}: ${t.rows.length} columns shown${out.length ? `, refers to ${out.join(', ')}` : ''}`));
+      this.description.append(el('li', '', tr('{0}: {1} columns shown{2}', t.label, t.rows.length, out.length ? tr(', refers to {0}', out.join(', ')) : '')));
     }
     this.applyFocus();
     this.apply();

@@ -6,6 +6,7 @@ import './redis.css';
 import { followTheme } from '../theme.ts';
 import type { ConsoleEntry, ConsoleInit, FromConsole, ToConsole } from '../../redis/protocol.ts';
 import { el, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -30,14 +31,14 @@ class ConsolePage {
 
   constructor() {
     this.bar.setAttribute('role', 'toolbar');
-    this.bar.setAttribute('aria-label', 'Console');
+    this.bar.setAttribute('aria-label', t('Console'));
     this.log.setAttribute('role', 'log');
     this.log.setAttribute('aria-live', 'polite');
-    this.log.setAttribute('aria-label', 'Commands and replies');
+    this.log.setAttribute('aria-label', t('Commands and replies'));
     this.input.rows = 2;
     this.input.spellcheck = false;
     this.input.placeholder = 'GET key · HGETALL key · SCAN 0 MATCH user:* COUNT 100   (Enter runs, Shift+Enter adds a line, Up and Down walk the history)';
-    this.input.setAttribute('aria-label', 'Command');
+    this.input.setAttribute('aria-label', t('Command'));
     this.cancel.hidden = true;
     this.run.addEventListener('click', () => this.submit());
     this.cancel.addEventListener('click', () => post({ type: 'cancel' }));
@@ -69,15 +70,15 @@ class ConsolePage {
     this.history = init.history;
     this.at = this.history.length;
     if (init.placeholder) this.input.placeholder = init.placeholder;
-    this.title.replaceChildren(el('b', '', init.connection), el('span', 'dbx-rc-label', `${init.label ?? `Redis ${init.version} · db${init.db}`}${init.readOnly ? ' · read only' : ''}`));
+    this.title.replaceChildren(el('b', '', init.connection), el('span', 'dbx-rc-label', `${init.label ?? `Redis ${init.version} · db${init.db}`}${init.readOnly ? t(' · read only') : ''}`));
     if (init.environment) this.title.append(el('span', 'dbx-badge', init.environment));
-    if (init.readOnly) this.log.append(el('div', 'dbx-rc-note', 'This connection is read only: commands that change anything are refused.'));
+    if (init.readOnly) this.log.append(el('div', 'dbx-rc-note', t('This connection is read only: commands that change anything are refused.')));
     this.input.focus();
   }
 
   private setLabel(label: string): void {
     const node = this.title.querySelector('.dbx-rc-label');
-    if (node) node.textContent = `${label}${this.readOnly ? ' · read only' : ''}`;
+    if (node) node.textContent = `${label}${this.readOnly ? t(' · read only') : ''}`;
   }
 
   private key(e: KeyboardEvent): void {

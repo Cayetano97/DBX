@@ -8,6 +8,7 @@ import './mongo.css';
 import { followTheme } from '../theme.ts';
 import type { CollInit, DocRow, FromColl, IndexRow, Query, ToColl } from '../../mongo/protocol.ts';
 import { el, fmt, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -18,8 +19,8 @@ const post = (message: FromColl): void => vscode.postMessage(message);
 const field = (placeholder: string, label: string, className = ''): HTMLInputElement => {
   const input = el('input', `dbx-rk-input ${className}`.trim());
   input.type = 'text';
-  input.placeholder = placeholder;
-  input.setAttribute('aria-label', label);
+  input.placeholder = t(placeholder);
+  input.setAttribute('aria-label', t(label));
   input.spellcheck = false;
   return input;
 };
@@ -64,9 +65,9 @@ class CollPage {
 
   constructor() {
     this.bar.setAttribute('role', 'toolbar');
-    this.bar.setAttribute('aria-label', 'Collection');
+    this.bar.setAttribute('aria-label', t('Collection'));
     this.queryBar.setAttribute('role', 'search');
-    this.queryBar.setAttribute('aria-label', 'Query');
+    this.queryBar.setAttribute('aria-label', t('Query'));
     for (const input of [this.filter, this.sort, this.projection]) {
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) this.find(0);
@@ -167,7 +168,7 @@ class CollPage {
     this.title.replaceChildren(el('b', '', `${init.db}.${init.coll}`));
     if (init.isView) this.title.append(el('span', 'dbx-badge', 'view'));
     if (init.environment) this.title.append(el('span', 'dbx-badge', init.environment));
-    this.title.append(el('span', '', `${init.connection}${init.version ? ` · MongoDB ${init.version}` : ''}${init.readOnly ? ' · read only' : ''}`));
+    this.title.append(el('span', '', `${init.connection}${init.version ? ` · MongoDB ${init.version}` : ''}${init.readOnly ? t(' · read only') : ''}`));
     const writable = !init.readOnly && !init.isView;
     this.insertButton.hidden = !writable;
     this.indexButton.hidden = init.isView;
@@ -207,7 +208,7 @@ class CollPage {
     if (!init) return;
     const writable = !init.readOnly && !init.isView;
     this.viewButton.querySelector('.dbx-tool-label')!.textContent = this.view === 'list' ? 'Table' : 'List';
-    this.viewButton.title = this.view === 'list' ? 'Show the documents as a table of their fields' : 'Show the documents as a list';
+    this.viewButton.title = this.view === 'list' ? t('Show the documents as a table of their fields') : t('Show the documents as a list');
     this.viewButton.setAttribute('aria-label', this.viewButton.title);
     this.viewButton.setAttribute('aria-pressed', String(this.view === 'table'));
     this.indexButton.setAttribute('aria-pressed', String(this.showIndexes));
@@ -215,7 +216,7 @@ class CollPage {
     this.content.replaceChildren();
     if (this.inserting && writable) this.content.append(this.insertForm());
     if (this.showIndexes && !init.isView) this.content.append(this.indexSection(writable));
-    if (this.docs.length === 0) this.content.append(el('p', 'dbx-rk-empty', this.query.skip > 0 ? 'No documents on this page.' : 'No documents match.'));
+    if (this.docs.length === 0) this.content.append(el('p', 'dbx-rk-empty', this.query.skip > 0 ? t('No documents on this page.') : t('No documents match.')));
     else if (this.view === 'list') this.docs.forEach((doc, i) => this.content.append(this.card(doc, i, writable)));
     else this.content.append(this.table(writable));
     this.renderStatus();
@@ -231,7 +232,7 @@ class CollPage {
     prev.disabled = this.query.skip === 0;
     next.disabled = !this.more;
     const total = this.count ? `${this.count.estimated ? '~' : ''}${fmt(this.count.count)}` : '…';
-    const range = this.docs.length === 0 ? 'No documents' : `${fmt(from)}–${fmt(to)} of ${total}`;
+    const range = this.docs.length === 0 ? t('No documents') : `${fmt(from)}–${fmt(to)} of ${total}`;
     const text = el('span', 'dbx-mg-range', range);
     text.setAttribute('role', 'status');
     this.status.append(prev, next, text, el('span', 'dbx-mg-ms', this.ms > 0 ? `${fmt(this.ms)} ms` : ''));
@@ -246,7 +247,7 @@ class CollPage {
     const editing = this.editing.has(index);
     if (!editing) {
       if (writable) actions.append(button('edit', '', 'Change this document', () => this.startEdit(index), 'edit-doc'));
-      actions.append(button('copy', '', 'Copy the document', () => post({ type: 'copy', text: doc.text, what: 'The document' }), 'copy-doc'));
+      actions.append(button('copy', '', 'Copy the document', () => post({ type: 'copy', text: doc.text, what: t('The document') }), 'copy-doc'));
       if (writable) {
         actions.append(
           button('files', '', 'Duplicate: insert a copy with a new _id', () => post({ type: 'duplicate', text: doc.text }), 'duplicate-doc'),
@@ -304,7 +305,7 @@ class CollPage {
     }
     const wrap = el('div', 'dbx-mg-tablewrap');
     const table = el('table', 'dbx-rk-table dbx-mg-table');
-    table.setAttribute('aria-label', 'Documents');
+    table.setAttribute('aria-label', t('Documents'));
     const thead = el('thead');
     const head = el('tr');
     for (const c of columns) head.append(el('th', '', c));
@@ -354,7 +355,7 @@ class CollPage {
     area.spellcheck = false;
     area.rows = 8;
     area.value = '{\n  \n}';
-    area.setAttribute('aria-label', 'New document');
+    area.setAttribute('aria-label', t('New document'));
     const send = (): void => post({ type: 'insert', text: area.value });
     area.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.toggleInsert();
@@ -374,7 +375,7 @@ class CollPage {
     const box = el('div', 'dbx-mg-indexes');
     box.append(el('h3', 'dbx-mg-h', 'Indexes'));
     const table = el('table', 'dbx-rk-table');
-    table.setAttribute('aria-label', 'Indexes');
+    table.setAttribute('aria-label', t('Indexes'));
     const head = el('tr');
     for (const c of ['Name', 'Keys', 'Properties']) head.append(el('th', '', c));
     head.append(el('th', 'dbx-rk-actcol', ''));
@@ -383,7 +384,7 @@ class CollPage {
     const tbody = el('tbody');
     for (const i of this.indexes) {
       const tr = el('tr');
-      const props = [i.unique ? 'unique' : '', i.sparse ? 'sparse' : '', i.partial ? 'partial' : '', i.ttl !== undefined ? `expires after ${fmt(i.ttl)} s` : ''].filter(Boolean).join(' · ');
+      const props = [i.unique ? 'unique' : '', i.sparse ? 'sparse' : '', i.partial ? 'partial' : '', i.ttl !== undefined ? t('expires after {0} s', fmt(i.ttl)) : ''].filter(Boolean).join(' · ');
       for (const t of [i.name, i.keys, props]) tr.append(el('td', '', t));
       const td = el('td', 'dbx-rk-actcol');
       if (writable && i.name !== '_id_') td.append(button('trash', '', `Drop the index ${i.name}`, () => post({ type: 'dropIndex', name: i.name }), 'drop-index'));

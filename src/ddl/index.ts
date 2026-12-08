@@ -6,6 +6,7 @@ import type { Node } from '../explorer/model.ts';
 import { docKey } from '../sql/documents.ts';
 import type * as Impl from './impl.ts';
 import type { DdlDeps, ScriptKind } from './impl.ts';
+import { showError } from '../ui/messages.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface DdlApi {
@@ -62,7 +63,7 @@ class LazyDdl implements DdlApi, vscode.Disposable {
       this.broken = true;
       const text = err instanceof Error ? (err.stack ?? err.message) : String(err);
       this.shared.log.error(`DDL support could not be loaded from ${this.file}: ${text}`);
-      void vscode.window.showErrorMessage('DBX could not load its DDL support. See the DBX output for details.');
+      void showError('DBX could not load its DDL support. See the DBX output for details.');
       return;
     }
     await action(implementation);

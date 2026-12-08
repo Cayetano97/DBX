@@ -8,6 +8,7 @@ import { defaultTransactionMode } from '../core/settings.ts';
 import type { RunSummary } from '../worker/protocol.ts';
 import type { DocSession } from './service.ts';
 import { BEGIN, COMMIT, PROBE, ROLLBACK, followWords, isYes, mentionsTransactions, modeLabel, type TxMode, type TxState } from './txControl.ts';
+import { showError, showWarning, showInfo, showPick } from '../ui/messages.ts';
 
 export interface TransactionDeps {
   manager: ConnectionManager;
@@ -56,7 +57,7 @@ export class Transactions implements vscode.Disposable {
     if (queryId === undefined) {
       // the connection went: the server rolled the transaction back
       session.tx = 'none';
-      if (before !== 'none') void vscode.window.showWarningMessage(`The connection of ${this.nameOf(session)} was lost: its open transaction was rolled back.`);
+      if (before !== 'none') void showWarning(vscode.l10n.t('The connection of {0} was lost: its open transaction was rolled back.', this.nameOf(session)));
       this.refresh();
       return;
     }
@@ -86,11 +87,11 @@ export class Transactions implements vscode.Disposable {
   }
 
   private async end(session: DocSession, profile: ConnectionProfile, sql: string, done: string): Promise<void> {
-    if (session.queryId === undefined || session.tx === 'none') return void vscode.window.showInformationMessage('There is no open transaction in this editor.');
-    if (session.running) return void vscode.window.showInformationMessage('Wait for the query to finish first.');
+    if (session.queryId === undefined || session.tx === 'none') return void showInfo('There is no open transaction in this editor.');
+    if (session.running) return void showInfo('Wait for the query to finish first.');
     const result = await this.deps.manager.queryExec(session.queryId, [sql]);
     if (!result.ok) {
-      void vscode.window.showErrorMessage(`The transaction could not be ${done}: ${result.message ?? 'the server refused'}`);
+      void showError(vscode.l10n.t('The transaction could not be {0}: {1}', vscode.l10n.t(done), result.message ?? vscode.l10n.t('the server refused')));
       return;
     }
     session.tx = 'none';
@@ -101,7 +102,7 @@ export class Transactions implements vscode.Disposable {
   /** The status bar item's menu: end the transaction, or change how this editor commits. */
   async menu(): Promise<void> {
     const active = this.deps.active();
-    if (!active) return void vscode.window.showInformationMessage('Open a SQL editor with a connection first.');
+    if (!active) return void showInfo('Open a SQL editor with a connection first.');
     const { session, profile } = active;
     const mode = this.modeOf(session, profile);
     const items: (vscode.QuickPickItem & { run: () => Promise<void> })[] = [];
@@ -113,12 +114,12 @@ export class Transactions implements vscode.Disposable {
       label: mode === 'auto' ? '$(lock) Switch to manual commit' : '$(git-commit) Switch to auto-commit',
       description: mode === 'auto' ? 'A transaction stays open until you commit or roll back' : 'Each statement is committed as it ends',
       run: async () => {
-        if (mode === 'manual' && session.tx !== 'none') return void vscode.window.showWarningMessage('Commit or roll back the open transaction before switching to auto-commit.');
+        if (mode === 'manual' && session.tx !== 'none') return void showWarning('Commit or roll back the open transaction before switching to auto-commit.');
         session.mode = mode === 'auto' ? 'manual' : 'auto';
         this.refresh();
       },
     });
-    const pick = await vscode.window.showQuickPick(items, { placeHolder: `${profile.name}: ${modeLabel(mode)}${session.tx === 'open' ? ', transaction open' : session.tx === 'failed' ? ', transaction failed' : ''}` });
+    const pick = await showPick(items, { placeHolder: `${profile.name}: ${modeLabel(mode)}${session.tx === 'open' ? ', transaction open' : session.tx === 'failed' ? ', transaction failed' : ''}` });
     await pick?.run();
   }
 
@@ -130,15 +131,22 @@ export class Transactions implements vscode.Disposable {
     const { session, profile } = active;
     const mode = this.modeOf(session, profile);
     const state: TxState = session.tx;
-    this.item.text = state === 'failed' ? '$(error) Transaction failed' : state === 'open' ? '$(circle-filled) Transaction open' : mode === 'manual' ? '$(lock) Manual commit' : '$(git-commit) Auto-commit';
+    this.item.text =
+      state === 'failed'
+        ? `$(error) ${vscode.l10n.t('Transaction failed')}`
+        : state === 'open'
+          ? `$(circle-filled) ${vscode.l10n.t('Transaction open')}`
+          : mode === 'manual'
+            ? `$(lock) ${vscode.l10n.t('Manual commit')}`
+            : `$(git-commit) ${vscode.l10n.t('Auto-commit')}`;
     this.item.tooltip =
       state === 'failed'
-        ? 'The transaction had an error: it has to be rolled back before anything else runs. Click for the options.'
+        ? vscode.l10n.t('The transaction had an error: it has to be rolled back before anything else runs. Click for the options.')
         : state === 'open'
-          ? 'Changes made in this editor are not permanent until they are committed. Click to commit or roll back.'
+          ? vscode.l10n.t('Changes made in this editor are not permanent until they are committed. Click to commit or roll back.')
           : mode === 'manual'
-            ? 'This editor keeps a transaction open until you commit or roll back. Click to change.'
-            : 'Each statement is committed as it ends. Click to switch to manual commit.';
+            ? vscode.l10n.t('This editor keeps a transaction open until you commit or roll back. Click to change.')
+            : vscode.l10n.t('Each statement is committed as it ends. Click to switch to manual commit.');
     this.item.backgroundColor = state === 'failed' ? new vscode.ThemeColor('statusBarItem.errorBackground') : state === 'open' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     this.item.show();
   }
@@ -147,7 +155,7 @@ export class Transactions implements vscode.Disposable {
   released(session: DocSession): void {
     if (session.tx === 'none' || session.queryId === undefined) return;
     session.tx = 'none';
-    void vscode.window.showWarningMessage(`${this.nameOf(session)} had an open transaction: its changes were not committed, and were rolled back.`);
+    void showWarning(vscode.l10n.t('{0} had an open transaction: its changes were not committed, and were rolled back.', this.nameOf(session)));
   }
 
   private nameOf(session: DocSession): string {

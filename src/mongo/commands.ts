@@ -16,6 +16,7 @@ import type { MongoManager } from './manager.ts';
 import { parseMongoUrl, type MongoProfile } from './profile.ts';
 import type { MongoTree } from './tree.ts';
 import { CollPanel, ConsolePanel, type ViewDeps } from './views.ts';
+import { showError, showWarning, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface MongoCommandDeps {
   store: ConnectionStore;
@@ -63,11 +64,11 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     if (direct) return direct;
     const all = store.listMongo();
     if (all.length === 0) {
-      const action = await vscode.window.showInformationMessage('There are no MongoDB connections yet.', 'Add MongoDB Connection');
+      const action = await showInfo('There are no MongoDB connections yet.', 'Add MongoDB Connection');
       if (action) await vscode.commands.executeCommand('dbx.mongo.add');
       return undefined;
     }
-    return (await vscode.window.showQuickPick(all.map((profile) => ({ label: profile.name, description: profile.srv ? profile.host : profile.host.includes(',') ? profile.host : `${profile.host}:${profile.port}`, profile })), { placeHolder }))?.profile;
+    return (await showPick(all.map((profile) => ({ label: profile.name, description: profile.srv ? profile.host : profile.host.includes(',') ? profile.host : `${profile.host}:${profile.port}`, profile })), { placeHolder }))?.profile;
   }
 
   // ---- connections ----
@@ -87,7 +88,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
-        const choice = await vscode.window.showErrorMessage(`Could not connect to ${candidate.name}`, { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
+        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -129,7 +130,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
 
   async function addFromUrl(url: string): Promise<void> {
     const parsed = parseMongoUrl(url);
-    if (!parsed.ok) return void vscode.window.showErrorMessage(parsed.error);
+    if (!parsed.ok) return void showError(parsed.error);
     await add({ profile: parsed.profile, password: parsed.password });
   }
 
@@ -141,7 +142,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
   async function remove(node?: Node): Promise<void> {
     const profile = await pickMongo(node, 'MongoDB connection to remove');
     if (!profile) return;
-    const answer = await vscode.window.showWarningMessage(`Remove connection "${profile.name}"?`, { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
+    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
     if (answer !== 'Remove') return;
     await mongo.disconnect(profile.id);
     await store.remove(profile.id);
@@ -162,12 +163,12 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection'] : kind.auth ? ['Edit Connection'] : ['Retry', 'Edit Connection'];
-      const choice = await vscode.window.showErrorMessage(plain(`Could not connect to ${profile.name}: ${message}`), ...actions);
+      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Retry') await connect({ kind: 'mongoConn', conn: profile.id });
       else if (choice === 'Edit Connection') await edit({ kind: 'mongoConn', conn: profile.id });
       else if (choice === 'Trust Certificate and Retry') {
-        const answer = await vscode.window.showWarningMessage(
-          `Stop checking the certificate of ${profile.host}?`,
+        const answer = await showWarning(
+          vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
           { modal: true, detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.` },
           'Trust Certificate',
         );
@@ -246,9 +247,9 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const place = dbOf(node);
     const profile = await pickMongo(node, 'MongoDB connection for the new collection');
     if (!profile) return;
-    const db = place?.db ?? (profile.database || (await vscode.window.showInputBox({ title: 'Database for the new collection', prompt: 'It is created with the collection if it does not exist', ignoreFocusOut: true, validateInput: validDatabaseName })));
+    const db = place?.db ?? (profile.database || (await showInput({ title: 'Database for the new collection', prompt: 'It is created with the collection if it does not exist', ignoreFocusOut: true, validateInput: validDatabaseName })));
     if (!db) return;
-    const name = await vscode.window.showInputBox({
+    const name = await showInput({
       title: `New collection in ${db}`,
       prompt: 'Name of the collection',
       ignoreFocusOut: true,
@@ -262,7 +263,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       deps.refresh(profile.id);
       await openCollection(profile.id, db, name, false);
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not create the collection: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Could not create the collection: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -278,14 +279,14 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
         await session.dropCollection(node.db, node.coll);
         for (const [key, panel] of panels) if (key === `${node.conn}\u0001${node.db}\u0001${node.coll}`) panel.panel.dispose();
       } else {
-        if (profile.readOnly) return void vscode.window.showWarningMessage(`${profile.name} is read only: the database was not dropped.`);
-        const typed = await vscode.window.showInputBox({ title: `Drop the database ${node.db}`, prompt: `Everything in ${node.db} is deleted and it cannot be undone. Type the name of the database to confirm.`, ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : 'That is not the name of the database') });
+        if (profile.readOnly) return void showWarning(vscode.l10n.t('{0} is read only: the database was not dropped.', profile.name));
+        const typed = await showInput({ title: `Drop the database ${node.db}`, prompt: `Everything in ${node.db} is deleted and it cannot be undone. Type the name of the database to confirm.`, ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : 'That is not the name of the database') });
         if (typed !== node.db) return;
         await session.dropDatabase(node.db);
       }
       deps.refresh(node.conn);
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not drop it: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Could not drop it: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -305,7 +306,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       const doc = await vscode.workspace.openTextDocument({ content: `// ${title}\n${body}\n`, language: 'javascript' });
       await vscode.window.showTextDocument(doc, { preview: true });
     } catch (err) {
-      void vscode.window.showErrorMessage(plain(`Could not read the statistics: ${err instanceof Error ? err.message : String(err)}`));
+      void showError(plain(vscode.l10n.t('Could not read the statistics: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 

@@ -9,6 +9,7 @@ import { connectTimeoutMs } from '../core/settings.ts';
 import { sameRedisTarget, type RedisProfile } from './profile.ts';
 import type * as Impl from './session.ts';
 import type { RedisConnectOptions, RedisSession } from './session.ts';
+import { showInput } from '../ui/messages.ts';
 
 export type RedisState =
   | { kind: 'disconnected' }
@@ -106,7 +107,7 @@ export class RedisManager implements vscode.Disposable {
     try {
       let password = await this.store.getPassword(profile.id);
       if (password === undefined) {
-        password = await vscode.window.showInputBox({ title: `Connect to ${profile.name}`, prompt: `Password for ${profile.user ? `${profile.user}@` : ''}${profile.host} (leave empty if none)`, password: true, ignoreFocusOut: true });
+        password = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0} (leave empty if none)', `${profile.user ? `${profile.user}@` : ''}${profile.host}`), password: true, ignoreFocusOut: true });
         if (password === undefined) throw new CancelledError();
         prompted = true;
         await this.store.setPassword(profile.id, password);

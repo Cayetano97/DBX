@@ -11,6 +11,7 @@ import { connectTimeoutMs, limitsOf, showSystemSchemas } from './settings.ts';
 import type * as Ssh from './sshTunnel.ts';
 import type { OpenTunnel, TunnelAuth } from './sshTunnel.ts';
 import { WorkerError, type WorkerClient } from './workerClient.ts';
+import { showInput } from '../ui/messages.ts';
 
 export type ConnectionState =
   | { kind: 'disconnected' }
@@ -133,7 +134,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
   async tunnelFor(conn: string, profile: TunnelTarget, ssh: SshTunnel, saved?: SshSecret): Promise<{ host: string; port: number }> {
     const open = this.tunnels.get(conn);
     if (open && !open.closed) return { host: open.host, port: open.port };
-    if (!this.ssh) throw new Error('SSH tunnels are not available here.');
+    if (!this.ssh) throw new Error(vscode.l10n.t('SSH tunnels are not available here.'));
     const { hostKeys, file } = this.ssh;
     // The SSH library is half a megabyte nobody pays for until a connection needs it: it is a bundle of its own.
     const { openTunnel } = require(file) as typeof Ssh;
@@ -164,7 +165,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
       }
       let passphrase = secret.passphrase;
       if (passphrase === undefined && /ENCRYPTED/.test(privateKey)) {
-        passphrase = await vscode.window.showInputBox({ title: `Connect to ${profile.name}`, prompt: `Passphrase of the key ${ssh.privateKey}`, password: true, ignoreFocusOut: true });
+        passphrase = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Passphrase of the key {0}', ssh.privateKey), password: true, ignoreFocusOut: true });
         if (passphrase === undefined) throw new CancelledError();
         await this.store.setSshSecret(profile.id, { ...secret, passphrase });
       }
@@ -172,7 +173,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     }
     let password = secret.password;
     if (password === undefined) {
-      password = await vscode.window.showInputBox({ title: `Connect to ${profile.name}`, prompt: `Password of ${ssh.user}@${ssh.host} (the SSH server)`, password: true, ignoreFocusOut: true });
+      password = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password of {0}@{1} (the SSH server)', ssh.user, ssh.host), password: true, ignoreFocusOut: true });
       if (password === undefined) throw new CancelledError();
       await this.store.setSshSecret(profile.id, { ...secret, password });
     }
@@ -377,8 +378,8 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     if (!isServerEngine(profile.engine)) return '';
     const stored = await this.store.getPassword(profile.id);
     if (stored !== undefined) return stored;
-    const entered = await vscode.window.showInputBox({
-      title: `Connect to ${profile.name}`,
+    const entered = await showInput({
+      title: vscode.l10n.t('Connect to {0}', profile.name),
       prompt: `Password for ${profile.user}@${profile.host} (leave empty if none)`,
       password: true,
       ignoreFocusOut: true,
@@ -440,6 +441,6 @@ async function readTlsFiles(profile: ConnectionProfile): Promise<TlsFiles> {
       throw new Error(`Cannot read the ${what} ${path} (${err instanceof Error ? err.message : String(err)}).`);
     }
   };
-  const [ca, cert, key] = await Promise.all([read(profile.sslCa, 'CA certificate'), read(profile.sslCert, 'client certificate'), read(profile.sslKey, 'client key')]);
+  const [ca, cert, key] = await Promise.all([read(profile.sslCa, vscode.l10n.t('CA certificate')), read(profile.sslCert, vscode.l10n.t('client certificate')), read(profile.sslKey, vscode.l10n.t('client key'))]);
   return { ...(ca ? { ca } : {}), ...(cert ? { cert } : {}), ...(key ? { key } : {}) };
 }

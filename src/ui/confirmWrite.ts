@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { ConnectionProfile } from '../core/profiles.ts';
+import { showWarning } from './messages.ts';
 
 /** `name`, or `name (environment)`: how a connection is told apart in a question about changing it. */
 export const labelOf = (profile: Pick<ConnectionProfile, 'name' | 'environment'>): string => (profile.environment ? `${profile.name} (${profile.environment})` : profile.name);
@@ -10,6 +11,6 @@ export const labelOf = (profile: Pick<ConnectionProfile, 'name' | 'environment'>
  */
 export async function confirmWrite(profile: ConnectionProfile | undefined, what: string, detail?: string): Promise<boolean> {
   if (!profile?.confirmWrites) return true;
-  const answer = await vscode.window.showWarningMessage(`${what} on ${labelOf(profile)}?`, { modal: true, detail }, 'Yes, go ahead');
+  const answer = await showWarning(vscode.l10n.t('{0} on {1}?', vscode.l10n.t(what), labelOf(profile)), { modal: true, detail }, 'Yes, go ahead');
   return answer !== undefined;
 }

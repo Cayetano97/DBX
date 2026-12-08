@@ -1,6 +1,7 @@
 // Editing in the page: what may be edited, what a row looks like with its pending changes drawn over it, and what typing,
 // Delete and the toolbar turn into. The host owns the changes: everything here is a request to it, answered with `changes`.
 import type { CellOverlay, Grid, RowOverlay } from '../grid/grid.ts';
+import { t } from '../i18n.ts';
 import { ChangeSet, NULL_VALUE, rowId, textValue, type Entry, type WriteValue } from '../../table/changes.ts';
 import type { TableInfo, ToHost } from '../../table/protocol.ts';
 import { emptyMeansNull, validateValue, type ColumnRules, type Problem } from '../../table/validate.ts';
@@ -246,7 +247,7 @@ export class Edits {
     }
     if (fresh.length > 0) this.ctx.post({ type: 'edit', action: 'discard', targets: fresh });
     if (keys.length > 0) this.ctx.post({ type: 'edit', action: 'delete', keys });
-    if (last < range.to) this.ctx.notice(`Marked the first ${MAX_DELETE_ROWS.toLocaleString('en')} rows; delete the rest in another pass.`, 'info');
+    if (last < range.to) this.ctx.notice(t('Marked the first {0} rows; delete the rest in another pass.', MAX_DELETE_ROWS.toLocaleString('en')), 'info');
   }
 
   /** Adds an empty row after the last one (which needs the exact count). */

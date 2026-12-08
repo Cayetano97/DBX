@@ -1,6 +1,7 @@
 // A context menu for the page: opened at a point (a right click) or where the keyboard is (the menu key), driven with the arrow keys,
 // closed by Escape, a click elsewhere, or choosing an item.
 import { el } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 export interface MenuItem {
   label: string;
@@ -42,7 +43,7 @@ export class ContextMenu {
     this.close(false);
     this.onClose = onClose;
     this.root.textContent = '';
-    this.root.setAttribute('aria-label', label);
+    this.root.setAttribute('aria-label', t(label));
     for (const item of items) {
       if (item.separator) {
         const line = el('div', 'dbx-menusep');
@@ -54,11 +55,11 @@ export class ContextMenu {
       button.type = 'button';
       button.tabIndex = -1;
       button.setAttribute('role', 'menuitem');
-      button.append(el('span', 'dbx-menulabel', item.label));
+      button.append(el('span', 'dbx-menulabel', t(item.label)));
       if (item.hint) button.append(el('span', 'dbx-menuhint', item.hint));
       if (item.disabled) {
         button.setAttribute('aria-disabled', 'true');
-        if (item.why) button.title = item.why;
+        if (item.why) button.title = t(item.why);
       }
       button.addEventListener('click', () => {
         if (item.disabled) return;

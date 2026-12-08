@@ -11,6 +11,7 @@ import type { PageThemes } from '../theme/pages.ts';
 import { loadErModel, tablesOf, type LoadOptions } from './load.ts';
 import { tableId } from './model.ts';
 import type { ErInit, FromEr, ToEr } from './protocol.ts';
+import { showError, showInfo, showPick } from '../ui/messages.ts';
 
 export interface ErDeps {
   store: ConnectionStore;
@@ -32,8 +33,8 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     const direct = id ? store.get(id) : undefined;
     if (direct) return direct;
     const profiles = store.list();
-    if (profiles.length === 0) return void vscode.window.showInformationMessage('There are no connections yet.');
-    const pick = await vscode.window.showQuickPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: 'Connection to draw' });
+    if (profiles.length === 0) return void showInfo('There are no connections yet.');
+    const pick = await showPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: 'Connection to draw' });
     return pick?.profile;
   }
 
@@ -42,7 +43,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     const schemas = (await metadata.schemas(profile.id)).map((s) => s.name);
     if (schemas.length === 1) return schemas[0];
     const preferred = profile.engine === 'sqlite' ? 'main' : undefined;
-    const pick = await vscode.window.showQuickPick(
+    const pick = await showPick(
       schemas.map((s) => ({ label: s, description: s === preferred ? 'the database' : undefined })),
       { placeHolder: 'Schema to draw' },
     );
@@ -56,7 +57,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     try {
       schema = await pickSchema(profile, node);
     } catch (err) {
-      return void vscode.window.showErrorMessage(`Could not list the schemas: ${err instanceof Error ? err.message : String(err)}`);
+      return void showError(vscode.l10n.t('Could not list the schemas: {0}', err instanceof Error ? err.message : String(err)));
     }
     if (!schema) return;
     const focus = node?.kind === 'object' && node.objectKind === 'table' ? node.name : undefined;
@@ -66,7 +67,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
       // a schema with hundreds of tables is drawn on request: the most connected ones, or the ones that are picked
       const tables = await tablesOf(metadata, profile.id, schema).catch(() => []);
       if (tables.length > MANY) {
-        const choice = await vscode.window.showQuickPick(
+        const choice = await showPick(
           [
             { label: `The ${MANY} most connected tables`, description: `of ${tables.length}`, value: 'top' as const },
             { label: 'Choose the tables…', description: 'and see how they are tied', value: 'choose' as const },
@@ -75,7 +76,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
         );
         if (!choice) return;
         if (choice.value === 'choose') {
-          const picked = await vscode.window.showQuickPick(tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : `~${t.estimatedRows.toLocaleString('en')} rows` })), { canPickMany: true, placeHolder: 'Tables to draw (their relations among themselves are drawn)', matchOnDescription: true });
+          const picked = await showPick(tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : `~${t.estimatedRows.toLocaleString('en')} rows` })), { canPickMany: true, placeHolder: 'Tables to draw (their relations among themselves are drawn)', matchOnDescription: true });
           if (!picked || picked.length === 0) return;
           options = { only: picked.map((p) => p.label) };
         } else options = { limit: MANY };
@@ -102,7 +103,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       deps.log.warn(`ER diagram of ${profile.name}/${schema} failed: ${message}`);
-      void vscode.window.showErrorMessage(`Could not read the tables: ${message}`);
+      void showError(vscode.l10n.t('Could not read the tables: {0}', message));
       return undefined;
     }
   }
@@ -110,7 +111,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
   async function show(profile: ConnectionProfile, schema: string, firstOptions: LoadOptions, firstFocus?: string): Promise<void> {
     const init = await read(profile, schema, firstOptions, firstFocus);
     if (!init) return;
-    if (init.model.tables.length === 0) return void vscode.window.showInformationMessage(`${schema} has no tables to draw.`);
+    if (init.model.tables.length === 0) return void showInfo(vscode.l10n.t('{0} has no tables to draw.', schema));
     const root = vscode.Uri.joinPath(deps.extensionUri, 'dist', 'webview');
     const panel = vscode.window.createWebviewPanel('dbx.er', `ER: ${init.title}`, vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [root], retainContextWhenHidden: true });
     deps.themes.bindPanel(panel, (themeCss) => viewerHtml(panel.webview, root, 'er-viewer', 'DBX ER diagram', themeCss));
@@ -148,7 +149,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
           const target = await vscode.window.showSaveDialog({ title: 'Save the diagram', defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME ?? '.', `${schema}-er.svg`)), filters: { 'SVG image': ['svg'] } });
           if (target) {
             await vscode.workspace.fs.writeFile(target, Buffer.from(m.svg, 'utf8'));
-            const answer = await vscode.window.showInformationMessage(`Saved ${path.basename(target.fsPath)}.`, 'Open');
+            const answer = await showInfo(vscode.l10n.t('Saved {0}.', path.basename(target.fsPath)), 'Open');
             if (answer === 'Open') await vscode.commands.executeCommand('vscode.open', target);
           }
           break;

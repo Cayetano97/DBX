@@ -212,7 +212,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
             `${ENGINE_LABEL[profile.engine]} · ${describeConnection(profile)}`,
             ...(profile.ssh ? [`Through SSH: ${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`] : []),
             ...(profile.environment ? [`Environment: ${profile.environment}${profile.confirmWrites ? ' (asks before changing anything)' : ''}`] : profile.confirmWrites ? ['Asks before changing anything'] : []),
-            state.kind === 'connected' ? `Connected · ${state.serverVersion}` : state.kind === 'error' ? `Error: ${state.message}` : 'Not connected',
+            state.kind === 'connected' ? `Connected · ${state.serverVersion}` : state.kind === 'error' ? `Error: ${state.message}` : vscode.l10n.t('Not connected'),
           ].join('\n');
         }
         // A connection with a colour wears it (a production server should not look like a test one); a failure keeps its own.
@@ -281,7 +281,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         item.contextValue = `${folderOf(node.objectKind) === 'views' ? 'view' : 'table'}${node.pinned ? '.pinned' : ''}`;
         item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
         // A click opens the data in a preview tab (the next click replaces it); the twistie still expands the columns.
-        item.command = { command: 'dbx.table.open', title: 'Open Table Data', arguments: [node, { preview: true }] };
+        item.command = { command: 'dbx.table.open', title: vscode.l10n.t('Open Table Data'), arguments: [node, { preview: true }] };
         break;
       }
       case 'column':
@@ -330,14 +330,14 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
     // node, and retrying here would turn one wrong password into an endless stream of failed logins.
     if (state.kind === 'error') return [{ kind: 'message', id: `${node.conn}/error`, text: state.message, severity: 'error', conn: node.conn }];
     if (state.kind === 'disconnected' && this.idle.has(node.conn)) {
-      return [{ kind: 'message', id: `${node.conn}/idle`, text: 'Disconnected. Use Connect to open it again.', severity: 'info', conn: node.conn }];
+      return [{ kind: 'message', id: `${node.conn}/idle`, text: vscode.l10n.t('Disconnected. Use Connect to open it again.'), severity: 'info', conn: node.conn }];
     }
     // Connecting is the slow part, so the progress bar goes on the view while it happens.
     if (state.kind !== 'connected') {
       await vscode.window.withProgress({ location: { viewId: VIEW_ID } }, () => this.manager.connect(node.conn));
     }
     const schemas = await this.metadata.schemas(node.conn);
-    if (schemas.length === 0) return [{ kind: 'message', id: `${node.conn}/empty`, text: 'No schemas', severity: 'info' }];
+    if (schemas.length === 0) return [{ kind: 'message', id: `${node.conn}/empty`, text: vscode.l10n.t('No schemas'), severity: 'info' }];
     const out: Node[] = schemas.map((s): SchemaNode => ({ kind: 'schema', conn: node.conn, schema: s.name })).sort((a, b) => naturalCompare(a.schema, b.schema));
     // The pins are a section of their own below every schema, so what the person keeps coming back to is not lost in a long list.
     const database = this.store.get(node.conn)?.database;
@@ -368,7 +368,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
     const split = splitRoutines(routines);
     const counts: [FolderKind, number][] = [['tables', groups.tables.length], ['views', groups.views.length], ['functions', split.functions.length], ['procedures', split.procedures.length], ['triggers', triggers.length]];
     const out: Node[] = counts.filter(([, count]) => count > 0).map(([folder, count]): Node => ({ kind: 'folder', conn: node.conn, schema: node.schema, folder, count }));
-    return out.length > 0 ? out : [{ kind: 'message', id: `${nodeId(node)}/empty`, text: 'No tables or views', severity: 'info' }];
+    return out.length > 0 ? out : [{ kind: 'message', id: `${nodeId(node)}/empty`, text: vscode.l10n.t('No tables or views'), severity: 'info' }];
   }
 
   private async objects(node: FolderNode): Promise<Node[]> {

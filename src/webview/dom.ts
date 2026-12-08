@@ -1,5 +1,6 @@
 // Small helpers the viewer pages share.
 import type { TypeKind } from '../worker/protocol.ts';
+import { t } from './i18n.ts';
 import { prettyXml } from './xml.ts';
 
 const numberFormat = new Intl.NumberFormat();
@@ -23,10 +24,10 @@ export function icon(name: string): HTMLSpanElement {
 export function tool(iconName: string, label: string, title: string, action: string): HTMLButtonElement {
   const button = el('button', 'dbx-tool');
   button.type = 'button';
-  button.title = title;
+  button.title = t(title);
   button.dataset.action = action;
   if (iconName) button.append(icon(iconName));
-  button.append(el('span', 'dbx-tool-label', label));
+  button.append(el('span', 'dbx-tool-label', t(label)));
   return button;
 }
 

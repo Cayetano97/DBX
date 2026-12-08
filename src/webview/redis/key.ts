@@ -7,6 +7,7 @@ import { followTheme } from '../theme.ts';
 import { formatBytes, formatTtl } from '../../redis/format.ts';
 import type { Cell, FromKey, KeyBody, KeyHead, KeyInit, KeyOp, ToKey } from '../../redis/protocol.ts';
 import { el, fmt, prettyText, tool } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -19,8 +20,8 @@ type Rows = Exclude<KeyBody, { type: 'string' | 'none' | 'unsupported' }>;
 const field = (placeholder: string, label: string, className = ''): HTMLInputElement => {
   const input = el('input', `dbx-rk-input ${className}`.trim());
   input.type = 'text';
-  input.placeholder = placeholder;
-  input.setAttribute('aria-label', label);
+  input.placeholder = t(placeholder);
+  input.setAttribute('aria-label', t(label));
   input.spellcheck = false;
   return input;
 };
@@ -34,7 +35,7 @@ const button = (iconName: string, label: string, title: string, onClick: () => v
 /** What a cell says: the text, or the escaped bytes of a value that is not text (marked, and not editable). */
 const cellNode = (c: Cell, className = ''): HTMLElement => {
   const node = el('span', `dbx-rk-cell ${c.b ? 'dbx-rk-bin' : ''} ${className}`.trim(), c.t.length > 2000 ? `${c.t.slice(0, 2000)}…` : c.t);
-  if (c.b) node.title = 'Not text: shown as bytes';
+  if (c.b) node.title = t('Not text: shown as bytes');
   else if (c.t.length > 2000) node.title = `${fmt(c.t.length)} characters; the first 2,000 are shown`;
   return node;
 };
@@ -56,7 +57,7 @@ class KeyPage {
 
   constructor() {
     this.bar.setAttribute('role', 'toolbar');
-    this.bar.setAttribute('aria-label', 'Key');
+    this.bar.setAttribute('aria-label', t('Key'));
     this.search.addEventListener('input', () => {
       this.query = this.search.value.toLowerCase();
       this.renderBody();
@@ -124,7 +125,7 @@ class KeyPage {
     if (!init || !head) return;
     this.title.replaceChildren(el('b', '', head.key), el('span', 'dbx-badge', head.type));
     if (init.environment) this.title.append(el('span', 'dbx-badge', init.environment));
-    this.title.append(el('span', '', `${init.connection} · db${init.db}${init.readOnly ? ' · read only' : ''}`));
+    this.title.append(el('span', '', `${init.connection} · db${init.db}${init.readOnly ? t(' · read only') : ''}`));
     this.renderMeta();
     this.renderBody();
   }
@@ -146,7 +147,7 @@ class KeyPage {
     const persist = button('', 'Remove', 'Take the expiry off: the key stays until it is deleted', () => post({ type: 'ttl', text: '' }), 'ttl-persist');
     set.disabled = persist.disabled = init.readOnly;
     ttl.disabled = init.readOnly;
-    this.meta.append(el('span', 'dbx-rk-expiry', head.ttl >= 0 ? `Expires in ${formatTtl(head.ttl)}` : 'No expiry'), ttl, set);
+    this.meta.append(el('span', 'dbx-rk-expiry', head.ttl >= 0 ? t('Expires in {0}', formatTtl(head.ttl)) : t('No expiry')), ttl, set);
     if (head.ttl >= 0) this.meta.append(persist);
   }
 
@@ -161,7 +162,7 @@ class KeyPage {
         this.content.append(el('p', 'dbx-rk-empty', 'This key does not exist (it may have expired or been deleted).'));
         return;
       case 'unsupported':
-        this.content.append(el('p', 'dbx-rk-empty', `This key is of type "${body.what}", which has no viewer here. Use the console to read it.`));
+        this.content.append(el('p', 'dbx-rk-empty', t('This key is of type "{0}", which has no viewer here. Use the console to read it.', body.what)));
         return;
       case 'string':
         this.renderString(body);
@@ -198,13 +199,13 @@ class KeyPage {
         try {
           area.value = JSON.stringify(JSON.parse(area.value));
         } catch {
-          this.say('The value is not JSON.', true);
+          this.say(t('The value is not JSON.'), true);
         }
       }, 'minify'),
       button('copy', 'Copy', 'Copy the value', () => post({ type: 'copy', text: area.value, what: 'The value' }), 'copy-value'),
     );
-    if (body.cell.b) this.say('The value is not text: the bytes are shown as \\xNN. Replace it to edit.', false);
-    if (body.truncated) this.say(`The value is ${formatBytes(body.size)}: only the first ${formatBytes(1_048_576)} are shown, and it cannot be saved from here.`, false);
+    if (body.cell.b) this.say(t('The value is not text: the bytes are shown as \\xNN. Replace it to edit.'), false);
+    if (body.truncated) this.say(t('The value is {0}: only the first {1} are shown, and it cannot be saved from here.', formatBytes(body.size), formatBytes(1_048_576)), false);
     this.content.append(actions, area);
     this.status.textContent = `${fmt(body.size)} bytes`;
   }
@@ -308,7 +309,7 @@ class KeyPage {
     }
     table.append(tbody);
     this.content.append(table);
-    if (shown === 0) this.content.append(el('p', 'dbx-rk-empty', this.query ? 'No row matches the filter.' : 'Nothing here.'));
+    if (shown === 0) this.content.append(el('p', 'dbx-rk-empty', this.query ? t('No row matches the filter.') : t('Nothing here.')));
     if (body.more) {
       this.content.append(button('chevron-down', 'Load more', 'Read the next rows', () => post({ type: 'more' }), 'more'));
     }
@@ -317,7 +318,7 @@ class KeyPage {
 
   private addForm(type: Rows['type']): HTMLElement {
     const form = el('form', 'dbx-rk-add');
-    form.setAttribute('aria-label', 'Add a row');
+    form.setAttribute('aria-label', t('Add a row'));
     const submit = (op: KeyOp | undefined): void => {
       if (op) post({ type: 'op', op });
     };
@@ -356,7 +357,7 @@ class KeyPage {
         const f = el('textarea', 'dbx-rk-input dbx-rk-pairs');
         f.placeholder = 'one field per line: name=value';
         f.rows = 2;
-        f.setAttribute('aria-label', 'Fields of the new entry');
+        f.setAttribute('aria-label', t('Fields of the new entry'));
         form.append(f, add);
         form.addEventListener('submit', (e) => {
           e.preventDefault();

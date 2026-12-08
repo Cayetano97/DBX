@@ -11,21 +11,25 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
   ): Promise<StepResult<string>> {
     return new Promise((resolve) => {
       const input = vscode.window.createInputBox();
-      input.title = info.title;
+      input.title = vscode.l10n.t(info.title);
       input.step = info.step;
       input.totalSteps = info.totalSteps;
-      input.prompt = options.prompt;
+      input.prompt = vscode.l10n.t(options.prompt);
       input.value = options.value;
-      input.placeholder = options.placeholder;
+      input.placeholder = options.placeholder === undefined ? undefined : vscode.l10n.t(options.placeholder);
       input.password = options.password ?? false;
       input.ignoreFocusOut = true;
       input.buttons = info.step > 1 ? [vscode.QuickInputButtons.Back] : [];
       const validate = options.validate ?? (() => undefined);
-      input.validationMessage = validate(input.value);
-      input.onDidChangeValue((value) => { input.validationMessage = validate(value); });
+      const problem = (value: string): string | undefined => {
+        const said = validate(value);
+        return said === undefined ? undefined : vscode.l10n.t(said);
+      };
+      input.validationMessage = problem(input.value);
+      input.onDidChangeValue((value) => { input.validationMessage = problem(value); });
       input.onDidAccept(() => {
         const problem = validate(input.value);
-        if (problem) input.validationMessage = problem;
+        if (problem) input.validationMessage = vscode.l10n.t(problem);
         else resolve({ value: input.value });
       });
       input.onDidTriggerButton(() => resolve({ back: true }));
@@ -37,12 +41,16 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
   pick<T extends string>(info: StepInfo, options: { placeholder: string; items: PickItem<T>[]; active?: T }): Promise<StepResult<T>> {
     return new Promise((resolve) => {
       const input = vscode.window.createQuickPick<vscode.QuickPickItem & { value: T }>();
-      input.title = info.title;
+      input.title = vscode.l10n.t(info.title);
       input.step = info.step;
       input.totalSteps = info.totalSteps;
-      input.placeholder = options.placeholder;
+      input.placeholder = vscode.l10n.t(options.placeholder);
       input.ignoreFocusOut = true;
-      input.items = options.items.map((item) => ({ label: item.label, description: item.description, value: item.value }));
+      input.items = options.items.map((item) => ({
+        label: vscode.l10n.t(item.label),
+        description: item.description === undefined ? undefined : vscode.l10n.t(item.description),
+        value: item.value,
+      }));
       input.activeItems = input.items.filter((item) => item.value === options.active);
       input.buttons = info.step > 1 ? [vscode.QuickInputButtons.Back] : [];
       input.onDidAccept(() => {

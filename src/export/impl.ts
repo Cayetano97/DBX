@@ -17,6 +17,7 @@ import { plain } from '../ui/plain.ts';
 import type { ExportJobResult } from '../worker/protocol.ts';
 import type { HostMessage, PageChoices, PageFormat, PageInit, PageMessage, PageProbe, PageRequest } from './protocol.ts';
 import { checkRequest, FORMAT_EXTENSION, targetOf, toSpec } from './request.ts';
+import { showError, showWarning, showInfo, showPick } from '../ui/messages.ts';
 
 export interface ExportDeps {
   manager: ConnectionManager;
@@ -67,7 +68,7 @@ export function summarize(result: ExportJobResult): string {
   const files = `${count(result.files.length)} ${result.files.length === 1 ? 'file' : 'files'}`;
   const rows = result.rows > 0 ? `${count(result.rows)} ${result.rows === 1 ? 'row' : 'rows'} in ` : '';
   const failed = result.errors.length > 0 ? `, ${count(result.errors.length)} failed` : '';
-  return `${result.cancelled ? 'Stopped: ' : 'Exported '}${rows}${files} (${formatBytes(result.bytes)}) in ${seconds}${failed}.`;
+  return `${result.cancelled ? vscode.l10n.t('Stopped: ') : vscode.l10n.t('Exported ')}${rows}${files} (${formatBytes(result.bytes)}) in ${seconds}${failed}.`;
 }
 
 /** One export being set up, or running. */
@@ -206,7 +207,7 @@ export class ExportSession implements vscode.Disposable {
     }
     const target = request.path.trim();
     if (!(await this.confirmOverwrite(request.layout, target))) {
-      this.post({ type: 'failed', message: 'Nothing was written.' });
+      this.post({ type: 'failed', message: vscode.l10n.t('Nothing was written.') });
       return undefined;
     }
     await this.remember(request, target);
@@ -220,7 +221,7 @@ export class ExportSession implements vscode.Disposable {
       return result;
     } catch (err) {
       this.post({ type: 'failed', message: plain(message(err)) });
-      if (this.closed) void vscode.window.showErrorMessage(plain(`Export failed: ${message(err)}`));
+      if (this.closed) void showError(plain(vscode.l10n.t('Export failed: {0}', message(err))));
       throw err;
     }
   }
@@ -228,7 +229,7 @@ export class ExportSession implements vscode.Disposable {
   /** Said when the page is gone by the time the export ends. */
   private announce(result: ExportJobResult): void {
     const first = result.files[0]?.path;
-    void vscode.window.showInformationMessage(summarize(result), ...(first ? ['Show in Folder'] : [])).then((choice) => {
+    void showInfo(summarize(result), ...(first ? ['Show in Folder'] : [])).then((choice) => {
       if (choice === 'Show in Folder' && first) void vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(first));
     });
   }
@@ -272,17 +273,17 @@ export function create(deps: ExportDeps): Implementation {
   const sessions = new Set<ExportSession>();
   const hooks: ExportHooks = {
     async confirm(title, detail) {
-      return (await vscode.window.showWarningMessage(title, { modal: true, detail }, 'Continue')) === 'Continue';
+      return (await showWarning(title, { modal: true, detail }, 'Continue')) === 'Continue';
     },
     async browse(layout, format, current) {
       const start = current.trim() === '' ? startFolder(deps.state) : current;
       if (layout === 'folder') {
-        const picked = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: 'Export here', title: 'Choose the folder to write the files in', defaultUri: vscode.Uri.file(start) });
+        const picked = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: vscode.l10n.t('Export here'), title: vscode.l10n.t('Choose the folder to write the files in'), defaultUri: vscode.Uri.file(start) });
         return picked?.[0]?.fsPath;
       }
       const extension = FORMAT_EXTENSION[format];
-      const filters: Record<string, string[]> = format === 'sql' ? { 'SQL files': ['sql'] } : format.startsWith('csv') ? { 'CSV files': ['csv'] } : format === 'tsv' ? { 'Tab-separated files': ['tsv', 'tab'] } : { 'JSON files': ['json', 'ndjson', 'jsonl'] };
-      const picked = await vscode.window.showSaveDialog({ title: 'Export to a file', saveLabel: 'Export', defaultUri: vscode.Uri.file(current.trim() === '' ? path.join(start, `export.${extension}`) : current), filters: { ...filters, 'All files': ['*'] } });
+      const filters: Record<string, string[]> = format === 'sql' ? { [vscode.l10n.t('SQL files')]: ['sql'] } : format.startsWith('csv') ? { [vscode.l10n.t('CSV files')]: ['csv'] } : format === 'tsv' ? { [vscode.l10n.t('Tab-separated files')]: ['tsv', 'tab'] } : { [vscode.l10n.t('JSON files')]: ['json', 'ndjson', 'jsonl'] };
+      const picked = await vscode.window.showSaveDialog({ title: vscode.l10n.t('Export to a file'), saveLabel: vscode.l10n.t('Export'), defaultUri: vscode.Uri.file(current.trim() === '' ? path.join(start, `export.${extension}`) : current), filters: { ...filters, [vscode.l10n.t('All files')]: ['*'] } });
       return picked?.fsPath;
     },
   };
@@ -290,11 +291,11 @@ export function create(deps: ExportDeps): Implementation {
   async function pickConnection(): Promise<string | undefined> {
     const profiles = deps.store.list();
     if (profiles.length === 0) {
-      void vscode.window.showInformationMessage('Add a connection first.');
+      void showInfo('Add a connection first.');
       return undefined;
     }
     if (profiles.length === 1) return profiles[0].id;
-    const picked = await vscode.window.showQuickPick(
+    const picked = await showPick(
       profiles.map((p) => ({ label: p.name, description: p.engine, id: p.id })),
       { title: 'Export', placeHolder: 'Which connection?' },
     );
@@ -304,7 +305,7 @@ export function create(deps: ExportDeps): Implementation {
   async function open(node: Node | undefined): Promise<ExportSession | undefined> {
     const where = node ? targetOf(node) : undefined;
     if (node && !where) {
-      void vscode.window.showInformationMessage('Choose a connection, a schema, a table, a view or a column to export.');
+      void showInfo('Choose a connection, a schema, a table, a view or a column to export.');
       return undefined;
     }
     const conn = where?.conn ?? (await pickConnection());

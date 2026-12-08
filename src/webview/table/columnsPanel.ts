@@ -2,6 +2,7 @@
 // headers can do the same with a menu and by dragging.
 import { el, icon } from '../dom.ts';
 import { hideColumn, isHidden, moveBy, shownNames, showAll, showColumn, type ColumnLayout } from './layout.ts';
+import { t } from '../i18n.ts';
 
 export interface ColumnsPanelHost {
   /** Every column, as the table has them. */
@@ -28,12 +29,12 @@ export class ColumnsPanel {
     this.all = el('button', 'dbx-tool', 'Show all');
     this.all.type = 'button';
     this.all.dataset.action = 'columns-all';
-    this.all.title = 'Show every column';
+    this.all.title = t('Show every column');
     const close = el('button', 'dbx-tool');
     close.type = 'button';
-    close.title = 'Close (Escape)';
+    close.title = t('Close (Escape)');
     close.dataset.action = 'columns-close';
-    close.setAttribute('aria-label', 'Close the columns panel');
+    close.setAttribute('aria-label', t('Close the columns panel'));
     close.append(icon('close'));
     const head = el('div', 'dbx-columns-head');
     const title = el('b', '', 'Columns');

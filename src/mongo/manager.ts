@@ -9,6 +9,7 @@ import { connectTimeoutMs } from '../core/settings.ts';
 import { hostList, sameMongoTarget, type MongoProfile } from './profile.ts';
 import type * as Impl from './session.ts';
 import type { MongoConnectOptions, MongoSession } from './session.ts';
+import { showInput } from '../ui/messages.ts';
 
 export type MongoState =
   | { kind: 'disconnected' }
@@ -106,7 +107,7 @@ export class MongoManager implements vscode.Disposable {
     try {
       let password = profile.user ? await this.store.getPassword(profile.id) : '';
       if (password === undefined) {
-        password = await vscode.window.showInputBox({ title: `Connect to ${profile.name}`, prompt: `Password for ${profile.user}@${profile.host}`, password: true, ignoreFocusOut: true });
+        password = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1}', profile.user, profile.host), password: true, ignoreFocusOut: true });
         if (password === undefined) throw new CancelledError();
         prompted = true;
         await this.store.setPassword(profile.id, password);

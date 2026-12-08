@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { showWarning, showInfo } from '../ui/messages.ts';
 
 const keyOf = (host: string, port: number): string => `dbx.sshHostKey.${host.toLowerCase()}:${port}`;
 
@@ -20,12 +21,12 @@ export class HostKeyTrust {
     if (known === fingerprint) return true;
     const where = `${host}:${port}`;
     const answer = known
-      ? await vscode.window.showWarningMessage(
+      ? await showWarning(
           `The key of the SSH server ${where} has changed.`,
           { modal: true, detail: `It was ${known}\nIt is now ${fingerprint}\n\nThe server may have been reinstalled, or someone may be between you and it. Only trust the new key if you know it changed.` },
           'Trust New Key',
         )
-      : await vscode.window.showInformationMessage(
+      : await showInfo(
           `Connect through the SSH server ${where}?`,
           { modal: true, detail: `This is the first connection to it. Its key is\n${fingerprint}\n\nCheck it against what the server's owner gives you; it is remembered, and asked about again only if it changes.` },
           'Trust',

@@ -10,18 +10,23 @@ export function viewerHtml(webview: vscode.Webview, root: vscode.Uri, bundle = '
   const uri = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(root, name)).toString();
   const nonce = randomBytes(16).toString('base64');
   const csp = ["default-src 'none'", `style-src ${webview.cspSource} 'nonce-${nonce}'`, `script-src 'nonce-${nonce}'`, `font-src ${webview.cspSource}`, ...(images ? ['img-src blob: data:'] : [])].join('; ');
+  // The page's translations: the bundle VS Code loaded for the display language
+  // (undefined in English, where the key is the text). The page reads them
+  // through src/webview/i18n.ts. "<" is escaped so a translation cannot close the tag.
+  const messages = JSON.stringify(vscode.l10n.bundle ?? {}).replace(/</g, '\\u003c');
   return `<!doctype html>
-<html lang="en">
+<html lang="${vscode.env.language}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
+<title>${vscode.l10n.t(title)}</title>
 <link rel="stylesheet" href="${uri('codicon.css')}">
 <link rel="stylesheet" href="${uri(`${bundle}.css`)}">
 ${themeCss === '' ? '' : `<style id="dbx-theme" nonce="${nonce}">${themeCss}</style>\n`}</head>
 <body>
 <div id="app"></div>
+<script nonce="${nonce}">window.__dbxL10n = ${messages};</script>
 <script nonce="${nonce}" src="${uri(`${bundle}.js`)}"></script>
 </body>
 </html>`;

@@ -1,0 +1,52 @@
+# Publishes the extension to the VS Code Marketplace when a GitHub release is published.
+# Authentication is Trusted Publishing (OIDC): no PAT or secret is stored in the repository.
+# The Marketplace publisher must have a Trusted Publishing policy for:
+#   repository owner Cayetano97, repository DBX, workflow publish.yml (environment: none).
+# The workflow file name and environment are part of that policy: renaming this file breaks publishing.
+name: Publish to Marketplace
+
+on:
+  release:
+    types: [published]
+
+concurrency:
+  group: marketplace-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Pre-releases go to GitHub only; the Marketplace wants the final version.
+    if: github.event.release.prerelease == false
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # lets the job request the OIDC token the Marketplace exchanges for a session token
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the release tag matches package.json
+        shell: bash
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$tag" ]; then
+            echo "::error::Release tag ($tag) does not match package.json ($version)"
+            exit 1
+          fi
+
+      - name: Types, tests, build and package
+        run: node bench/ci.mjs profile=fast
+
+      - name: Publish
+        run: npx @vscode/vsce publish --oidc --skip-duplicate --packagePath dist/dbx.vsix

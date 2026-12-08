@@ -5,6 +5,7 @@ import { buildChart, defaultConfig, describePoint, toTable, type ChartColumn, ty
 import { formatTick, formatTime, logTicks, niceTicks, timeTicks } from '../../chart/scale.ts';
 import './chart.css';
 import { el } from '../dom.ts';
+import { t } from '../i18n.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, className = ''): SVGElementTagNameMap[K] => {
@@ -87,9 +88,9 @@ export class ChartPanel {
     this.tooltip.setAttribute('aria-hidden', 'true');
     const actions = el('div', 'dbx-chart-actions');
     const button = (label: string, title: string, run: () => void): HTMLButtonElement => {
-      const b = el('button', 'dbx-tool', label);
+      const b = el('button', 'dbx-tool', t(label));
       b.type = 'button';
-      b.title = title;
+      b.title = t(title);
       b.addEventListener('click', run);
       return b;
     };
@@ -145,10 +146,10 @@ export class ChartPanel {
 
   private select<T extends string>(name: string, label: string, options: readonly (readonly [T, string])[], value: T, change: (v: T) => void): HTMLElement {
     const wrap = el('label', 'dbx-chart-field');
-    wrap.append(el('span', 'dbx-chart-label', label));
+    wrap.append(el('span', 'dbx-chart-label', t(label)));
     const s = el('select', 'dbx-chart-select');
     for (const [v, text] of options) {
-      const o = el('option', '', text);
+      const o = el('option', '', t(text));
       o.value = v;
       s.append(o);
     }
@@ -212,13 +213,13 @@ export class ChartPanel {
       box.type = 'checkbox';
       box.checked = on;
       box.addEventListener('change', () => (set(box.checked), update()));
-      wrap.append(box, el('span', '', label));
+      wrap.append(box, el('span', '', t(label)));
       return wrap;
     };
     const title = el('label', 'dbx-chart-field');
     const titleInput = el('input', 'dbx-chart-text');
     titleInput.type = 'text';
-    titleInput.placeholder = 'Title';
+    titleInput.placeholder = t('Title');
     titleInput.value = c.title;
     titleInput.addEventListener('change', () => ((c.title = titleInput.value), update()));
     title.append(el('span', 'dbx-chart-label', 'Title'), titleInput);
@@ -226,7 +227,7 @@ export class ChartPanel {
   }
 
   private setNotes(lines: string[]): void {
-    this.notes.replaceChildren(...lines.map((l) => el('div', 'dbx-chart-note', l)));
+    this.notes.replaceChildren(...lines.map((l) => el('div', 'dbx-chart-note', t(l))));
   }
 
   // ---- drawing ----

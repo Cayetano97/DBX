@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import type { Node } from '../explorer/model.ts';
 import type * as Impl from './impl.ts';
 import type { ExportDeps } from './impl.ts';
+import { showError } from '../ui/messages.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface ExportApi {
@@ -47,7 +48,7 @@ class LazyExport implements ExportApi {
       this.broken = true;
       const text = err instanceof Error ? (err.stack ?? err.message) : String(err);
       this.shared.log.error(`Export could not be loaded from ${this.file}: ${text}`);
-      void vscode.window.showErrorMessage('DBX could not load its export support. See the DBX output for details.');
+      void showError('DBX could not load its export support. See the DBX output for details.');
       return;
     }
     await implementation.open(node);

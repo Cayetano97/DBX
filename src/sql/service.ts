@@ -17,6 +17,7 @@ import { changesSchema, splitScript, statementAt } from './split.ts';
 import { findParameters, parameterNames, substituteParameters } from './params.ts';
 import type { Transactions } from './transactions.ts';
 import type { TxMode, TxState } from './txControl.ts';
+import { showInfo, showInput } from '../ui/messages.ts';
 
 /** A piece of the editor's text that is sent to the server, and where it starts in the document. */
 export interface Piece {
@@ -119,7 +120,7 @@ export class QueryService implements vscode.Disposable {
     if (!profile) return undefined;
     const picked = this.pick(editor, profile.engine, mode);
     if (picked.pieces.length === 0) {
-      void vscode.window.showInformationMessage('There is nothing to run here.');
+      void showInfo('There is nothing to run here.');
       return undefined;
     }
     if (picked.mark) {
@@ -150,7 +151,7 @@ export class QueryService implements vscode.Disposable {
     const { manager, results } = this.deps;
     const session = this.sessionOf(doc, profile);
     if (session.running) {
-      void vscode.window.showInformationMessage('This editor is already running a query. Cancel it first, or wait for it to finish.');
+      void showInfo('This editor is already running a query. Cancel it first, or wait for it to finish.');
       return session;
     }
     // `:name` and `@name` in the text are parameters: their values are asked for and written into the statements as literals
@@ -228,7 +229,7 @@ export class QueryService implements vscode.Disposable {
     const marker = profile.engine === 'mssql' ? '@' : ':';
     const values = new Map<string, string>();
     for (const [index, name] of names.entries()) {
-      const value = await vscode.window.showInputBox({
+      const value = await showInput({
         title: `Parameters of this query (${index + 1} of ${names.length})`,
         prompt: `Value of ${marker}${name}. Numbers, null and true/false are used as they are, anything else as text; start with = to write SQL (=now()).`,
         value: session.paramValues.get(name) ?? '',
