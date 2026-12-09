@@ -3,6 +3,7 @@ import type { DefinitionInfo, DefinitionKind, TableDef } from '../ddl/model.ts';
 import type { ApplyDdlResult, ApplyResult, Calls, CatalogContext, ColumnInfo, ConnectionConfig, CsvExport, CsvResult, ErrorKind, ExportJobResult, ExportJobSpec, ExportWorkerEvent, JobWorkerEvent, ForeignKeyInfo, FunctionInfo, ObjectInfo, Positioning, QueryWorkerEvent, RunLimits, RunSummary, SchemaInfo, TriggerInfo, ViewSpec, WriteOp } from '../worker/protocol.ts';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { isConnectionLost } from './connectionLost.ts';
 import type { ConnectionStore, SshSecret } from './connectionStore.ts';
 import type { HostKeyTrust } from './hostKeys.ts';
 import type { CatalogLoader } from './metadataStore.ts';
@@ -35,10 +36,7 @@ export class CancelledError extends Error {
   }
 }
 
-const LOST = /not connected|connection (lost|closed|terminated)|terminating connection|data worker|econnreset|socket hang up/i;
-
-/** The link to the server died (as opposed to the server refusing a request). */
-export const isConnectionLost = (err: unknown): boolean => err instanceof Error && LOST.test(err.message);
+export { isConnectionLost };
 
 // Owns connection lifecycle and state; the data worker does the I/O. Also the catalog source for the metadata cache.
 export class ConnectionManager implements CatalogLoader, vscode.Disposable {
@@ -51,6 +49,8 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
   private readonly opened = new Map<string, ConnectionProfile>();
   private readonly failed = new Map<string, ConnectionProfile>();
   private readonly connecting = new Map<string, Promise<void>>();
+  /** How many times each connection has been opened: a call that fails can tell whether the link it used is still the current one. */
+  private readonly generations = new Map<string, number>();
   /** Connections the user closed with Disconnect: nothing opens them again behind their back. */
   private readonly closedByUser = new Set<string>();
   private readonly listener: vscode.Disposable;
@@ -357,6 +357,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
       const { serverVersion } = await this.worker.call('connect', { conn: id, config });
       this.opened.set(id, profile);
       this.failed.delete(id);
+      this.generations.set(id, (this.generations.get(id) ?? 0) + 1);
       this.log.info(`Connected to ${profile.name} (${serverVersion})`);
       this.set(id, { kind: 'connected', serverVersion });
     } catch (err) {
@@ -392,12 +393,17 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
   // One transparent reconnect when the link died while idle; anything else is the caller's problem.
   private async run<T>(conn: string, fn: () => Promise<T>): Promise<T> {
     await this.connect(conn);
+    const generation = this.generations.get(conn);
     try {
       return await fn();
     } catch (err) {
       if (!isConnectionLost(err)) throw err;
-      this.log.warn(`Connection ${conn} was lost, reconnecting`);
-      this.set(conn, { kind: 'disconnected' });
+      // Calls that were running together on the dead link all fail: the first one opens the connection again, and the others only
+      // repeat their call on that new link (resetting it here would close the connection that was just opened under them).
+      if (this.generations.get(conn) === generation) {
+        this.log.warn(`Connection ${conn} was lost, reconnecting`);
+        this.set(conn, { kind: 'disconnected' });
+      }
       await this.connect(conn);
       return fn();
     }
