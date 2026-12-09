@@ -62,7 +62,7 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
   const history = new HistoryStore(context.globalState, sqlHistorySize);
   // The view and the service need each other: the view stops runs, the service draws on the view.
   const stop = (key: string): Promise<void> => service.cancel(key);
-  const view = new ResultsView({ extensionUri: context.extensionUri, manager: deps.manager, store, log: deps.log, themes: deps.themes, cancel: stop, exportSet: (session, set) => exportResultSet({ manager: deps.manager, store, log: deps.log }, session, set) });
+  const view = new ResultsView({ extensionUri: context.extensionUri, manager: deps.manager, store, log: deps.log, themes: deps.themes, cancel: stop, exportSet: (session, set, viewedRows) => exportResultSet({ manager: deps.manager, store, log: deps.log }, session, set, viewedRows) });
   /** The session and connection of the editor that has the focus, once it has run something. */
   const activeTx = (): { session: DocSession; profile: ConnectionProfile } | undefined => {
     const doc = vscode.window.activeTextEditor?.document;

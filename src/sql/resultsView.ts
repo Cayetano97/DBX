@@ -21,8 +21,8 @@ export interface ResultsViewDeps {
   themes: PageThemes;
   /** Stops the run of the editor with this key. */
   cancel(key: string): Promise<void>;
-  /** Writes a result set of the run shown to a file (asks what and where). */
-  exportSet(session: DocSession | undefined, set: number | undefined): Promise<void>;
+  /** Writes a result set of the run shown to a file (asks what and where); with `viewedRows`, the rows and order the page shows. */
+  exportSet(session: DocSession | undefined, set: number | undefined, viewedRows?: number): Promise<void>;
 }
 
 interface TestWaiter {
@@ -157,7 +157,7 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
         await vscode.env.clipboard.writeText(m.text);
         break;
       case 'export':
-        await this.deps.exportSet(this.shown, m.set);
+        await this.deps.exportSet(this.shown, m.set, m.viewed ? m.rows : undefined);
         break;
       case 'save':
         await this.saveImage(m.kind, m.data, m.name);
@@ -210,7 +210,7 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
           result = { rows: await manager.queryView(session.queryId, m.set, m.sort, m.find) };
           break;
         case 'rows':
-          result = { rows: await manager.queryRows(session.queryId, m.set, m.start, Math.min(m.count, 10_000)) };
+          result = { rows: await manager.queryRows(session.queryId, m.set, m.start, Math.min(m.count, 10_000), m.viewed) };
           break;
       }
       this.post({ type: 'reply', id: m.id, ok: true, result });

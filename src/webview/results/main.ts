@@ -216,7 +216,7 @@ class ResultsViewer implements TestSurface {
       rows: async (start, count) => {
         const run = this.run;
         if (!run || typeof this.tab !== 'number') return [];
-        return (await this.call('rows', { run: run.id, set: this.tab, start, count })).rows;
+        return (await this.call('rows', { run: run.id, set: this.tab, start, count, viewed: this.viewRows !== undefined })).rows;
       },
       save: (file) => post({ type: 'save', ...file }),
       copy: (text, what) => post({ type: 'copy', text, what } as FromResults),
@@ -583,6 +583,8 @@ class ResultsViewer implements TestSurface {
     }
     if (focus) this.grid.focus();
     this.updateFooter();
+    // A chart of the result follows the sort and filter too: it is read again through the view.
+    if (this.saved.chart) this.applyChart();
   }
 
   // ---- sorting and filtering a result ----
@@ -1054,7 +1056,7 @@ class ResultsViewer implements TestSurface {
     this.closePeek(false);
     this.ui.gridHost.hidden = true;
     void this.chart
-      .show(set.columns.map((c) => ({ name: c.name, kind: c.kind })), set.rows, set.done, this.saved.charts?.[this.chartKey()], this.state?.chartMaxRows)
+      .show(set.columns.map((c) => ({ name: c.name, kind: c.kind })), this.viewRows ?? set.rows, set.done, this.saved.charts?.[this.chartKey()], this.state?.chartMaxRows)
       .catch((err) => this.setMessage(t('Could not read the rows for the chart: {0}', describe(err)), 'error'));
   }
 
@@ -1090,7 +1092,13 @@ class ResultsViewer implements TestSurface {
         e.preventDefault();
       }
     });
-    ui.exportButton.addEventListener('click', () => post({ type: 'export', set: typeof this.tab === 'number' ? this.tab : undefined }));
+    ui.exportButton.addEventListener('click', () =>
+      post({
+        type: 'export',
+        set: typeof this.tab === 'number' ? this.tab : undefined,
+        ...(this.viewRows !== undefined ? { viewed: true, rows: this.viewRows } : {}),
+      }),
+    );
     ui.peekButton.addEventListener('click', () => (this.peekOpen ? this.closePeek() : this.openPeek()));
     ui.peekClose.addEventListener('click', () => this.closePeek());
     ui.peekMode.addEventListener('click', () => {

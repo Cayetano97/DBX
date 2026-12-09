@@ -28,8 +28,8 @@ export interface ResultsCalls {
   cell: { params: { run: number; set: number; row: number; col: number; viewed?: boolean }; result: { value: string | null } };
   /** Sorts a complete result set and keeps the rows with a text in them: how many rows it shows now (an empty spec puts it back). */
   view: { params: { run: number; set: number; sort: { col: number; desc: boolean }[]; find: string }; result: { rows: number } };
-  /** Rows of a result set with their whole values, for a chart. */
-  rows: { params: { run: number; set: number; start: number; count: number }; result: { rows: (string | null)[][] } };
+  /** Rows of a result set with their whole values, for a chart (through the view when it is sorted or filtered). */
+  rows: { params: { run: number; set: number; start: number; count: number; viewed?: boolean }; result: { rows: (string | null)[][] } };
 }
 
 export type ResultsCallName = keyof ResultsCalls;
@@ -41,8 +41,8 @@ export type FromResults =
   /** Stop the run that is going. */
   | { type: 'cancel' }
   | { type: 'copy'; text: string }
-  /** Write this result set (the one on show) to a file. */
-  | { type: 'export'; set?: number }
+  /** Write this result set (the one on show) to a file; with a view, the rows and order the page shows. */
+  | { type: 'export'; set?: number; viewed?: boolean; rows?: number }
   /** Write a chart image to a file (an SVG as text, a PNG as base64). */
   | { type: 'save'; kind: 'svg' | 'png'; data: string; name: string }
   | { type: 'log'; message: string }

@@ -18,7 +18,7 @@ export interface ExportResultDeps {
 const sizeText = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : bytes < 1_048_576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`);
 
 /** Asks what to write and where, and writes result set `setId` of the editor's last run. */
-export async function exportResultSet(deps: ExportResultDeps, session: DocSession | undefined, setId: number | undefined): Promise<void> {
+export async function exportResultSet(deps: ExportResultDeps, session: DocSession | undefined, setId: number | undefined, viewedRows?: number): Promise<void> {
   const run = session?.run;
   if (!session || !run || session.queryId === undefined) return void showInfo('Run a query first: there are no results to export.');
   const sets = run.sets.filter((s) => s !== undefined);
@@ -38,11 +38,12 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
     }
   }
   const chosen = set;
+  const total = viewedRows ?? chosen.rows;
   const profile = deps.store.get(session.conn);
 
   const format = await showPick(
     RESULT_FORMATS.map((f) => ({ label: f.label, description: f.description, format: f.value, extension: f.extension })),
-    { placeHolder: `Export ${chosen.rows.toLocaleString('en')} rows as…`, matchOnDescription: true },
+    { placeHolder: `Export ${total.toLocaleString('en')} rows as…`, matchOnDescription: true },
   );
   if (!format) return;
 
@@ -67,21 +68,21 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
   const csv = csvSettings();
   let cancelled = false;
   try {
-    const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Exporting ${chosen.rows.toLocaleString('en')} rows to ${path.basename(target.fsPath)}`, cancellable: true }, async (progress, token) => {
+    const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Exporting ${total.toLocaleString('en')} rows to ${path.basename(target.fsPath)}`, cancellable: true }, async (progress, token) => {
       token.onCancellationRequested(() => (cancelled = true));
       let last = 0;
       return writeResult({
         path: target.fsPath,
         format: format.format as ResultFormat,
         columns: chosen.columns,
-        total: chosen.rows,
-        read: (start, count) => deps.manager.queryRows(queryId, chosen.id, start, count),
+        total,
+        read: (start, count) => deps.manager.queryRows(queryId, chosen.id, start, count, viewedRows !== undefined),
         csv: { delimiter: ',', header: csv.header, nullText: csv.nullText, bom: false, newline: csv.newline },
         dialect: profile?.engine ?? 'pg',
         table,
         isCancelled: () => cancelled,
         progress: (rows) => {
-          progress.report({ increment: chosen.rows === 0 ? 0 : ((rows - last) / chosen.rows) * 100 });
+          progress.report({ increment: total === 0 ? 0 : ((rows - last) / total) * 100 });
           last = rows;
         },
       });
