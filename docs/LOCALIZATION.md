@@ -96,10 +96,10 @@ installed). `vscode.env.language` is what the pages get as their `lang`.
 
 ## Known gaps
 
-The manifest is fully translated (114 strings) and the runtime bundle covers
+The manifest is fully translated (124 strings) and the runtime bundle covers
 the toolbar, context-menu and status strings of the pages, the message boxes
 (with their buttons and details), the quick picks and the connection wizard
-(885 strings). What is left are deep strings and messages built with values
+(973 strings). What is left are deep strings and messages built with values
 (`Could not connect to ${name}`): they are still English and fall back to it.
 They are translated the same way: write them as `vscode.l10n.t('Could not
 connect to {0}', name)`, add the key to the bundles.

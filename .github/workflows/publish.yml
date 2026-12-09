@@ -23,12 +23,12 @@ jobs:
       contents: read
       id-token: write # lets the job request the OIDC token the Marketplace exchanges for a session token
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

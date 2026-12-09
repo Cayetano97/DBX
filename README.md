@@ -23,7 +23,7 @@
 
 - **Connections.** Add, edit and remove connections from the DBX view, or paste a connection string. Passwords go to the system keychain, never to settings.
   Rename with `F2`, duplicate, change a single field without going through every step again, and keep them in groups (folders, which can be nested).
-  Mark a server as Production, Staging or Development in one step: its label, color and guards go together, and the label shows in the table viewer, the designer and the SQL editor.
+  Mark a server as Production (or Production, read only), Staging or Development in one step: its label, color and guards go together, and the label shows in the table viewer, the designer and the SQL editor.
   A connection that fails offers Retry, Re-enter password, Edit and Show Log, and **DBX: Copy Diagnostics** gathers what a bug report needs (with no passwords).
 - **Object explorer.** Schemas, tables, views, functions, procedures and triggers load on demand, with a metadata cache that keeps repeat expansions instant. Pin the tables you use most.
 - **Table viewer and editor.** Rows are read in small windows, so a 10-million-row table opens as fast as a small one.
@@ -84,12 +84,14 @@ The wizard's last step, and the settings file, accept these per connection:
 | `encrypt`, `trustServerCertificate` | SQL Server only. `encrypt` defaults to `true`. |
 | `sslCa`, `sslCert`, `sslKey` | Paths of PEM files (server CA, client certificate and key). `~` is your home folder. |
 | `ssh` | Tunnel through an SSH server: `{ "host", "port" (22), "user", "privateKey" }`. |
-| `environment`, `color` | A label such as `production`, and an icon color (`red`, `orange`, `yellow`, `green`, `blue`, `purple`). The wizard offers Production, Staging and Development presets that set both and the guards below. |
+| `environment`, `color` | A label such as `production`, and an icon color (`red`, `orange`, `yellow`, `green`, `blue`, `purple`). The wizard offers Production, Production read only, Staging and Development presets that set both and the guards below. |
 | `group` | A folder of the connection list. `Clients/Acme` is a folder inside `Clients`. |
 | `confirmWrites` | Ask before anything that changes data or structure. |
 | `readOnly` | Browse only: no edits, no writes. |
 | `transactions` | `auto` or `manual` commit for SQL editors. |
 | `limits` | For this connection only: `timeoutSeconds` (how long to wait for the connection to open), `queryTimeoutSeconds` (how long a query may run), `maxRows`, `maxResultMB`, `maxCellChars`. |
+| `srv`, `authSource`, `replicaSet`, `pageSize` | MongoDB only: `host` is the DNS name of a cluster (TLS on), the database that holds the user, the replica set name, and the documents read per page. |
+| `keyDelimiter`, `scanLimit` | Redis only: what splits a key into folders (`user:42:name` is `name` in `42` in `user`), and the most keys read to draw the tree. |
 
 ## Settings
 
