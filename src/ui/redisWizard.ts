@@ -152,6 +152,7 @@ export async function runRedisWizard(prompter: Prompter, options: RedisWizardOpt
     ...(chosen.confirmWrites ? { confirmWrites: true } : {}),
     ...(chosen.environment ? { environment: chosen.environment } : {}),
     ...(chosen.color ? { color: chosen.color } : {}),
+    ...(seed?.group ? { group: seed.group } : {}),
     ...(state.keyDelimiter ? { keyDelimiter: state.keyDelimiter } : {}),
     ...(state.scanLimit ? { scanLimit: state.scanLimit } : {}),
   };

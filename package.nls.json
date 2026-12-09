@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "Treat `:name` (and `@name` in SQL Server) in a query as a parameter: its value is asked for when the query runs and written into the statement as a literal. Strings, comments, `::` casts and variables the script declares are not parameters. Turn it off for scripts that use those markers for something else.",
   "config.dbx.savedQueries.folder.md": "Folder where saved queries are kept, as .sql files (each one starts with a comment naming its connection). Empty uses a folder of the extension's own. It can be in a repository or a synced folder. `~` is your home folder.",
   "config.dbx.mcp.enabled.md": "Run a read-only **MCP server** on `127.0.0.1` so an AI client such as Claude Code can look at the connections listed in `dbx.mcp.connections`: the catalog, `describe_table`, and `SELECT` queries. It needs the token (**DBX: MCP: Copy Token**). What a query returns is sent to the model: share only what you are happy to show it. Nothing it can do changes data or structure.",
-  "config.dbx.mcp.connections.md": "Names of the connections the MCP server may read. Empty shares none. **DBX: MCP: Choose Connections to Share…** edits it.",
+  "config.dbx.mcp.connections.md": "The connections the MCP server may read, by id (so renaming a connection does not take its access away). Empty shares none. **DBX: MCP: Choose Connections to Share…** edits it; a name written here is turned into the id of that connection.",
   "config.dbx.mcp.port.md": "Port of the MCP server on `127.0.0.1`. A client is set up with it, so it stays the same between runs.",
   "config.dbx.mcp.maxRows.md": "Most rows a query through MCP may return, however many the client asks for.",
   "config.dbx.mcp.defaultRows.md": "Rows a query through MCP returns when the client does not say.",
   "config.dbx.mcp.timeoutSeconds.md": "A query through MCP that takes longer than this is stopped.",
-  "config.dbx.chart.maxRows.md": "The most rows of a query result that a chart reads. A result with more is drawn from its first rows, and the chart says so: add up in the query (`GROUP BY`) to chart all of it."
+  "config.dbx.chart.maxRows.md": "The most rows of a query result that a chart reads. A result with more is drawn from its first rows, and the chart says so: add up in the query (`GROUP BY`) to chart all of it.",
+  "config.dbx.sql.timeoutSeconds.md": "Seconds a query in a SQL editor may run before DBX stops it, as Cancel does. `0` means no limit. A connection can set its own with `limits.queryTimeoutSeconds`.",
+  "config.dbx.sql.notifyAfterSeconds.md": "A query that took at least this many seconds and ended while the VS Code window was in the background is announced when you come back, with a button to show its results. `0` turns the notice off.",
+  "command.dbx.log.show.title": "Show Log",
+  "command.dbx.diagnostics.copy.title": "Copy Diagnostics",
+  "command.dbx.connection.resolveError.title": "Resolve Connection Error",
+  "command.dbx.connection.rename.title": "Rename",
+  "command.dbx.connection.duplicate.title": "Duplicate Connection",
+  "command.dbx.connection.moveToGroup.title": "Move to Group…",
+  "command.dbx.group.rename.title": "Rename Group",
+  "command.dbx.group.remove.title": "Remove Group"
 }

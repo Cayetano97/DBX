@@ -2,14 +2,16 @@ import * as vscode from 'vscode';
 import { CancelledError, type ConnectionManager } from '../core/connectionManager.ts';
 import { parseConnectionUrl } from '../core/connectionUrl.ts';
 import { CANCELLED, untilCancelled } from '../core/untilCancelled.ts';
-import type { ConnectionStore, SshSecret } from '../core/connectionStore.ts';
+import type { ConnectionEntry, ConnectionStore, SshSecret } from '../core/connectionStore.ts';
+import { GROUP_SEPARATOR, groupName, normalizeGroup, parentGroup, validateGroupName } from '../core/groups.ts';
 import type { MetadataStore } from '../core/metadataStore.ts';
 import type { Pin, PinStore } from '../core/pinStore.ts';
-import { ENGINE_LABEL, SECURITY, type ConnectionProfile } from '../core/profiles.ts';
+import { ENGINE_LABEL, SECURITY, sameTarget, uniqueName, type ConnectionProfile } from '../core/profiles.ts';
 import { WorkerError } from '../core/workerClient.ts';
+import type { ErrorKind } from '../worker/protocol.ts';
 import { plain } from '../ui/plain.ts';
 import { QuickInputPrompter } from '../ui/quickInputPrompter.ts';
-import { runConnectionWizard } from '../ui/wizard.ts';
+import { editParts, runConnectionWizard } from '../ui/wizard.ts';
 import type { MongoHandlers } from '../mongo/commands.ts';
 import type { RedisHandlers } from '../redis/commands.ts';
 import { qualifiedName, type Node } from './model.ts';
@@ -26,9 +28,22 @@ export interface CommandDeps {
   redis: RedisHandlers;
   /** So do MongoDB connections. */
   mongo: MongoHandlers;
+  /** What is selected in the tree now (for the commands that a key runs without being handed a node). */
+  selected: () => readonly Node[];
 }
 
+/** What to tell the person about a failure, besides what the server said. Keys of the l10n bundle. */
+const ERROR_HINT: Partial<Record<ErrorKind, string>> = {
+  auth: 'Check the user and password of this connection.',
+  network: 'Check that the server is reachable.',
+  timeout: 'The server did not answer in time.',
+  certificate: 'The server certificate was not trusted. Edit the connection to trust it.',
+};
+
 const connOf = (node?: Node): string | undefined => (node && 'conn' in node ? node.conn : undefined);
+
+/** The row of a server, of whichever kind. */
+const isServerRow = (node: Node | undefined): node is Extract<Node, { kind: 'connection' | 'redisConn' | 'mongoConn' }> => node !== undefined && (node.kind === 'connection' || node.kind === 'redisConn' || node.kind === 'mongoConn');
 
 // Same server, certificate check relaxed: what the "Trust Certificate" button saves.
 function trusting(profile: ConnectionProfile): ConnectionProfile {
@@ -37,7 +52,7 @@ function trusting(profile: ConnectionProfile): ConnectionProfile {
 }
 
 export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[] {
-  const { store, manager, metadata, pins, explorer, redis, mongo } = deps;
+  const { store, manager, metadata, pins, explorer, redis, mongo, selected } = deps;
 
   async function pickConnection(node: Node | undefined, placeHolder: string): Promise<ConnectionProfile | undefined> {
     const id = connOf(node);
@@ -136,13 +151,25 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (mongo.owns(node)) return mongo.edit(node);
     const existing = await pickConnection(node, 'Connection to edit');
     if (!existing) return;
+    // One thing to change is one question, not the eight of the wizard.
+    const part = await showPick(
+      editParts(existing.engine).map((p) => ({ label: p.label, description: p.description, part: p })),
+      { placeHolder: vscode.l10n.t('What do you want to change in {0}?', existing.name) },
+    );
+    if (!part) return;
     const prompter = new QuickInputPrompter();
     try {
       let draft: { profile: ConnectionProfile; password: string; sshSecret?: SshSecret } | undefined;
       for (;;) {
-        const result = await runConnectionWizard(prompter, { existing, draft, advanced: true, takenNames: store.list().filter((p) => p.id !== existing.id).map((p) => p.name) });
+        const result = await runConnectionWizard(prompter, { existing, draft, advanced: true, ...(part.part.keys ? { only: part.part.keys } : {}), takenNames: store.list().filter((p) => p.id !== existing.id).map((p) => p.name) });
         if (!result) return;
         prompter.dispose();
+        // What does not change how the server is reached (the name, the label, the color, the guards, the limits) is not worth a connection test.
+        if (!draft && result.password === undefined && result.sshSecret === undefined && sameTarget(existing, result.profile)) {
+          await store.update(result.profile);
+          manager.reset(result.profile.id);
+          return;
+        }
         const outcome = await testAndSave(result.profile, result.password, true, result.sshSecret);
         if (outcome !== 'edit') return;
         draft = { profile: result.profile, password: result.password ?? '', sshSecret: result.sshSecret };
@@ -190,11 +217,114 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     metadata.invalidate(profile.id);
   }
 
+  /** The connections a command is about: the ones selected (a menu hands them over), or the one it was run from. */
+  const entriesOf = (node: Node | undefined, selection: unknown): ConnectionEntry[] => {
+    const nodes = Array.isArray(selection) && selection.length > 0 ? (selection as Node[]) : node ? [node] : [];
+    const ids = new Set(nodes.filter(isServerRow).map((n) => n.conn));
+    return store.entries().filter((e) => ids.has(e.id));
+  };
+
+  /** The connections a command is about, or one the person picks from the list of every connection (the command was run from the palette). */
+  async function pickEntries(node: Node | undefined, selection: unknown, placeHolder: string): Promise<ConnectionEntry[]> {
+    const known = entriesOf(node, selection);
+    if (known.length > 0) return known;
+    const all = store.entries();
+    if (all.length === 0) {
+      const action = await showInfo('There are no connections yet.', 'Add Connection');
+      if (action) await vscode.commands.executeCommand('dbx.connection.add');
+      return [];
+    }
+    const choice = await showPick(
+      all.map((e) => ({ label: e.name, description: e.group, entry: e })),
+      { placeHolder },
+    );
+    return choice ? [choice.entry] : [];
+  }
+
+  /** Rename: a connection (what the Name question edits, without any other) or a folder. The id stays, so what is kept under it stays. */
+  async function rename(node?: Node): Promise<void> {
+    const target = node ?? selected()[0];
+    if (target?.kind === 'group') return renameGroup(target.path);
+    const [entry] = await pickEntries(target, undefined, 'Connection to rename');
+    if (!entry) return;
+    const others = new Set(store.names().filter((n) => n !== entry.name));
+    const name = await showInput({
+      title: vscode.l10n.t('Rename {0}', entry.name),
+      prompt: 'Name shown in the DBX view',
+      value: entry.name,
+      validateInput: (value) => (value.trim() === '' ? vscode.l10n.t('Name is required') : others.has(value.trim()) ? vscode.l10n.t('Another connection already uses this name') : undefined),
+    });
+    if (name === undefined || name.trim() === '' || name.trim() === entry.name) return;
+    await store.rename(entry.id, name.trim());
+  }
+
+  async function renameGroup(path: string): Promise<void> {
+    const entered = await showInput({
+      title: vscode.l10n.t('Rename group {0}', groupName(path)),
+      prompt: 'Name of the group',
+      value: groupName(path),
+      validateInput: (value) => {
+        const problem = validateGroupName(value);
+        return problem ? vscode.l10n.t(problem) : undefined;
+      },
+    });
+    if (entered === undefined) return;
+    const parent = parentGroup(path);
+    const to = normalizeGroup(parent === undefined ? entered : parent + GROUP_SEPARATOR + entered);
+    if (to === undefined || to === path) return;
+    await store.renameGroup(path, to);
+  }
+
+  /** A folder that goes away leaves what was in it where it was: the connections and the folders inside move up one level. */
+  async function removeGroup(node?: Node): Promise<void> {
+    const target = node ?? selected()[0];
+    if (target?.kind !== 'group') return;
+    await store.renameGroup(target.path, parentGroup(target.path));
+  }
+
+  async function duplicate(node?: Node, selection?: unknown): Promise<void> {
+    const entries = await pickEntries(node, selection, 'Connection to duplicate');
+    for (const entry of entries) {
+      const name = uniqueName(vscode.l10n.t('{0} (copy)', entry.name), store.names());
+      await store.duplicate(entry.id, name);
+    }
+  }
+
+  async function moveToGroup(node?: Node, selection?: unknown): Promise<void> {
+    const entries = await pickEntries(node, selection, 'Connection to put in a group');
+    if (entries.length === 0) return;
+    const NEW = Symbol('new');
+    const NONE = Symbol('none');
+    const choice = await showPick<vscode.QuickPickItem & { value: string | symbol }>(
+      [
+        { label: '$(new-folder) ' + vscode.l10n.t('New group…'), value: NEW },
+        ...(entries.some((e) => e.group) ? [{ label: '$(close) ' + vscode.l10n.t('No group'), description: vscode.l10n.t('Take it out of its group'), value: NONE }] : []),
+        ...store.groups().map((path) => ({ label: path, description: entries.every((e) => e.group === path) ? vscode.l10n.t('current') : undefined, value: path })),
+      ],
+      { placeHolder: entries.length === 1 ? vscode.l10n.t('Group for {0}', entries[0].name) : vscode.l10n.t('Group for {0} connections', entries.length) },
+    );
+    if (!choice) return;
+    let group: string | undefined;
+    if (choice.value === NEW) {
+      const entered = await showInput({ title: 'New group', prompt: 'Name of the group (use / to put it inside another: Clients/Acme)', validateInput: (value) => (normalizeGroup(value) ? undefined : vscode.l10n.t('A name is required')) });
+      group = normalizeGroup(entered);
+      if (group === undefined) return;
+    } else if (choice.value !== NONE) group = choice.value as string;
+    await store.setGroup(
+      entries.map((e) => e.id),
+      group,
+    );
+  }
+
   async function offerRecovery(profile: ConnectionProfile, err: unknown): Promise<void> {
-    const message = err instanceof Error ? err.message : String(err);
-    const kind = err instanceof WorkerError ? err.kind : 'other';
-    const actions = kind === 'certificate' ? ['Trust Certificate and Retry', 'Edit Connection'] : kind === 'auth' ? ['Edit Connection'] : ['Retry', 'Edit Connection'];
-    const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+    await recover(profile, err instanceof Error ? err.message : String(err), err instanceof WorkerError ? err.kind : 'other');
+  }
+
+  /** What to do about the reason a connection could not be opened: the way out depends on what went wrong. */
+  async function recover(profile: ConnectionProfile, message: string, kind: ErrorKind): Promise<void> {
+    const actions = kind === 'certificate' ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : kind === 'auth' ? ['Re-enter Password', 'Edit Connection', 'Show Log'] : ['Retry', 'Edit Connection', 'Show Log'];
+    const hint = ERROR_HINT[kind];
+    const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)) + (hint ? '\n' + vscode.l10n.t(hint) : ''), ...actions);
     if (choice === 'Trust Certificate and Retry') {
       // It is saved in the connection, so it is asked with what it means: a button on a notification is clicked without reading,
       // and a certificate that fails is also what somebody in the middle of the connection looks like.
@@ -210,7 +340,39 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
       await store.update(trusting(profile));
       await connect({ kind: 'connection', conn: profile.id });
     } else if (choice === 'Retry') await connect({ kind: 'connection', conn: profile.id });
+    else if (choice === 'Re-enter Password') await reenterPassword(profile);
+    else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
     else if (choice === 'Edit Connection') await editConnection({ kind: 'connection', conn: profile.id });
+  }
+
+  /** A wrong password is corrected with one question: the new one is tried first, and only kept if the server takes it. */
+  async function reenterPassword(profile: ConnectionProfile): Promise<void> {
+    const entered = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user, profile.host), password: true, ignoreFocusOut: true });
+    if (entered === undefined) return;
+    const via = profile.ssh ? await store.getSshSecret(profile.id) : undefined;
+    try {
+      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(profile, entered, via), token));
+      if (tested === CANCELLED) return;
+    } catch (err) {
+      if (err instanceof CancelledError) return;
+      await offerRecovery(profile, err);
+      return;
+    }
+    await store.setPassword(profile.id, entered);
+    await connect({ kind: 'connection', conn: profile.id });
+  }
+
+  /** What a click on the red row of the tree offers: the way out of a failed connection, or a look at the message. */
+  async function resolveError(node?: Node): Promise<void> {
+    if (node?.kind !== 'message' || !node.conn) return;
+    const profile = store.get(node.conn);
+    const state = profile ? manager.state(profile.id) : undefined;
+    if (profile && state?.kind === 'error') return recover(profile, state.message, state.errorKind);
+    // The server was reached, and something it was asked failed: the message is all there is, so it can be read, kept and looked up in the log.
+    const choice = await showError(plain(node.text), 'Refresh', 'Copy Message', 'Show Log');
+    if (choice === 'Refresh') explorer.invalidate();
+    else if (choice === 'Copy Message') await vscode.env.clipboard.writeText(node.text);
+    else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
   }
 
   async function connect(node?: Node): Promise<void> {
@@ -317,6 +479,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     vscode.commands.registerCommand('dbx.connection.remove', removeConnection),
     vscode.commands.registerCommand('dbx.connection.connect', connect),
     vscode.commands.registerCommand('dbx.connection.disconnect', disconnect),
+    vscode.commands.registerCommand('dbx.connection.resolveError', resolveError),
+    vscode.commands.registerCommand('dbx.connection.rename', rename),
+    vscode.commands.registerCommand('dbx.connection.duplicate', duplicate),
+    vscode.commands.registerCommand('dbx.connection.moveToGroup', moveToGroup),
+    vscode.commands.registerCommand('dbx.group.rename', rename),
+    vscode.commands.registerCommand('dbx.group.remove', removeGroup),
     vscode.commands.registerCommand('dbx.explorer.refresh', (node?: Node) => explorer.invalidate(node)),
     vscode.commands.registerCommand('dbx.explorer.refreshAll', () => explorer.invalidate()),
     vscode.commands.registerCommand('dbx.explorer.copyName', copy(false)),

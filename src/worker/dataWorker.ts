@@ -215,15 +215,20 @@ const handlers: Handlers = {
     await query(id).session.cancel();
     return {};
   },
-  async queryWindow({ query: id, set, start, count }) {
+  async queryWindow({ query: id, set, start, count, viewed }) {
     const { recorder } = query(id);
     if (!recorder) throw new Error('This query has not run yet');
-    return { start, buffer: recorder.window(set, start, count) };
+    return { start, buffer: recorder.window(set, start, count, viewed) };
   },
-  async queryCell({ query: id, set, row, col }) {
+  async queryCell({ query: id, set, row, col, viewed }) {
     const { recorder } = query(id);
     if (!recorder) throw new Error('This query has not run yet');
-    return { value: recorder.cell(set, row, col) };
+    return { value: recorder.cell(set, row, col, viewed) };
+  },
+  async queryView({ query: id, set, sort, find }) {
+    const { recorder } = query(id);
+    if (!recorder) throw new Error('This query has not run yet');
+    return { rows: recorder.setView(set, { sort, find }) };
   },
   async queryExec({ query: id, units }) {
     const scratch = new QueryRecorder({ maxRows: 10, maxBytes: 1 << 20, maxCellChars: 1000 }, () => {});
@@ -236,10 +241,10 @@ const handlers: Handlers = {
     query(id).session.setAutoCommit?.(autoCommit);
     return {};
   },
-  async queryRows({ query: id, set, start, count }) {
+  async queryRows({ query: id, set, start, count, viewed }) {
     const { recorder } = query(id);
     if (!recorder) throw new Error('This query has not run yet');
-    return { rows: recorder.rowRange(set, start, count) };
+    return { rows: recorder.rowRange(set, start, count, viewed) };
   },
   async closeQuery({ query: id }) {
     const entry = queries.get(id);

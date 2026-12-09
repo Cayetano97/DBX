@@ -1,5 +1,5 @@
 import type { SshSecret } from '../core/connectionStore.ts';
-import { PROFILE_COLORS, SECURITY, validatePort, type ConnectionLimits, type ConnectionProfile, type ProfileColor, type SshTunnel } from '../core/profiles.ts';
+import { ENVIRONMENT_PRESETS, PROFILE_COLORS, SECURITY, presetOf, validatePort, type ConnectionLimits, type ConnectionProfile, type EnvironmentPreset, type ProfileColor, type Safety, type SshTunnel } from '../core/profiles.ts';
 import type { EngineKind } from '../worker/protocol.ts';
 import type { PickItem, Prompter, StepInfo, StepResult } from './wizard.ts';
 
@@ -136,21 +136,55 @@ async function askTls(p: Prompter, info: StepInfo, a: Advanced): Promise<StepRes
   return { value: { ...rest, ...(ca.value.trim() ? { sslCa: ca.value.trim() } : {}), ...(cert.value.trim() ? { sslCert: cert.value.trim() } : {}), ...(key.value.trim() ? { sslKey: key.value.trim() } : {}) } };
 }
 
+// (whole sentences, so that each one can be translated)
+const PRESET_LABEL: Record<EnvironmentPreset['id'], string> = { production: 'Production', 'production-readonly': 'Production, read only', staging: 'Staging', development: 'Development' };
+const PRESET_TEXT: Record<EnvironmentPreset['id'], string> = {
+  production: 'Red, asks before changing anything',
+  'production-readonly': 'Red, nothing can be changed',
+  staging: 'Orange, asks before changing anything',
+  development: 'Green, anything may be changed',
+};
+
+type Kind = EnvironmentPreset['id'] | 'none' | 'custom';
+
+/** What a preset puts on the connection: its label, its color and its guard (the rest of the options are left alone). */
+function withPreset(a: Advanced, preset: EnvironmentPreset | undefined): Advanced {
+  const { environment, color, confirmWrites, readOnly, ...rest } = a;
+  void [environment, color, confirmWrites, readOnly];
+  if (!preset) return rest;
+  return { ...rest, environment: preset.environment, color: preset.color, ...(preset.safety === 'ask' ? { confirmWrites: true } : {}), ...(preset.safety === 'readonly' ? { readOnly: true } : {}) };
+}
+
 async function askSafety(p: Prompter, info: StepInfo, a: Advanced): Promise<StepResult<Advanced>> {
-  const environment = await p.text(sub(info, 'Environment and safety', 1, 3), { prompt: 'Environment of this server (production, staging…; empty for none)', value: a.environment ?? '', validate: (v) => (v.length > 40 ? 'At most 40 characters' : undefined) });
+  // Most servers are one of a few kinds, and a kind says what to call it, how to color it and what to guard: one question.
+  const current = presetOf(a);
+  const custom = !current && (a.environment !== undefined || a.color !== undefined || a.readOnly === true || a.confirmWrites === true);
+  const kind = await p.pick<Kind>(sub(info, 'Environment and safety', 1, 4), {
+    placeholder: 'What kind of server is this?',
+    items: [
+      ...ENVIRONMENT_PRESETS.map((preset): PickItem<Kind> => ({ label: PRESET_LABEL[preset.id], description: PRESET_TEXT[preset.id], value: preset.id })),
+      { label: 'Custom…', description: 'Choose the label, the color and what may be changed', value: 'custom' },
+      { label: 'Nothing special', description: 'No label, no color, nothing guarded', value: 'none' },
+    ],
+    active: current?.id ?? (custom ? 'custom' : 'none'),
+  });
+  if (!('value' in kind)) return kind;
+  if (kind.value === 'none') return { value: withPreset(a, undefined) };
+  if (kind.value !== 'custom') return { value: withPreset(a, ENVIRONMENT_PRESETS.find((preset) => preset.id === kind.value)) };
+  const environment = await p.text(sub(info, 'Environment and safety', 2, 4), { prompt: 'Environment of this server (production, staging…; empty for none)', value: a.environment ?? '', validate: (v) => (v.length > 40 ? 'At most 40 characters' : undefined) });
   if (!('value' in environment)) return environment;
-  const color = await p.pick<ProfileColor | 'none'>(sub(info, 'Environment and safety', 2, 3), {
+  const color = await p.pick<ProfileColor | 'none'>(sub(info, 'Environment and safety', 3, 4), {
     placeholder: 'Color of the connection in the DBX view',
     items: [{ label: 'No color', value: 'none' }, ...PROFILE_COLORS.map((value): PickItem<ProfileColor> => ({ label: value[0].toUpperCase() + value.slice(1), value }))],
     active: a.color ?? 'none',
   });
   if (!('value' in color)) return color;
-  const safety = await p.pick<'normal' | 'ask' | 'readonly'>(sub(info, 'Environment and safety', 3, 3), {
+  const safety = await p.pick<Safety>(sub(info, 'Environment and safety', 4, 4), {
     placeholder: 'What may be changed on this connection?',
     items: [
       { label: 'Anything', description: 'No questions asked', value: 'normal' },
       { label: 'Ask before changing anything', description: 'Saving a table, applying a design, running a statement that is not a query', value: 'ask' },
-      { label: 'Read only', description: 'Tables cannot be edited or designed', value: 'readonly' },
+      { label: 'Read only', description: 'Tables cannot be edited or designed, and SQL editors only run queries', value: 'readonly' },
     ],
     active: a.readOnly ? 'readonly' : a.confirmWrites ? 'ask' : 'normal',
   });
@@ -171,6 +205,7 @@ async function askSafety(p: Prompter, info: StepInfo, a: Advanced): Promise<Step
 async function askLimits(p: Prompter, info: StepInfo, a: Advanced): Promise<StepResult<Advanced>> {
   const fields = [
     ['timeoutSeconds', 'Seconds to wait for the connection to open'],
+    ['queryTimeoutSeconds', 'Seconds a query may run before it is stopped'],
     ['maxRows', 'Most rows kept per query result'],
     ['maxResultMB', 'Most memory a query result may use, in MB'],
     ['maxCellChars', 'Characters read per cell when a table is shown'],

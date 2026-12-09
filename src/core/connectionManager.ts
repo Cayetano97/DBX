@@ -138,8 +138,10 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     const { hostKeys, file } = this.ssh;
     // The SSH library is half a megabyte nobody pays for until a connection needs it: it is a bundle of its own.
     const { openTunnel } = require(file) as typeof Ssh;
-    const auth = await this.sshAuth(profile, ssh, saved);
+    const { auth, remember } = await this.sshAuth(profile, ssh, saved);
     const tunnel = await openTunnel(ssh, auth, { host: profile.host, port: profile.port }, { timeoutMs: (profile.limits?.timeoutSeconds ?? 0) > 0 ? (profile.limits?.timeoutSeconds as number) * 1000 : connectTimeoutMs(), verify: (fingerprint) => hostKeys.verify(ssh.host, ssh.port, fingerprint) });
+    // The SSH server took what was typed: now it is kept (a wrong one would only fail the same way next time).
+    await remember?.();
     this.tunnels.set(conn, tunnel);
     tunnel.onClose(() => {
       if (this.tunnels.get(conn) === tunnel) this.tunnels.delete(conn);
@@ -153,8 +155,8 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     this.tunnels.delete(conn);
   }
 
-  /** The key file, the passphrase or the password for the SSH server; asked for once when it is not saved. */
-  private async sshAuth(profile: TunnelTarget, ssh: SshTunnel, given?: SshSecret): Promise<TunnelAuth> {
+  /** The key file, the passphrase or the password for the SSH server; asked for once when it is not saved (`remember` saves what was typed, once it has worked). */
+  private async sshAuth(profile: TunnelTarget, ssh: SshTunnel, given?: SshSecret): Promise<{ auth: TunnelAuth; remember?: () => Promise<void> }> {
     const secret = given ?? (await this.store.getSshSecret(profile.id)) ?? {};
     if (ssh.privateKey) {
       let privateKey: string;
@@ -164,20 +166,22 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
         throw new Error(`SSH tunnel: cannot read the private key ${ssh.privateKey} (${err instanceof Error ? err.message : String(err)}).`);
       }
       let passphrase = secret.passphrase;
+      let typed: string | undefined;
       if (passphrase === undefined && /ENCRYPTED/.test(privateKey)) {
         passphrase = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Passphrase of the key {0}', ssh.privateKey), password: true, ignoreFocusOut: true });
         if (passphrase === undefined) throw new CancelledError();
-        await this.store.setSshSecret(profile.id, { ...secret, passphrase });
+        typed = passphrase;
       }
-      return { privateKey, ...(passphrase ? { passphrase } : {}) };
+      return { auth: { privateKey, ...(passphrase ? { passphrase } : {}) }, ...(typed === undefined ? {} : { remember: () => this.store.setSshSecret(profile.id, { ...secret, passphrase: typed }) }) };
     }
     let password = secret.password;
+    let typed: string | undefined;
     if (password === undefined) {
       password = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password of {0}@{1} (the SSH server)', ssh.user, ssh.host), password: true, ignoreFocusOut: true });
       if (password === undefined) throw new CancelledError();
-      await this.store.setSshSecret(profile.id, { ...secret, password });
+      typed = password;
     }
-    return { password };
+    return { auth: { password }, ...(typed === undefined ? {} : { remember: () => this.store.setSshSecret(profile.id, { ...secret, password: typed }) }) };
   }
 
   workerExited(reason: string): void {
@@ -300,8 +304,13 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     await this.worker.call('cancelQuery', { query }).catch(() => {});
   }
 
-  queryWindow(query: number, set: number, start: number, count: number): Promise<Calls['queryWindow']['result']> {
-    return this.worker.call('queryWindow', { query, set, start, count });
+  queryWindow(query: number, set: number, start: number, count: number, viewed = false): Promise<Calls['queryWindow']['result']> {
+    return this.worker.call('queryWindow', { query, set, start, count, viewed });
+  }
+
+  /** Sorts / filters a complete result set (see the `queryView` call); resolves how many rows it shows now. */
+  queryView(query: number, set: number, sort: { col: number; desc: boolean }[], find: string): Promise<number> {
+    return this.worker.call('queryView', { query, set, sort, find }).then((r) => r.rows);
   }
 
   /** Runs units on the editor's connection without disturbing its results; resolves the first cell of the last result set. */
@@ -313,12 +322,12 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     await this.worker.call('queryMode', { query, autoCommit });
   }
 
-  queryRows(query: number, set: number, start: number, count: number): Promise<(string | null)[][]> {
-    return this.worker.call('queryRows', { query, set, start, count }).then((r) => r.rows);
+  queryRows(query: number, set: number, start: number, count: number, viewed = false): Promise<(string | null)[][]> {
+    return this.worker.call('queryRows', { query, set, start, count, viewed }).then((r) => r.rows);
   }
 
-  queryCell(query: number, set: number, row: number, col: number): Promise<string | null> {
-    return this.worker.call('queryCell', { query, set, row, col }).then((r) => r.value);
+  queryCell(query: number, set: number, row: number, col: number, viewed = false): Promise<string | null> {
+    return this.worker.call('queryCell', { query, set, row, col, viewed }).then((r) => r.value);
   }
 
   async closeQuery(query: number): Promise<void> {
@@ -352,9 +361,11 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     try {
       // The worker starts (and loads the driver) while the saved password is read: the two take about as long.
       void this.worker.call('warm', { engine: profile.engine }).catch(() => {});
-      const password = await this.passwordFor(profile);
+      const { password, typed } = await this.passwordFor(profile);
       const config = await this.configFor(id, profile, password);
       const { serverVersion } = await this.worker.call('connect', { conn: id, config });
+      // What was typed is kept once the server has accepted it: a mistyped password is not saved to fail the same way for ever.
+      if (typed) await this.store.setPassword(profile.id, password);
       this.opened.set(id, profile);
       this.failed.delete(id);
       this.generations.set(id, (this.generations.get(id) ?? 0) + 1);
@@ -374,20 +385,20 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     }
   }
 
-  private async passwordFor(profile: ConnectionProfile): Promise<string> {
+  /** The saved password, or the one the person types now (`typed`: not saved yet, see `open`). */
+  private async passwordFor(profile: ConnectionProfile): Promise<{ password: string; typed: boolean }> {
     // a file has no password to ask for
-    if (!isServerEngine(profile.engine)) return '';
+    if (!isServerEngine(profile.engine)) return { password: '', typed: false };
     const stored = await this.store.getPassword(profile.id);
-    if (stored !== undefined) return stored;
+    if (stored !== undefined) return { password: stored, typed: false };
     const entered = await showInput({
       title: vscode.l10n.t('Connect to {0}', profile.name),
-      prompt: `Password for ${profile.user}@${profile.host} (leave empty if none)`,
+      prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user, profile.host),
       password: true,
       ignoreFocusOut: true,
     });
     if (entered === undefined) throw new CancelledError();
-    await this.store.setPassword(profile.id, entered);
-    return entered;
+    return { password: entered, typed: true };
   }
 
   // One transparent reconnect when the link died while idle; anything else is the caller's problem.

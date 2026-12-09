@@ -15,6 +15,8 @@ export interface TestSurface {
   resizeColumn(col: number, width: number): void;
   /** Switches the chart of the result on view on or off (only the results page has one) and says what it drew. */
   chartProbe?(on: boolean): Promise<Record<string, unknown>>;
+  /** Types into the filter box of the results page and applies it at once. */
+  find?(text: string): void;
 }
 
 const frame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -244,6 +246,12 @@ export async function runTest(viewer: TestSurface, op: string, args: Record<stri
       input.value = String(args.text);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       if (args.apply !== false) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await frame();
+      return { ms: await settled(viewer, 180_000), ...viewer.probe() };
+    }
+    case 'find': {
+      if (!viewer.find) throw new Error('this page has no filter box for its rows');
+      viewer.find(String(args.text));
       await frame();
       return { ms: await settled(viewer, 180_000), ...viewer.probe() };
     }

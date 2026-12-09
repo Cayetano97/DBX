@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "`:name` (und `@name` in SQL Server) in einer Abfrage als Parameter behandeln: Der Wert wird abgefragt, wenn die Abfrage läuft, und als Literal in die Anweisung geschrieben. Zeichenketten, Kommentare, `::`-Casts und vom Skript deklarierte Variablen sind keine Parameter. Schalten Sie es für Skripte aus, die diese Marker für etwas anderes verwenden.",
   "config.dbx.savedQueries.folder.md": "Ordner, in dem gespeicherte Abfragen als .sql-Dateien liegen (jede beginnt mit einem Kommentar, der ihre Verbindung nennt). Leer verwendet einen Ordner der Erweiterung selbst. Er kann in einem Repository oder einem synchronisierten Ordner liegen. `~` ist Ihr Home-Ordner.",
   "config.dbx.mcp.enabled.md": "Einen schreibgeschützten **MCP-Server** auf `127.0.0.1` betreiben, damit ein KI-Client wie Claude Code die in `dbx.mcp.connections` aufgelisteten Verbindungen ansehen kann: den Katalog, `describe_table` und `SELECT`-Abfragen. Er braucht das Token (**DBX: MCP: Token kopieren**). Was eine Abfrage zurückgibt, wird an das Modell gesendet: Geben Sie nur frei, was Sie ihm zeigen möchten. Nichts, was er kann, ändert Daten oder Struktur.",
-  "config.dbx.mcp.connections.md": "Namen der Verbindungen, die der MCP-Server lesen darf. Leer gibt keine frei. **DBX: MCP: Verbindungen zum Freigeben wählen…** bearbeitet sie.",
+  "config.dbx.mcp.connections.md": "Die Verbindungen, die der MCP-Server lesen darf, als IDs (so geht der Zugriff beim Umbenennen einer Verbindung nicht verloren). Leer gibt keine frei. **DBX: MCP: Freizugebende Verbindungen wählen…** bearbeitet sie; ein hier eingetragener Name wird in die ID dieser Verbindung umgewandelt.",
   "config.dbx.mcp.port.md": "Port des MCP-Servers auf `127.0.0.1`. Ein Client wird damit eingerichtet, er bleibt also zwischen Läufen gleich.",
   "config.dbx.mcp.maxRows.md": "Höchstzahl Zeilen, die eine Abfrage über MCP zurückgeben darf, egal wie viele der Client anfordert.",
   "config.dbx.mcp.defaultRows.md": "Zeilen, die eine Abfrage über MCP zurückgibt, wenn der Client nichts sagt.",
   "config.dbx.mcp.timeoutSeconds.md": "Eine Abfrage über MCP, die länger dauert als dies, wird gestoppt.",
-  "config.dbx.chart.maxRows.md": "Die höchste Zeilenzahl eines Abfrageergebnisses, die ein Diagramm liest. Ein Ergebnis mit mehr wird aus seinen ersten Zeilen gezeichnet, und das Diagramm sagt es: Aggregieren Sie in der Abfrage (`GROUP BY`), um alles zu zeichnen."
+  "config.dbx.chart.maxRows.md": "Die höchste Zeilenzahl eines Abfrageergebnisses, die ein Diagramm liest. Ein Ergebnis mit mehr wird aus seinen ersten Zeilen gezeichnet, und das Diagramm sagt es: Aggregieren Sie in der Abfrage (`GROUP BY`), um alles zu zeichnen.",
+  "config.dbx.sql.timeoutSeconds.md": "Sekunden, die eine Abfrage in einem SQL-Editor laufen darf, bevor DBX sie wie Abbrechen stoppt. `0` bedeutet kein Limit. Eine Verbindung kann mit `limits.queryTimeoutSeconds` ein eigenes festlegen.",
+  "config.dbx.sql.notifyAfterSeconds.md": "Eine Abfrage, die mindestens so viele Sekunden dauerte und endete, während das VS-Code-Fenster im Hintergrund war, wird beim Zurückkehren angekündigt, mit einer Schaltfläche für die Ergebnisse. `0` schaltet den Hinweis aus.",
+  "command.dbx.log.show.title": "Protokoll anzeigen",
+  "command.dbx.diagnostics.copy.title": "Diagnose kopieren",
+  "command.dbx.connection.resolveError.title": "Verbindungsfehler beheben",
+  "command.dbx.connection.rename.title": "Umbenennen",
+  "command.dbx.connection.duplicate.title": "Verbindung duplizieren",
+  "command.dbx.connection.moveToGroup.title": "In Gruppe verschieben…",
+  "command.dbx.group.rename.title": "Gruppe umbenennen",
+  "command.dbx.group.remove.title": "Gruppe entfernen"
 }

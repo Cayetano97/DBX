@@ -1,4 +1,5 @@
 // Small helpers the viewer pages share.
+import { tagParts, type EnvironmentTag } from '../shared/environment.ts';
 import type { TypeKind } from '../worker/protocol.ts';
 import { t } from './i18n.ts';
 import { prettyXml } from './xml.ts';
@@ -17,6 +18,22 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
 export function icon(name: string): HTMLSpanElement {
   const node = el('span', `codicon codicon-${name}`);
   node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+/**
+ * Which kind of server a page is working on: the connection's label in its color, with a lock when nothing can be changed and a
+ * shield when changes are asked about first. Undefined when the connection has none of those (nothing to warn about).
+ */
+export function environmentBadge(tag: EnvironmentTag | undefined): HTMLElement | undefined {
+  if (!tag) return undefined;
+  const { label, guard } = tagParts(tag);
+  const node = el('span', `dbx-env${tag.color ? ` dbx-env-${tag.color}` : ''}${tag.readOnly ? ' dbx-env-ro' : ''}`);
+  if (guard) node.append(icon(guard === 'read only' ? 'lock' : 'shield'));
+  const text = [label, guard ? t(guard === 'read only' ? 'read only' : 'asks first') : undefined].filter(Boolean).join(' · ');
+  node.append(el('span', '', text));
+  node.title = guard === 'read only' ? t('Read only: nothing can be changed on this connection') : guard ? t('Changes are asked about before they are made') : label;
+  node.setAttribute('role', 'note');
   return node;
 }
 

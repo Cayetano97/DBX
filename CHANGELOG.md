@@ -5,6 +5,26 @@ All notable changes to DBX are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Environment presets (Production, Production read only, Staging, Development) that set the label, the color and the guards of a connection together. The environment shows as a banner in the table viewer and the designer, and in the status bar of SQL editors, together with the database and the read-only and ask-before-writing guards.
+- A query timeout: `dbx.sql.timeoutSeconds`, and `limits.queryTimeoutSeconds` per connection. It is enforced for every engine (SQL Server used to run with none). A notification tells you when a long query ends while the window is not in focus (`dbx.sql.notifyAfterSeconds`).
+- A way out of a failed connection: Retry, Re-enter Password, Trust Certificate, Edit and Show Log from the tree and from the error message. New commands **DBX: Show Log** and **DBX: Copy Diagnostics**.
+- Sorting, filtering and searching inside a result set, on the data that is already there.
+- The table viewer remembers each table's column widths, hidden and moved columns, sort and filter after it is closed.
+- Foreign keys can be followed from a cell: the row it refers to, and the rows that refer to the row.
+- Frozen columns in the table viewer.
+- Connections: duplicate, rename with `F2`, edit one part (name, server, database, user and password, security, environment and limits) instead of every step, and groups (`group`, nestable with `/`) with Move to Group, Rename Group and Remove Group.
+- `dbx.mcp.enabled` turns the MCP server on and off, and the server now starts with the window (`onStartupFinished`) instead of waiting for a SQL file.
+
+### Changed
+
+- The MCP list of allowed connections is kept by id, not by name: renaming a connection no longer revokes its access.
+- A password is saved only after the server has accepted it (it used to be stored before it was checked).
+- Changing something that does not affect how the server is reached (name, label, color, guards, limits, group) no longer tests the connection again.
+
 ## [0.1.1] - 2026-12-08
 
 ### Added

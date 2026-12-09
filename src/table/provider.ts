@@ -10,12 +10,15 @@ import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { PageThemes } from '../theme/pages.ts';
 import { showInfo } from '../ui/messages.ts';
+import type { TableStates } from './viewState.ts';
 
 export interface ProviderDeps {
   manager: ConnectionManager;
   store: ConnectionStore;
   log: vscode.LogOutputChannel;
   themes: PageThemes;
+  /** What tables were left like when they were closed. */
+  states: TableStates;
 }
 
 const encoder = new TextEncoder();
@@ -34,6 +37,8 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   private readonly deps: ProviderDeps;
   private readonly extensionUri: vscode.Uri;
   private active: TableController | undefined;
+  /** A condition to open a table with, by the address of its tab: set just before it is opened, taken when its viewer is made. */
+  private readonly openingWith = new Map<string, string>();
 
   constructor(deps: ProviderDeps, extensionUri: vscode.Uri) {
     this.deps = deps;
@@ -69,7 +74,9 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
       this.autoSaveWarning.onEdit();
       this.changed.fire(event);
     };
-    const controller = new TableController({ ...this.deps, onEdit }, document, panel);
+    const filter = this.openingWith.get(document.uri.toString());
+    this.openingWith.delete(document.uri.toString());
+    const controller = new TableController({ ...this.deps, onEdit, openRelated: (target, condition) => this.openFiltered(target, condition) }, document, panel, filter ? { filter } : undefined);
     this.controllers.add(controller);
     if (panel.active) this.active = controller;
     panel.onDidChangeViewState((e) => {
@@ -113,6 +120,19 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
         void Promise.resolve(vscode.workspace.fs.delete(context.destination)).catch(() => {});
       },
     };
+  }
+
+  /** Opens a table with only the rows that meet a condition on it: its tab if it is open (and then it is shown), a new one if not. */
+  async openFiltered(target: TableTarget, filter: string): Promise<void> {
+    const uri = tableUri(target);
+    const open = [...this.controllers].find((controller) => controller.matches(target));
+    if (open) open.applyFilter(filter);
+    else this.openingWith.set(uri.toString(), filter);
+    try {
+      await vscode.commands.executeCommand('vscode.openWith', uri, VIEWER_TYPE, { preview: false });
+    } finally {
+      this.openingWith.delete(uri.toString());
+    }
   }
 
   /** Command: opens the "go to row" box of the viewer that has focus. */

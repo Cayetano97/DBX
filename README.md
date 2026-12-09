@@ -22,18 +22,23 @@
 ## Features
 
 - **Connections.** Add, edit and remove connections from the DBX view, or paste a connection string. Passwords go to the system keychain, never to settings.
+  Rename with `F2`, duplicate, change a single field without going through every step again, and keep them in groups (folders, which can be nested).
+  Mark a server as Production, Staging or Development in one step: its label, color and guards go together, and the label shows in the table viewer, the designer and the SQL editor.
+  A connection that fails offers Retry, Re-enter password, Edit and Show Log, and **DBX: Copy Diagnostics** gathers what a bug report needs (with no passwords).
 - **Object explorer.** Schemas, tables, views, functions, procedures and triggers load on demand, with a metadata cache that keeps repeat expansions instant. Pin the tables you use most.
 - **Table viewer and editor.** Rows are read in small windows, so a 10-million-row table opens as fast as a small one.
-  Sort, filter, hide and reorder columns, jump to a row, and edit cells in place: changes stay pending until you save them
-  in one transaction that refuses to overwrite rows changed by someone else.
+  Sort, filter, hide, reorder and freeze columns, jump to a row, and edit cells in place: changes stay pending until you save them
+  in one transaction that refuses to overwrite rows changed by someone else. A table comes back as you left it (widths, columns, sort, filter),
+  and a cell that holds a foreign key opens the row it refers to, or the rows that refer to it.
 - **SQL editor.** Run a selection, the statement at the cursor or the whole script, with streaming results, a connection per editor, query history, `:name` parameters and automatic or manual transactions.
+  Sort and filter inside a result, set a query timeout, and get a notification when a long query ends while the window is not in focus.
 - **IntelliSense and formatting.** Completion for tables, columns, functions and keywords, join suggestions from foreign keys, hover information, parameter help and a SQL formatter.
 - **Query plans and charts.** Explain a statement as a costed tree (or run it with Explain Analyze and see real rows and times), and draw any result as bars, lines, area, scatter or pie.
 - **Table designer and DDL.** Script as (CREATE, DROP, SELECT, INSERT, UPDATE, DELETE, EXECUTE), Open Definition with Apply, and a designer that shows the SQL for every change before it runs.
 - **Import and export.** Load CSV, TSV, JSON or JSON Lines into a table (or into a new one), and export data, structure or both as CSV, TSV, JSON, JSON Lines or SQL, from a column to a whole database.
 - **ER diagrams.** Draw the tables of a schema with their keys and the foreign keys between them; save as SVG or copy as Mermaid.
 - **Redis and MongoDB.** Browse keys and collections, view and edit values and documents, and use a console that reads commands as data, with read-only and ask-before-changing guards.
-- **MCP server for AI clients.** Off by default: it lets Claude Code or another MCP client read the catalog and run read-only SELECTs on the connections you choose, behind a token and on 127.0.0.1 only.
+- **MCP server for AI clients.** Off by default (turn it on with `dbx.mcp.enabled`, and off again to remove it altogether): it lets Claude Code or another MCP client read the catalog and run read-only SELECTs on the connections you choose, behind a token and on 127.0.0.1 only. The connections it may use are remembered by id, so renaming one does not take its access away.
 
 
 ## Supported databases
@@ -79,11 +84,12 @@ The wizard's last step, and the settings file, accept these per connection:
 | `encrypt`, `trustServerCertificate` | SQL Server only. `encrypt` defaults to `true`. |
 | `sslCa`, `sslCert`, `sslKey` | Paths of PEM files (server CA, client certificate and key). `~` is your home folder. |
 | `ssh` | Tunnel through an SSH server: `{ "host", "port" (22), "user", "privateKey" }`. |
-| `environment`, `color` | A label such as `production`, and an icon color (`red`, `orange`, `yellow`, `green`, `blue`, `purple`). |
+| `environment`, `color` | A label such as `production`, and an icon color (`red`, `orange`, `yellow`, `green`, `blue`, `purple`). The wizard offers Production, Staging and Development presets that set both and the guards below. |
+| `group` | A folder of the connection list. `Clients/Acme` is a folder inside `Clients`. |
 | `confirmWrites` | Ask before anything that changes data or structure. |
 | `readOnly` | Browse only: no edits, no writes. |
 | `transactions` | `auto` or `manual` commit for SQL editors. |
-| `limits` | `timeoutSeconds`, `maxRows`, `maxResultMB`, `maxCellChars`, for this connection only. |
+| `limits` | For this connection only: `timeoutSeconds` (how long to wait for the connection to open), `queryTimeoutSeconds` (how long a query may run), `maxRows`, `maxResultMB`, `maxCellChars`. |
 
 ## Settings
 
@@ -94,13 +100,15 @@ The most used ones (every setting is described in **Settings → DBX**):
 | `dbx.theme` | `"default"` | Color theme of DBX pages and icons (`default` follows the editor). |
 | `dbx.themeMode` | `"system"` | `system`, `dark` or `light`. |
 | `dbx.explorer.showSystemSchemas` | `false` | Show `pg_catalog`, `sys`... in the tree. |
-| `dbx.connection.timeoutSeconds` | `15` | Seconds to wait for a connection to open. |
+| `dbx.connection.timeoutSeconds` | `15` | Seconds to wait for a connection to open (not for a query to run). |
+| `dbx.sql.timeoutSeconds` | `0` | Seconds a query may run before it is cancelled (`0`: no limit). |
+| `dbx.sql.notifyAfterSeconds` | `10` | Tell me when a query that ran longer than this ends while the window is not in focus (`0`: never). |
 | `dbx.sql.maxRows` | `1000000` | Rows kept per result set. |
 | `dbx.sql.maxResultMB` | `512` | Memory one result set may take. |
 | `dbx.sql.parameters` | `true` | Ask for `:name` / `@name` values when a query runs. |
 | `dbx.sql.transactionMode` | `"auto"` | `auto` or `manual` commit. |
 | `dbx.export.header` | `true` | Write column names in CSV exports. |
-| `dbx.mcp.enabled` | `false` | Run the MCP server. |
+| `dbx.mcp.enabled` | `false` | Run the MCP server (it starts with the window, and nothing listens while this is off). |
 
 ## Keyboard shortcuts
 
@@ -114,6 +122,7 @@ The most used ones (every setting is described in **Settings → DBX**):
 | `Ctrl+S` | Table viewer, designer | Save changes |
 | `Ctrl+C` / `Ctrl+Shift+C` | Table viewer, results | Copy with or without column names |
 | `Alt+Enter` | Table viewer | Show the full value of a cell |
+| `F2` | DBX view | Rename the connection or group |
 
 ## Known limitations
 

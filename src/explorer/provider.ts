@@ -3,6 +3,7 @@ import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { MetadataStore } from '../core/metadataStore.ts';
 import type { PinStore } from '../core/pinStore.ts';
+import { childGroups, countWithin, groupName } from '../core/groups.ts';
 import { ENGINE_LABEL, describeConnection, fileName } from '../core/profiles.ts';
 import type { IconName, ThemeService } from '../theme/service.ts';
 import type { MongoManager } from '../mongo/manager.ts';
@@ -25,6 +26,7 @@ import {
   type ConnectionNode,
   type FolderKind,
   type FolderNode,
+  type GroupNode,
   type Node,
   type ObjectNode,
   type PinnedNode,
@@ -162,6 +164,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
 
   async getChildren(node?: Node): Promise<Node[]> {
     if (!node) return this.roots();
+    if (node.kind === 'group') return this.groupChildren(node);
     try {
       if (isRedisNode(node)) return await this.redis.children(node);
       if (isMongoNode(node)) return await this.mongo.children(node);
@@ -198,6 +201,19 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
       return item;
     }
     switch (node.kind) {
+      case 'group': {
+        const inside = countWithin(
+          this.store.entries().map((e) => e.group),
+          node.path,
+        );
+        item.label = groupName(node.path);
+        item.description = String(inside);
+        item.tooltip = `${node.path} · ${inside} ${inside === 1 ? 'connection' : 'connections'}`;
+        item.iconPath = this.icon('folder');
+        item.contextValue = 'group';
+        item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+        break;
+      }
       case 'connection': {
         const profile = this.store.get(node.conn);
         const state = this.manager.state(node.conn);
@@ -293,9 +309,11 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         break;
       case 'message':
         item.label = node.text;
-        item.tooltip = node.text;
+        item.tooltip = node.severity === 'error' && node.conn ? node.text + '\n\n' + vscode.l10n.t('Click for options.') : node.text;
         item.iconPath = this.icon(node.severity === 'error' ? 'failed' : 'info');
         item.contextValue = `message.${node.severity}`;
+        // A failure is not a dead end: a click offers the way out (try again, enter the password again, edit the connection, open the log).
+        if (node.severity === 'error' && node.conn) item.command = { command: 'dbx.connection.resolveError', title: vscode.l10n.t('Resolve'), arguments: [node] };
         break;
     }
     return item;
@@ -310,18 +328,54 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
     return this.themes.icon(name) ?? ICON[name];
   }
 
-  private roots(): Node[] {
-    const profiles = [...this.store.list()].sort((a, b) => naturalCompare(a.name, b.name));
-    this.connectionNodes.clear();
-    const sql = profiles.map((p): ConnectionNode => {
+  /** The connections as the last redraw of the root listed them: the folders' contents are made from the same nodes (a redraw of one row finds it by the object). */
+  private listed: { node: Node; group: string | undefined }[] | undefined;
+
+  /** Every connection of every kind, in the order of their names, whichever folder it is in. */
+  private connections(): { node: Node; group: string | undefined }[] {
+    return (this.listed ??= this.collect());
+  }
+
+  private collect(): { node: Node; group: string | undefined }[] {
+    const sql = this.store.list().map((p): ConnectionNode => {
       const node: ConnectionNode = { kind: 'connection', conn: p.id };
       this.connectionNodes.set(p.id, node);
       return node;
     });
-    // every kind of server shares the list, in the order of their names
-    const all: Node[] = [...sql, ...this.redis.roots(), ...this.mongo.roots()];
-    const nameOf = (n: Node): string => (n.kind === 'redisConn' ? this.store.getRedis(n.conn)?.name : n.kind === 'mongoConn' ? this.store.getMongo(n.conn)?.name : n.kind === 'connection' ? this.store.get(n.conn)?.name : undefined) ?? '';
-    return all.sort((a, b) => naturalCompare(nameOf(a), nameOf(b)));
+    const info = new Map(this.store.entries().map((e) => [e.id, e]));
+    return [...sql, ...this.redis.roots(), ...this.mongo.roots()]
+      .map((node) => {
+        const entry = 'conn' in node && node.conn !== undefined ? info.get(node.conn) : undefined;
+        return { node, group: entry?.group, name: entry?.name ?? '' };
+      })
+      .sort((a, b) => naturalCompare(a.name, b.name))
+      .map(({ node, group }) => ({ node, group }));
+  }
+
+  private roots(): Node[] {
+    this.connectionNodes.clear();
+    this.listed = undefined;
+    const all = this.connections();
+    // the folders first, then what is not in one; every kind of server shares the list, in the order of the names
+    const folders = childGroups(
+      all.map((c) => c.group),
+      undefined,
+    )
+      .sort(naturalCompare)
+      .map((path): GroupNode => ({ kind: 'group', path }));
+    return [...folders, ...all.filter((c) => c.group === undefined).map((c) => c.node)];
+  }
+
+  /** What is in a folder: the folders inside it, then its connections. */
+  private groupChildren(node: GroupNode): Node[] {
+    const all = this.connections();
+    const folders = childGroups(
+      all.map((c) => c.group),
+      node.path,
+    )
+      .sort(naturalCompare)
+      .map((path): GroupNode => ({ kind: 'group', path }));
+    return [...folders, ...all.filter((c) => c.group === node.path).map((c) => c.node)];
   }
 
   private async schemas(node: ConnectionNode): Promise<Node[]> {

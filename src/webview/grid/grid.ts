@@ -144,6 +144,9 @@ export class Grid {
   private baseCls: string[] = [];
   private headerCells: HTMLDivElement[] = [];
   private sortMarks: ReadonlyMap<number, SortMark> = new Map();
+  /** How many of the first columns the person asked to keep in view, and how many of them there is room for (see `refreshFrozen`). */
+  private frozenWanted = 0;
+  private frozenNow = 0;
   /** A drag of a header has just ended: the click that follows it is not one. */
   private justDragged = false;
   private totalWidth = 0;
@@ -291,6 +294,20 @@ export class Grid {
   /** The columns that are shown, left to right (their indexes in the columns the grid was given). */
   layout(): number[] {
     return [...this.order];
+  }
+
+  /**
+   * The first `count` columns that are shown stay where they are when the grid is scrolled sideways. Fewer are kept when they would take
+   * most of the width: a grid that cannot show anything but frozen columns cannot be scrolled to the others.
+   */
+  setFrozen(count: number): void {
+    this.frozenWanted = Math.max(0, Math.floor(count) || 0);
+    this.refreshFrozen(true);
+  }
+
+  /** How many columns are kept in view now. */
+  frozenColumns(): number {
+    return this.frozenNow;
   }
 
   /** Marks the headers of the columns the rows are sorted by. */
@@ -490,7 +507,8 @@ export class Grid {
     const place = this.posOf[editor.col];
     const inView = y > -this.rowH && y < this.vh && place >= 0;
     editor.el.style.width = `${Math.max(this.colWidth[place] ?? 0, 140)}px`;
-    editor.el.style.transform = inView ? `translate3d(${this.colLeft[place]}px,${y}px,0)` : 'translate3d(-100000px,-100000px,0)';
+    const x = (this.colLeft[place] ?? 0) + (place < this.frozenNow ? this.sx : 0);
+    editor.el.style.transform = inView ? `translate3d(${x}px,${y}px,0)` : 'translate3d(-100000px,-100000px,0)';
   }
 
   destroy(): void {
@@ -536,7 +554,7 @@ export class Grid {
     this.baseCls = this.columns.map((c) => (c.align === 'right' ? 'dbx-cell dbx-r' : 'dbx-cell'));
     this.order.forEach((c, p) => {
       const column = this.columns[c];
-      const cell = div(column.align === 'right' ? 'dbx-hcell dbx-r' : 'dbx-hcell');
+      const cell = div(`${column.align === 'right' ? 'dbx-hcell dbx-r' : 'dbx-hcell'}${this.frozenClass(p)}`);
       cell.setAttribute('role', 'columnheader');
       cell.setAttribute('aria-colindex', String(p + 1));
       cell.dataset.col = String(c);
@@ -601,6 +619,33 @@ export class Grid {
     this.headInner.style.width = `${x}px`;
     this.rowsEl.style.width = `${x}px`;
     this.spacer.style.width = `${this.gutterWidth + x}px`;
+    this.refreshFrozen(false);
+  }
+
+  private frozenClass(place: number): string {
+    return place < this.frozenNow ? (place === this.frozenNow - 1 ? ' dbx-frozen dbx-frozen-edge' : ' dbx-frozen') : '';
+  }
+
+  /** How wide the frozen columns are. */
+  private frozenWidth(): number {
+    return this.frozenNow > 0 ? this.colLeft[this.frozenNow - 1] + this.colWidth[this.frozenNow - 1] : 0;
+  }
+
+  /** Works out how many of the wanted columns fit (at most 60% of the width, and never all of them) and draws again if that changed. */
+  private refreshFrozen(force: boolean): void {
+    const room = (this.vw - this.gutterWidth) * 0.6;
+    let count = 0;
+    let width = 0;
+    for (let p = 0; p < Math.min(this.frozenWanted, this.order.length - 1); p++) {
+      width += this.colWidth[p] ?? 0;
+      if (this.vw > 0 && width > room) break;
+      count = p + 1;
+    }
+    if (count === this.frozenNow && !force) return;
+    this.frozenNow = count;
+    if (this.headerCells.length === 0) return;
+    this.layoutColumns();
+    this.relayout();
   }
 
   private measure(): void {
@@ -608,6 +653,7 @@ export class Grid {
     this.vw = Math.floor(box.width);
     this.vh = Math.floor(box.height);
     this.updateScale();
+    this.refreshFrozen(false);
   }
 
   private updateScale(): void {
@@ -680,6 +726,7 @@ export class Grid {
     const shift = `translate3d(${-this.sx}px,0,0)`;
     this.rowsEl.style.transform = shift;
     this.headInner.style.transform = shift;
+    this.holdFrozen();
     this.positionEditor();
     this.pointToActiveCell();
     if (first !== this.lastFirst || lastVisible !== this.lastLast) {
@@ -688,6 +735,21 @@ export class Grid {
       this.opts.onViewport?.(first, lastVisible);
     }
   };
+
+  /** The frozen columns are moved with the scroll, so that they stay where they are on the screen (everything else moves under them). */
+  private holdFrozen(): void {
+    const n = this.frozenNow;
+    this.heldFrozen = n;
+    if (n === 0) return; // (the cells were drawn again without it when the frozen columns changed)
+    const to = `translate3d(${this.sx}px,0,0)`;
+    for (let p = 0; p < Math.min(n, this.headerCells.length); p++) this.headerCells[p].style.transform = to;
+    for (const row of this.pool) {
+      if (row.row === -1) continue;
+      for (let k = 0; k < Math.min(n, row.cells.length); k++) if (row.cells[k].col !== -1) row.cells[k].el.style.transform = to;
+    }
+  }
+
+  private heldFrozen = 0;
 
   private pointToActiveCell(): void {
     const active = this.active;
@@ -739,14 +801,15 @@ export class Grid {
       if (this.colLeft[m] + this.colWidth[m] > lo) b = m;
       else a = m + 1;
     }
-    const c0 = a;
+    // the frozen columns are always drawn, and the cells of a row are the columns from the first one drawn to the last
+    const c0 = this.frozenNow > 0 ? 0 : a;
     b = n - 1;
     while (a < b) {
       const m = (a + b + 1) >> 1;
       if (this.colLeft[m] < hi) a = m;
       else b = m - 1;
     }
-    return [c0, a];
+    return [c0, Math.max(a, this.frozenNow - 1)];
   }
 
   /**
@@ -807,6 +870,7 @@ export class Grid {
         if (cell.col === -1) cell.el.style.display = '';
         cell.el.style.left = `${this.colLeft[place]}px`;
         cell.el.style.width = `${this.colWidth[place]}px`;
+        cell.el.style.transform = place < this.frozenNow ? `translate3d(${this.sx}px,0,0)` : '';
         cell.el.setAttribute('aria-colindex', String(place + 1));
         cell.col = c;
       }
@@ -825,6 +889,7 @@ export class Grid {
         const shown = this.columns[c].format && edited?.kind !== 'default' ? this.columns[c].format!(value) : value;
         text = shown.length > MAX_CELL_CHARS ? `${shown.slice(0, MAX_CELL_CHARS)}…` : shown;
       }
+      if (place < this.frozenNow) cls += place === this.frozenNow - 1 ? ' dbx-frozen dbx-frozen-edge' : ' dbx-frozen';
       if (active !== null && active.row === r && active.col === c) cls += ' dbx-active';
       if (cell.cls !== cls) {
         cell.el.className = cls;
@@ -903,7 +968,9 @@ export class Grid {
   /** The column under a horizontal position of the window. */
   private colAt(clientX: number): number {
     const rect = this.layer.getBoundingClientRect();
-    const x = clientX - rect.left - this.gutterWidth + this.sx;
+    const seen = clientX - rect.left - this.gutterWidth;
+    // what is over the frozen columns is where they are drawn, not where the scroll would take them
+    const x = seen < this.frozenWidth() ? seen : seen + this.sx;
     let a = 0;
     let b = this.colLeft.length - 1;
     while (a < b) {
@@ -1057,9 +1124,11 @@ export class Grid {
     const visible = this.vw - this.gutterWidth;
     const place = this.posOf[c];
     if (place < 0) return;
+    if (place < this.frozenNow) return; // always in view
     const left = this.colLeft[place];
     const right = left + this.colWidth[place];
-    if (left < this.sx) this.scroller.scrollLeft = left;
+    const covered = this.frozenWidth();
+    if (left < this.sx + covered) this.scroller.scrollLeft = Math.max(0, left - covered);
     else if (right > this.sx + visible) this.scroller.scrollLeft = right - visible;
   }
 
@@ -1127,7 +1196,7 @@ export class Grid {
   private cellPoint(row: number, col: number): { x: number; y: number } {
     const rect = this.layer.getBoundingClientRect();
     const place = Math.max(0, this.posOf[col]);
-    const x = rect.left + this.gutterWidth + (this.colLeft[place] ?? 0) - this.sx + 12;
+    const x = rect.left + this.gutterWidth + (this.colLeft[place] ?? 0) - (place < this.frozenNow ? 0 : this.sx) + 12;
     const y = rect.top + (row * this.rowH - this.topVirtual) + this.rowH;
     return { x: Math.max(rect.left + this.gutterWidth, Math.min(rect.right - 24, x)), y: Math.max(rect.top, Math.min(rect.bottom - 8, y)) };
   }

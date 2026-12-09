@@ -180,3 +180,10 @@ test('pinnedNodes: each pin is the table or view it names, in the order they wer
   assert.ok(orders?.kind === 'object' && orders.estimatedRows === 1200 && orders.conn === 'c');
   assert.deepEqual(pinnedNodes('c', [], objects), []);
 });
+
+test('a folder of the connection list has an id of its own, and a connection keeps its id wherever it is', () => {
+  const group = { kind: 'group' as const, path: 'Prod' };
+  assert.notEqual(nodeId(group), nodeId({ kind: 'connection', conn: 'Prod' }));
+  assert.notEqual(nodeId(group), nodeId({ kind: 'group', path: 'Prod/eu' }));
+  assert.equal(nodeId({ kind: 'connection', conn: 'a' }), nodeId({ kind: 'connection', conn: 'a' }));
+});

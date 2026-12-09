@@ -4,8 +4,9 @@ import type { ConnectionStore } from '../core/connectionStore.ts';
 import { confirmWrite } from '../ui/confirmWrite.ts';
 import { limitsOf } from '../core/settings.ts';
 import { WorkerError } from '../core/workerClient.ts';
-import { isPlain, NO_VIEW } from '../shared/view.ts';
-import type { ErrorKind, Positioning, ViewSpec } from '../worker/protocol.ts';
+import { tagOf } from '../shared/environment.ts';
+import { checkFilter, isPlain, NO_VIEW } from '../shared/view.ts';
+import type { ErrorKind, ForeignKeyInfo, Positioning, ViewSpec } from '../worker/protocol.ts';
 import type { Change, Entry } from './changes.ts';
 import type { TableDocument } from './document.ts';
 import { runExport, type ExportOutcome } from './exporter.ts';
@@ -13,6 +14,7 @@ import type { CallMessage, EditMessage, EditRules, TableInfo, ToHost, ToWebview 
 import { plain } from '../ui/plain.ts';
 import type { TableTarget } from './uri.ts';
 import { validateChanges, validateValue, type ColumnRules, type Problem } from './validate.ts';
+import type { TableStates } from './viewState.ts';
 import { showWarning } from '../ui/messages.ts';
 
 export interface ControllerDeps {
@@ -21,6 +23,10 @@ export interface ControllerDeps {
   log: vscode.LogOutputChannel;
   /** Tells VS Code the document changed: the tab turns dirty and Undo and Redo apply. */
   onEdit(event: vscode.CustomDocumentEditEvent<TableDocument>): void;
+  /** What tables were left like when they were closed. */
+  states: TableStates;
+  /** Opens a table with a condition already on it. */
+  openRelated(target: TableTarget, filter: string): Promise<void>;
 }
 
 /** The rows the page asks for first (the page's windows are this size and start at multiples of it). */
@@ -79,11 +85,18 @@ export class TableController implements vscode.Disposable {
   /** Changes of view are handled one at a time, in the order they were asked for. */
   private viewing: Promise<unknown> = Promise.resolve();
 
-  constructor(deps: ControllerDeps, document: TableDocument, panel: vscode.WebviewPanel) {
+  /** The foreign keys of the table, for the page to follow. */
+  private foreignKeys: ForeignKeyInfo[] = [];
+
+  /** `filter`: the table is opened showing only the rows that meet it (the rows a foreign key led to). */
+  constructor(deps: ControllerDeps, document: TableDocument, panel: vscode.WebviewPanel, initial?: { filter?: string }) {
     this.deps = deps;
     this.document = document;
     this.target = document.target;
     this.panel = panel;
+    // The table comes back sorted and filtered as it was left (if the server still accepts it: see `restoreView`).
+    this.view = deps.states.get(this.target.conn, this.target.schema, this.target.table)?.view ?? NO_VIEW;
+    if (initial?.filter) this.view = { sort: [], filter: initial.filter };
     document.controller = this;
     this.pageReady = new Promise((resolve) => (this.markReady = resolve));
     this.subscriptions = [
@@ -101,6 +114,16 @@ export class TableController implements vscode.Disposable {
 
   get name(): string {
     return `${this.target.schema}.${this.target.table}`;
+  }
+
+  /** Whether this is the viewer of that table (of that connection). */
+  matches(target: TableTarget): boolean {
+    return target.conn === this.target.conn && target.schema === this.target.schema && target.table === this.target.table;
+  }
+
+  /** Shows only the rows that meet a condition (a foreign key was followed to this table, which was already open). */
+  applyFilter(text: string): void {
+    this.post({ type: 'applyFilter', text });
   }
 
   /** What a test needs to know without asking the page. */
@@ -193,6 +216,12 @@ export class TableController implements vscode.Disposable {
       case 'copy':
         await vscode.env.clipboard.writeText(m.text);
         break;
+      case 'remember':
+        this.deps.states.set(this.target.conn, this.target.schema, this.target.table, m.state);
+        break;
+      case 'openRelated':
+        await this.run(() => this.openRelated(m.schema, m.table, m.filter));
+        break;
       case 'log':
         this.deps.log.warn(`[${this.name}] ${m.message}`);
         break;
@@ -205,6 +234,16 @@ export class TableController implements vscode.Disposable {
         break;
       }
     }
+  }
+
+  /** Follows a foreign key: only to a table that one of this table's keys joins, and only with a condition (not a statement). */
+  private async openRelated(schema: string, table: string, filter: string): Promise<void> {
+    const joined = this.foreignKeys.some((fk) => (fk.schema === schema && fk.table === table) || (fk.refSchema === schema && fk.refTable === table));
+    const engine = this.info?.engine;
+    if (!joined || !engine) throw new Error(vscode.l10n.t('{0}.{1} is not joined to this table by a foreign key.', schema, table));
+    const problem = checkFilter(filter, engine);
+    if (problem) throw new Error(problem);
+    await this.deps.openRelated({ conn: this.target.conn, schema, table }, filter);
   }
 
   /** Something the user asked for from the page: its failure goes back to the page. */
@@ -562,7 +601,8 @@ export class TableController implements vscode.Disposable {
       if (!profile) throw new Error(`The connection "${conn}" is not in your settings any more.`);
       const cap = limitsOf(profile.limits).maxCellChars;
       const started = performance.now();
-      const opened = await manager.openTable(conn, schema, table, cap);
+      // (the foreign keys are asked for while the table opens: the page is not kept waiting for a second round trip)
+      const [opened, foreignKeys] = await Promise.all([manager.openTable(conn, schema, table, cap), manager.foreignKeys(conn, schema, table).catch((): ForeignKeyInfo[] => [])]);
       this.timing.sessionMs ||= performance.now() - started;
       if (this.disposed || generation !== this.generation) {
         void manager.closeSession(opened.session);
@@ -573,6 +613,7 @@ export class TableController implements vscode.Disposable {
       this.info = {
         engine: profile.engine,
         connection: profile.name,
+        tag: tagOf(profile),
         schema,
         name: table,
         objectKind: opened.objectKind,
@@ -581,7 +622,9 @@ export class TableController implements vscode.Disposable {
         keyKind: opened.keyKind,
         estimatedRows: opened.estimatedRows,
         edit: this.editRules(opened),
+        ...(foreignKeys.length > 0 ? { foreignKeys } : {}),
       };
+      this.foreignKeys = foreignKeys;
       if (!isPlain(this.view)) await this.restoreView(opened.session, generation);
       if (!this.disposed && generation === this.generation && this.session === opened.session) {
         const reply = manager.window(opened.session, 0, FIRST_WINDOW_ROWS);
@@ -621,7 +664,8 @@ export class TableController implements vscode.Disposable {
     if (!this.info) return;
     this.timing.announced ||= performance.now();
     const { changes, problems } = this.document;
-    this.post({ type: 'init', table: this.info, settings: { maxCellChars: this.cap }, view: this.view, changes: changes.all(), problems });
+    const remembered = this.deps.states.get(this.target.conn, this.target.schema, this.target.table);
+    this.post({ type: 'init', table: this.info, settings: { maxCellChars: this.cap }, view: this.view, changes: changes.all(), problems, ...(remembered ? { remembered } : {}) });
     if (this.closedReason !== undefined) this.post({ type: 'closed', reason: this.closedReason });
   }
 

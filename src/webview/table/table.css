@@ -112,6 +112,34 @@ body {
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
 }
+/* which kind of server: the label in the connection's color, and a stripe along the top of the toolbar */
+.dbx-env {
+  --dbx-env: var(--vscode-focusBorder);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--dbx-env);
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--dbx-env) 20%, transparent);
+}
+.dbx-env-red { --dbx-env: var(--vscode-charts-red); }
+.dbx-env-orange { --dbx-env: var(--vscode-charts-orange); }
+.dbx-env-yellow { --dbx-env: var(--vscode-charts-yellow); }
+.dbx-env-green { --dbx-env: var(--vscode-charts-green); }
+.dbx-env-blue { --dbx-env: var(--vscode-charts-blue); }
+.dbx-env-purple { --dbx-env: var(--vscode-charts-purple); }
+.dbx-toolbar[data-env='red'] { box-shadow: inset 0 3px 0 var(--vscode-charts-red); }
+.dbx-toolbar[data-env='orange'] { box-shadow: inset 0 3px 0 var(--vscode-charts-orange); }
+.dbx-toolbar[data-env='yellow'] { box-shadow: inset 0 3px 0 var(--vscode-charts-yellow); }
+.dbx-toolbar[data-env='green'] { box-shadow: inset 0 3px 0 var(--vscode-charts-green); }
+.dbx-toolbar[data-env='blue'] { box-shadow: inset 0 3px 0 var(--vscode-charts-blue); }
+.dbx-toolbar[data-env='purple'] { box-shadow: inset 0 3px 0 var(--vscode-charts-purple); }
 @media (max-width: 560px) {
   .dbx-tool-label {
     display: none;

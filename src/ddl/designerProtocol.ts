@@ -1,6 +1,7 @@
 // What the table designer's page and the host say to each other. The host owns the table being designed (the page is a mirror
 // that sends the whole table back whenever the person changes something, and shows the plan the host works out from it), so
 // a page that is rebuilt (the tab was hidden and came back) is given what the host has and carries on.
+import type { EnvironmentTag } from '../shared/environment.ts';
 import type { Dialect } from '../sql/tokenize.ts';
 import type { TableDef } from './model.ts';
 
@@ -17,6 +18,8 @@ export interface DesignerInit {
   tables: string[];
   /** Applying is not allowed, and why (a connection that was made read-only). */
   readOnly?: string;
+  /** Which kind of server this is (label, color, guards), shown next to the table's name. */
+  tag?: EnvironmentTag;
 }
 
 /** What applying the edits would do, in the page's terms. */

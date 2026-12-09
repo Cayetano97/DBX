@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "쿼리의 `:name`(SQL Server에서는 `@name`)을 매개변수로 취급합니다: 실행할 때 값을 묻고 리터럴로 문에 씁니다. 문자열, 주석, `::` 캐스트, 스크립트가 선언한 변수는 매개변수가 아닙니다. 이런 표식을 다른 용도로 쓰는 스크립트에서는 끄십시오.",
   "config.dbx.savedQueries.folder.md": "저장된 쿼리를 .sql 파일로 보관하는 폴더입니다(각 파일은 연결 이름을 적은 주석으로 시작). 비어 있으면 확장 프로그램 자체 폴더를 사용합니다. 저장소나 동기화 폴더에 둘 수 있습니다. `~`는 홈 폴더입니다.",
   "config.dbx.mcp.enabled.md": "`127.0.0.1`에서 읽기 전용 **MCP 서버**를 실행하여 Claude Code 같은 AI 클라이언트가 `dbx.mcp.connections`에 나열된 연결(카탈로그, `describe_table`, `SELECT` 쿼리)을 볼 수 있게 합니다. 토큰이 필요합니다(**DBX: MCP: 토큰 복사**). 쿼리가 반환하는 내용은 모델로 전송됩니다: 보여 줘도 되는 것만 공유하십시오. 할 수 있는 어떤 일도 데이터나 구조를 변경하지 않습니다.",
-  "config.dbx.mcp.connections.md": "MCP 서버가 읽을 수 있는 연결 이름입니다. 비어 있으면 아무것도 공유하지 않습니다. **DBX: MCP: 공유할 연결 선택…**으로 편집합니다.",
+  "config.dbx.mcp.connections.md": "MCP 서버가 읽을 수 있는 연결을 ID로 지정합니다(연결 이름을 바꿔도 접근 권한은 유지됩니다). 비어 있으면 아무것도 공유하지 않습니다. **DBX: MCP: 공유할 연결 선택…** 으로 편집하며, 여기에 이름을 적으면 해당 연결의 ID로 바뀝니다.",
   "config.dbx.mcp.port.md": "`127.0.0.1`의 MCP 서버 포트입니다. 클라이언트가 이 포트로 설정되므로 실행할 때마다 같은 값입니다.",
   "config.dbx.mcp.maxRows.md": "MCP를 통한 쿼리가 반환할 수 있는 최대 행 수입니다. 클라이언트가 요청하는 수와 무관합니다.",
   "config.dbx.mcp.defaultRows.md": "클라이언트가 지정하지 않을 때 MCP를 통한 쿼리가 반환하는 행 수입니다.",
   "config.dbx.mcp.timeoutSeconds.md": "이보다 오래 걸리는 MCP를 통한 쿼리는 중지됩니다.",
-  "config.dbx.chart.maxRows.md": "차트가 읽는 쿼리 결과의 최대 행 수입니다. 더 많으면 앞쪽 행으로 그리며 차트에 그 사실이 표시됩니다: 쿼리에서 집계(`GROUP BY`)하면 전부 그릴 수 있습니다."
+  "config.dbx.chart.maxRows.md": "차트가 읽는 쿼리 결과의 최대 행 수입니다. 더 많으면 앞쪽 행으로 그리며 차트에 그 사실이 표시됩니다: 쿼리에서 집계(`GROUP BY`)하면 전부 그릴 수 있습니다.",
+  "config.dbx.sql.timeoutSeconds.md": "SQL 편집기의 쿼리가 실행될 수 있는 시간(초)입니다. 초과하면 DBX가 취소와 같이 중지합니다. `0`은 제한 없음입니다. 연결별로 `limits.queryTimeoutSeconds`로 따로 지정할 수 있습니다.",
+  "config.dbx.sql.notifyAfterSeconds.md": "이 시간(초) 이상 걸렸고 VS Code 창이 백그라운드에 있는 동안 끝난 쿼리는 돌아왔을 때 알려 주며, 결과를 표시하는 버튼이 함께 표시됩니다. `0`은 알림을 끕니다.",
+  "command.dbx.log.show.title": "로그 표시",
+  "command.dbx.diagnostics.copy.title": "진단 정보 복사",
+  "command.dbx.connection.resolveError.title": "연결 오류 해결",
+  "command.dbx.connection.rename.title": "이름 바꾸기",
+  "command.dbx.connection.duplicate.title": "연결 복제",
+  "command.dbx.connection.moveToGroup.title": "그룹으로 이동…",
+  "command.dbx.group.rename.title": "그룹 이름 바꾸기",
+  "command.dbx.group.remove.title": "그룹 제거"
 }

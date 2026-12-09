@@ -37,6 +37,8 @@ export class PlanPanels implements vscode.Disposable {
     if (analyze) {
       if (!canAnalyze(profile.engine)) return void showInfo(vscode.l10n.t('{0} cannot run a statement and report what happened: use Explain for the estimated plan.', profile.engine === 'sqlite' ? 'SQLite' : 'Oracle'));
       const reads = isReadOnlyStatement(statement);
+      // Explain Analyze runs the statement for real, so a read-only connection only takes it when it is a query.
+      if (profile.readOnly && !reads) return void showError(vscode.l10n.t('{0} is read only: only queries can be run to measure them.', profile.name));
       const answer = await showWarning(
         `Run the statement on ${labelOf(profile)} to measure it?`,
         {

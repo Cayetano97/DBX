@@ -201,10 +201,13 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
       let result: unknown;
       switch (m.call) {
         case 'window':
-          result = { buffer: (await manager.queryWindow(session.queryId, m.set, m.start, m.count)).buffer };
+          result = { buffer: (await manager.queryWindow(session.queryId, m.set, m.start, m.count, m.viewed)).buffer };
           break;
         case 'cell':
-          result = { value: await manager.queryCell(session.queryId, m.set, m.row, m.col) };
+          result = { value: await manager.queryCell(session.queryId, m.set, m.row, m.col, m.viewed) };
+          break;
+        case 'view':
+          result = { rows: await manager.queryView(session.queryId, m.set, m.sort, m.find) };
           break;
         case 'rows':
           result = { rows: await manager.queryRows(session.queryId, m.set, m.start, Math.min(m.count, 10_000)) };

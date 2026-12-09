@@ -1,5 +1,6 @@
 // A MongoDB connection as it is kept in the `dbx.connections` setting (the entry says `"engine": "mongodb"`). Like Redis it is a type of its own, not a
 // ConnectionProfile: a MongoDB server has no tables, columns or SQL. Pure.
+import { normalizeGroup } from '../core/groups.ts';
 import { PROFILE_COLORS, type ProfileColor, type SshTunnel } from '../core/profiles.ts';
 import type { SslMode } from '../worker/protocol.ts';
 
@@ -26,6 +27,8 @@ export interface MongoProfile {
   readOnly?: boolean;
   confirmWrites?: boolean;
   environment?: string;
+  /** The folder of the connection list this one is in. */
+  group?: string;
   color?: ProfileColor;
   ssh?: SshTunnel;
   /** Documents read per page in the collection viewer. */
@@ -75,6 +78,8 @@ export function parseMongoProfile(raw: unknown): MongoParse {
   if (entry.confirmWrites === true) profile.confirmWrites = true;
   const environment = text(entry, 'environment');
   if (environment) profile.environment = environment.slice(0, 40);
+  const group = normalizeGroup(entry.group);
+  if (group) profile.group = group;
   if (entry.color !== undefined) {
     if (!PROFILE_COLORS.includes(entry.color as ProfileColor)) return fail(`"color" must be one of ${PROFILE_COLORS.join(', ')}`);
     profile.color = entry.color as ProfileColor;
@@ -118,6 +123,7 @@ export function mongoToStored(p: MongoProfile): Record<string, unknown> {
     ...(p.readOnly ? { readOnly: true } : {}),
     ...(p.confirmWrites ? { confirmWrites: true } : {}),
     ...(p.environment ? { environment: p.environment } : {}),
+    ...(p.group ? { group: p.group } : {}),
     ...(p.color ? { color: p.color } : {}),
     ...(p.pageSize && p.pageSize !== DEFAULT_PAGE_SIZE ? { pageSize: p.pageSize } : {}),
   };
@@ -125,7 +131,7 @@ export function mongoToStored(p: MongoProfile): Record<string, unknown> {
 
 /** True when two profiles reach the same server in the same way (what a change that needs no new connection leaves alone). */
 export const sameMongoTarget = (a: MongoProfile, b: MongoProfile): boolean => {
-  const target = (p: MongoProfile): string => JSON.stringify(mongoToStored({ ...p, id: '', name: '', database: '', readOnly: false, confirmWrites: false, environment: undefined, color: undefined, pageSize: undefined }));
+  const target = (p: MongoProfile): string => JSON.stringify(mongoToStored({ ...p, id: '', name: '', database: '', readOnly: false, confirmWrites: false, environment: undefined, group: undefined, color: undefined, pageSize: undefined }));
   return target(a) === target(b);
 };
 

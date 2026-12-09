@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import { ENGINE_LABEL, type ConnectionProfile } from '../core/profiles.ts';
+import { statusView } from '../shared/environment.ts';
 import { showInfo, showPick } from '../ui/messages.ts';
 
 const KEY = 'dbx.sql.bindings';
@@ -108,13 +109,13 @@ export class SqlDocuments implements vscode.Disposable {
       return;
     }
     const profile = this.connectionOf(doc);
-    this.status.text = profile
-      ? `$(${profile.confirmWrites ? 'shield' : 'database'}) ${profile.name}${profile.environment ? ` [${profile.environment}]` : ''}`
-      : `$(database) ${vscode.l10n.t('Select connection')}`;
-    // A connection that asks before it changes anything is flagged the way VS Code flags a warning, so it is seen at a glance.
-    this.status.backgroundColor = profile?.confirmWrites ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    const view = profile ? statusView(profile) : undefined;
+    this.status.text = view ? `$(${view.icon}) ${view.text}` : `$(database) ${vscode.l10n.t('Select connection')}`;
+    // A connection that is red or asks before it changes anything is flagged the way VS Code flags an error or a warning, so it is seen at a glance.
+    this.status.backgroundColor = view?.severity ? new vscode.ThemeColor(view.severity === 'error' ? 'statusBarItem.errorBackground' : 'statusBarItem.warningBackground') : undefined;
+    const guard = profile?.readOnly ? ` ${vscode.l10n.t('Read only: only queries run.')}` : profile?.confirmWrites ? ` ${vscode.l10n.t('Anything that changes data is asked about first.')}` : '';
     this.status.tooltip = profile
-      ? vscode.l10n.t('Queries in this editor run on {0} ({1}). Click to change.', profile.name, ENGINE_LABEL[profile.engine])
+      ? `${vscode.l10n.t('Queries in this editor run on {0} ({1}). Click to change.', profile.name, ENGINE_LABEL[profile.engine])}${guard}`
       : vscode.l10n.t('Choose the DBX connection queries in this editor run on.');
     this.status.show();
   }

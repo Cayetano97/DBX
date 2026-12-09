@@ -1,5 +1,6 @@
 // A Redis connection as it is kept in the `dbx.connections` setting (next to the SQL ones: the entry says `"engine": "redis"`). It is a type of its own,
 // not a ConnectionProfile: a Redis server has no schemas, tables or SQL, so none of what the SQL side does with a profile applies to it. Pure.
+import { normalizeGroup } from '../core/groups.ts';
 import { PROFILE_COLORS, type ProfileColor, type SshTunnel } from '../core/profiles.ts';
 import type { SslMode } from '../worker/protocol.ts';
 
@@ -22,6 +23,8 @@ export interface RedisProfile {
   /** Ask before a key is changed or deleted. */
   confirmWrites?: boolean;
   environment?: string;
+  /** The folder of the connection list this one is in. */
+  group?: string;
   color?: ProfileColor;
   ssh?: SshTunnel;
   /** What splits a key into folders in the tree (`user:42:name` under `user` under `42`). */
@@ -72,6 +75,8 @@ export function parseRedisProfile(raw: unknown): RedisParse {
   if (entry.confirmWrites === true) profile.confirmWrites = true;
   const environment = text(entry, 'environment');
   if (environment) profile.environment = environment.slice(0, 40);
+  const group = normalizeGroup(entry.group);
+  if (group) profile.group = group;
   if (entry.color !== undefined) {
     if (!PROFILE_COLORS.includes(entry.color as ProfileColor)) return fail(`"color" must be one of ${PROFILE_COLORS.join(', ')}`);
     profile.color = entry.color as ProfileColor;
@@ -117,6 +122,7 @@ export function redisToStored(p: RedisProfile): Record<string, unknown> {
     ...(p.readOnly ? { readOnly: true } : {}),
     ...(p.confirmWrites ? { confirmWrites: true } : {}),
     ...(p.environment ? { environment: p.environment } : {}),
+    ...(p.group ? { group: p.group } : {}),
     ...(p.color ? { color: p.color } : {}),
     ...(p.keyDelimiter && p.keyDelimiter !== DEFAULT_KEY_DELIMITER ? { keyDelimiter: p.keyDelimiter } : {}),
     ...(p.scanLimit && p.scanLimit !== DEFAULT_SCAN_LIMIT ? { scanLimit: p.scanLimit } : {}),
@@ -125,7 +131,7 @@ export function redisToStored(p: RedisProfile): Record<string, unknown> {
 
 /** True when two profiles reach the same server in the same way (what a change that does not need a new connection leaves alone). */
 export const sameRedisTarget = (a: RedisProfile, b: RedisProfile): boolean => {
-  const target = (p: RedisProfile): string => JSON.stringify(redisToStored({ ...p, name: '', readOnly: false, confirmWrites: false, environment: undefined, color: undefined, keyDelimiter: undefined, scanLimit: undefined }));
+  const target = (p: RedisProfile): string => JSON.stringify(redisToStored({ ...p, name: '', readOnly: false, confirmWrites: false, environment: undefined, group: undefined, color: undefined, keyDelimiter: undefined, scanLimit: undefined }));
   return target(a) === target(b);
 };
 

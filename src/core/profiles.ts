@@ -1,4 +1,5 @@
 import type { ConnectionConfig, EngineKind, SslMode } from '../worker/protocol.ts';
+import { normalizeGroup } from './groups.ts';
 
 export interface ConnectionProfile {
   id: string;
@@ -33,10 +34,38 @@ export interface ConnectionProfile {
   limits?: ConnectionLimits;
   /** How SQL editors on this connection commit: each statement as it ends (`auto`) or when told to (`manual`). The setting decides when this is not set. */
   transactions?: 'auto' | 'manual';
+  /** The folder of the connection list this one is in (`Clients/Acme` for one inside another). */
+  group?: string;
 }
 
 export const PROFILE_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'] as const;
 export type ProfileColor = (typeof PROFILE_COLORS)[number];
+
+/** What may be changed on a connection: anything, anything after being asked, or nothing. */
+export type Safety = 'normal' | 'ask' | 'readonly';
+
+/** A ready-made answer to "what kind of server is this?": the label, the color and the guards go together. */
+export interface EnvironmentPreset {
+  id: 'production' | 'production-readonly' | 'staging' | 'development';
+  environment: string;
+  color: ProfileColor;
+  safety: Safety;
+}
+
+export const ENVIRONMENT_PRESETS: readonly EnvironmentPreset[] = [
+  { id: 'production', environment: 'production', color: 'red', safety: 'ask' },
+  { id: 'production-readonly', environment: 'production', color: 'red', safety: 'readonly' },
+  { id: 'staging', environment: 'staging', color: 'orange', safety: 'ask' },
+  { id: 'development', environment: 'development', color: 'green', safety: 'normal' },
+];
+
+/** The safety a profile has: read only wins over asking. */
+export const safetyOf = (p: { readOnly?: boolean; confirmWrites?: boolean }): Safety => (p.readOnly ? 'readonly' : p.confirmWrites ? 'ask' : 'normal');
+
+/** The preset that says exactly what these fields say, if there is one. */
+export function presetOf(p: { environment?: string; color?: string; readOnly?: boolean; confirmWrites?: boolean }): EnvironmentPreset | undefined {
+  return ENVIRONMENT_PRESETS.find((preset) => preset.environment === p.environment && preset.color === p.color && preset.safety === safetyOf(p));
+}
 
 export interface SshTunnel {
   host: string;
@@ -48,7 +77,10 @@ export interface SshTunnel {
 
 /** What `dbx.connections[].limits` may hold: each one replaces the setting of the same name, for this connection. */
 export interface ConnectionLimits {
+  /** Seconds to wait for the connection to open. */
   timeoutSeconds?: number;
+  /** Seconds a query in a SQL editor may run before it is stopped. */
+  queryTimeoutSeconds?: number;
   maxRows?: number;
   maxResultMB?: number;
   maxCellChars?: number;
@@ -107,6 +139,8 @@ function readExtras(entry: Record<string, unknown>, profile: ConnectionProfile):
   if (entry.transactions === 'auto' || entry.transactions === 'manual') profile.transactions = entry.transactions;
   const environment = text(entry, 'environment');
   if (environment) profile.environment = environment.slice(0, 40);
+  const group = normalizeGroup(entry.group);
+  if (group) profile.group = group;
   if (entry.color !== undefined) {
     if (!PROFILE_COLORS.includes(entry.color as ProfileColor)) return `"color" must be one of ${PROFILE_COLORS.join(', ')}`;
     profile.color = entry.color as ProfileColor;
@@ -114,7 +148,7 @@ function readExtras(entry: Record<string, unknown>, profile: ConnectionProfile):
   const raw = entry.limits;
   if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
     const limits: ConnectionLimits = {};
-    for (const key of ['timeoutSeconds', 'maxRows', 'maxResultMB', 'maxCellChars'] as const) {
+    for (const key of ['timeoutSeconds', 'queryTimeoutSeconds', 'maxRows', 'maxResultMB', 'maxCellChars'] as const) {
       const value = positive((raw as Record<string, unknown>)[key]);
       if (value !== undefined) limits[key] = value;
     }
@@ -184,6 +218,7 @@ export function toStored(profile: ConnectionProfile): Record<string, unknown> {
   if (profile.confirmWrites) extras.confirmWrites = true;
   if (profile.transactions) extras.transactions = profile.transactions;
   if (profile.environment) extras.environment = profile.environment;
+  if (profile.group) extras.group = profile.group;
   if (profile.color) extras.color = profile.color;
   if (profile.limits && Object.keys(profile.limits).length > 0) extras.limits = { ...profile.limits };
   if (profile.engine === 'sqlite') return { id: profile.id, name: profile.name, engine: profile.engine, database: profile.database, ...extras };
@@ -222,7 +257,7 @@ export function toConfig(profile: ConnectionProfile, password: string, connectTi
 // True when the two profiles reach the same server with the same credentials, so an open connection can stay
 // (what the viewer is allowed to do with it, and how it is shown, does not matter here).
 export function sameTarget(a: ConnectionProfile, b: ConnectionProfile): boolean {
-  const target = (p: ConnectionProfile): string => JSON.stringify(toStored({ ...p, name: '', readOnly: false, confirmWrites: false, transactions: undefined, environment: undefined, color: undefined, limits: undefined }));
+  const target = (p: ConnectionProfile): string => JSON.stringify(toStored({ ...p, name: '', readOnly: false, confirmWrites: false, transactions: undefined, environment: undefined, group: undefined, color: undefined, limits: undefined }));
   return target(a) === target(b);
 }
 

@@ -8,6 +8,8 @@ export type FolderKind = 'tables' | 'views' | 'functions' | 'procedures' | 'trig
 type ObjectFolder = 'tables' | 'views';
 
 export type Node =
+  // a folder of the connection list (`path`: its name, with the ones it is inside in front, split by /)
+  | { kind: 'group'; path: string }
   | { kind: 'connection'; conn: string }
   | { kind: 'schema'; conn: string; schema: string }
   | { kind: 'folder'; conn: string; schema: string; folder: FolderKind; count: number }
@@ -31,6 +33,7 @@ export type Node =
   | { kind: 'message'; id: string; text: string; severity: 'info' | 'error'; conn?: string };
 
 export type ConnectionNode = Extract<Node, { kind: 'connection' }>;
+export type GroupNode = Extract<Node, { kind: 'group' }>;
 export type SchemaNode = Extract<Node, { kind: 'schema' }>;
 export type FolderNode = Extract<Node, { kind: 'folder' }>;
 export type ObjectNode = Extract<Node, { kind: 'object' }>;
@@ -123,6 +126,8 @@ const SEP = '\u0001';
 
 export function nodeId(node: Node): string {
   switch (node.kind) {
+    case 'group':
+      return `g${SEP}${node.path}`;
     case 'connection':
       return `c${SEP}${node.conn}`;
     case 'schema':

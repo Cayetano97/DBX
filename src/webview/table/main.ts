@@ -6,7 +6,7 @@ import type { ErrorKind, ObjectKind, SortKey, ViewSpec } from '../../worker/prot
 import type { CallMessage, TableInfo, ToHost, ToWebview, ViewerCallName, ViewerCalls, ViewerSettings } from '../../table/protocol.ts';
 import type { Entry } from '../../table/changes.ts';
 import type { Problem } from '../../table/validate.ts';
-import { describe, el, fmt, icon, makeMeasure, tool } from '../dom.ts';
+import { describe, el, environmentBadge, fmt, icon, makeMeasure, tool } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { Grid, type GridColumn } from '../grid/grid.ts';
 import { ColumnsPanel } from './columnsPanel.ts';
@@ -15,6 +15,7 @@ import { RowCounter, type CountRequest } from './counter.ts';
 import { Edits } from './edits.ts';
 import { andFilter, cellCondition } from './filter.ts';
 import { FilterBar } from './filterBar.ts';
+import { relatedLinks, type Link } from './links.ts';
 import { autosizeWidths, columnView, isTruncated, type BinaryMode, type ColumnView } from './format.ts';
 import { peekContent } from '../peek.ts';
 import { hideColumn, moveColumn, resolveLayout, sameLayout, shownIndexes, shownNames, showAll, type ColumnLayout, type SavedLayout } from './layout.ts';
@@ -66,6 +67,8 @@ interface Saved {
   filterOpen?: boolean;
   /** The binary columns the person set to hexadecimal, by name (the others read as text where they hold text). */
   binary?: Record<string, BinaryMode>;
+  /** How many of the first shown columns stay in view when the table is scrolled sideways. */
+  frozen?: number;
 }
 
 type OverlayKind = 'loading' | 'failed' | 'closed' | 'empty';
@@ -238,6 +241,10 @@ class Viewer implements TestSurface {
   private initAt = 0;
   /** How many times the host has (re)opened the table in this page: tests wait for a reload by watching it. */
   private opens = 0;
+  /** The page had nothing saved when it started: a tab that is new (a restored one has its own state). */
+  private fresh = false;
+  /** What was last handed to the host to keep (the page says it again only when it changes). */
+  private remembered = '';
   private firstWindowMs = -1;
   private firstQueryMs = -1;
   private counting = false;
@@ -306,6 +313,7 @@ class Viewer implements TestSurface {
       changed: () => this.onEditsChanged(),
     });
     this.saved = (vscode.getState() as Saved | undefined) ?? {};
+    this.fresh = Object.keys(this.saved).length === 0;
     this.wire();
     window.addEventListener('message', (event: MessageEvent<ToWebview>) => this.onMessage(event.data));
     this.showOverlay('loading');
@@ -318,7 +326,16 @@ class Viewer implements TestSurface {
     switch (m.type) {
       case 'init':
         this.opens++;
+        // A tab that is new gets the table as it was left the last time it was open (widths, columns, frozen columns…). The sort and
+        // filter come in `view`: the host has already applied them, or found that the server does not accept them any more.
+        if (this.opens === 1 && this.fresh && m.remembered) {
+          this.saved = { ...m.remembered, view: undefined };
+          this.remembered = this.subset();
+        }
         this.open(m.table, m.settings, m.view, m.changes, m.problems);
+        break;
+      case 'applyFilter':
+        this.applyFilter(m.text);
         break;
       case 'changes':
         this.clearError();
@@ -545,6 +562,7 @@ class Viewer implements TestSurface {
       onColumnMoved: (col, to) => this.setLayout(moveColumn(this.layout, this.views[col].name, to)),
     });
     grid.setLayout(shownIndexes(this.names(), this.layout));
+    grid.setFrozen(this.saved.frozen ?? 0);
     grid.setSortMarks(this.marks(this.view.sort));
     return grid;
   }
@@ -556,6 +574,9 @@ class Viewer implements TestSurface {
     title.append(name);
     const kind = KIND_LABEL[table.objectKind];
     if (kind) title.append(el('span', 'dbx-badge', kind));
+    const env = environmentBadge(table.tag);
+    if (env) title.append(env);
+    this.ui.toolbar.dataset.env = table.tag?.color ?? '';
     title.append(el('span', '', table.connection));
     title.title = `${table.connection} · ${table.schema}.${table.name}`;
     // Why nothing can be changed, when that is so; and the one thing a table without a key adds to it.
@@ -892,6 +913,19 @@ class Viewer implements TestSurface {
     this.ui.filter.classList.toggle('dbx-on', this.view.filter.trim() !== '');
   }
 
+  /** Show only the rows that meet a condition that came from outside (a foreign key was followed to this table): the box says what it is. */
+  private applyFilter(text: string): void {
+    const { table } = this;
+    if (!table || text.trim() === '') return;
+    this.filterBar.reveal();
+    this.filterBar.setText(text);
+    this.saved.filterOpen = true;
+    this.syncFilterButton();
+    const problem = checkFilter(text, table.engine);
+    if (problem) this.filterBar.setError(problem);
+    else void this.requestView({ sort: [], filter: text });
+  }
+
   /** "Only this value" or "not this value" for a cell: written into the filter box, and applied. */
   private filterByCell(row: number, col: number, negate: boolean): void {
     const { table, store } = this;
@@ -960,8 +994,33 @@ class Viewer implements TestSurface {
       { label: '', separator: true },
       ...this.binaryItems(col),
       ...this.columnItems(view.name),
+      { label: '', separator: true },
+      ...this.freezeItems(col),
     ];
     this.menu.open(items, at, `Column ${view.name}`, () => this.grid?.focus());
+  }
+
+  /** Keeping the first columns in view while the rest is scrolled: up to the column of the menu, or not at all. */
+  private freezeItems(col: number): MenuItem[] {
+    const shown = shownIndexes(this.names(), this.layout);
+    const place = shown.indexOf(col);
+    const frozen = this.saved.frozen ?? 0;
+    return [
+      {
+        label: 'Freeze columns up to here',
+        disabled: place < 0 || place >= shown.length - 1 || place + 1 === frozen,
+        why: place >= shown.length - 1 ? 'The last column cannot be frozen: something has to scroll' : 'These columns are frozen already',
+        run: () => this.setFrozen(place + 1),
+      },
+      { label: 'Unfreeze columns', disabled: frozen === 0, why: 'No column is frozen', run: () => this.setFrozen(0) },
+    ];
+  }
+
+  private setFrozen(count: number): void {
+    if (count > 0) this.saved.frozen = count;
+    else delete this.saved.frozen;
+    this.grid?.setFrozen(count);
+    this.saveNow();
   }
 
   /** Binary columns: read as text where they hold text, or always as hexadecimal. */
@@ -1002,8 +1061,44 @@ class Viewer implements TestSurface {
       { label: 'Copy', hint: 'Ctrl+C', run: () => void this.copy(false) },
       { label: 'Copy with column names', hint: 'Ctrl+Shift+C', run: () => void this.copy(true) },
       { label: 'Show the whole value', hint: 'Alt+Enter', run: () => this.openPeek() },
+      ...this.linkItems(row, col),
     ];
     this.menu.open(items, at, `Cell in ${view.name}, row ${fmt(row + 1)}`, () => this.grid?.focus());
+  }
+
+  /** Following a foreign key: to the row this one refers to (from a cell of the key), and to the rows that refer to this one. */
+  private linkItems(row: number, col: number): MenuItem[] {
+    const { table, store } = this;
+    if (!table || !store || !table.foreignKeys || table.foreignKeys.length === 0) return [];
+    const stored = row < this.counter.state.value; // (a row that is not saved yet is not in the database to be referred to)
+    const links = relatedLinks(
+      {
+        dialect: table.engine,
+        schema: table.schema,
+        table: table.name,
+        foreignKeys: table.foreignKeys,
+        columns: this.views,
+        value: (name) => {
+          const at = this.views.findIndex((v) => v.name === name);
+          return at < 0 || !stored ? undefined : store.getCell(row, at);
+        },
+        cut: (raw) => isTruncated(raw, this.settings.maxCellChars),
+      },
+      this.views[col]?.name,
+    );
+    if (links.length === 0) return [];
+    const name = (link: Link): string => (link.schema === table.schema ? link.table : `${link.schema}.${link.table}`);
+    const toTable = links.filter((l) => l.direction === 'in').reduce((counts, l) => counts.set(name(l), (counts.get(name(l)) ?? 0) + 1), new Map<string, number>());
+    const items = links.slice(0, 14).map((link): MenuItem => {
+      const label =
+        link.direction === 'out'
+          ? t('Go to the referenced row in {0}', name(link))
+          : (toTable.get(name(link)) ?? 0) > 1
+            ? t('Rows of {0} that refer to this row ({1})', name(link), link.columns.join(', '))
+            : t('Rows of {0} that refer to this row', name(link));
+      return { label, disabled: link.filter === undefined, why: link.why, run: () => link.filter !== undefined && post({ type: 'openRelated', schema: link.schema, table: link.table, filter: link.filter }) };
+    });
+    return [{ label: '', separator: true }, ...items];
   }
 
   // ---- export ----
@@ -1305,7 +1400,7 @@ class Viewer implements TestSurface {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = 0;
     this.rememberPosition();
-    vscode.setState(this.saved);
+    this.persist();
   }
 
   private scheduleSave(): void {
@@ -1313,8 +1408,23 @@ class Viewer implements TestSurface {
     this.saveTimer = window.setTimeout(() => {
       this.saveTimer = 0;
       this.rememberPosition();
-      vscode.setState(this.saved);
+      this.persist();
     }, SAVE_DELAY_MS);
+  }
+
+  /** Keeps the state with the page (it survives the page being rebuilt), and tells the host what is worth keeping for the table's next visit. */
+  private persist(): void {
+    vscode.setState(this.saved);
+    const kept = this.subset();
+    if (kept === this.remembered) return;
+    this.remembered = kept;
+    post({ type: 'remember', state: JSON.parse(kept) });
+  }
+
+  /** What outlives the tab: how the table is looked at, not where the person was in it. */
+  private subset(): string {
+    const { widths, view, layout, filterOpen, binary, frozen } = this.saved;
+    return JSON.stringify({ widths, view, layout, filterOpen, binary, frozen });
   }
 
   // ---- wiring ----

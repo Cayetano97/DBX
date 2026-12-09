@@ -4,6 +4,7 @@
 import { RowBlock, type Cell } from '../shared/codec.ts';
 import { encodeRowsNode } from './encode.ts';
 import type { ColumnInfo, QueryEvent } from './protocol.ts';
+import { buildView, isShaped, type ResultViewSpec } from './resultView.ts';
 
 /** Rows per chunk: the same as the viewer's window (src/webview/table/store.ts), so a full window is a stored chunk as it is. */
 export const CHUNK_ROWS = 256;
@@ -98,10 +99,54 @@ export class ResultSpool {
     return encodeRowsNode(rows, this.cols);
   }
 
+  /** Like `window`, for rows `start..start+count-1` of a list of row numbers. */
+  windowAt(order: ArrayLike<number>, start: number, count: number, cap: number): ArrayBuffer {
+    const cut = (value: Cell): Cell => (value !== null && value.length > cap ? value.slice(0, cap + 1) : value);
+    return encodeRowsNode(this.rowsAt(order, start, count).map((row) => row.map(cut)), this.cols);
+  }
+
   /** Rows `start..start+count-1` (as many as exist) with their whole values. */
   range(start: number, count: number): Cell[][] {
     const out: Cell[][] = [];
     for (let r = Math.max(0, start); r < Math.min(this.count, start + count); r++) out.push(this.rowAt(r));
+    return out;
+  }
+
+  /** Calls `visit` with every row, in order, with its whole values (each chunk is decoded once). */
+  scan(visit: (row: Cell[], index: number) => void): void {
+    let index = 0;
+    for (const chunk of this.chunks) {
+      const block = new RowBlock(chunk);
+      for (let local = 0; local < block.rows; local++, index++) {
+        const row = new Array<Cell>(this.cols);
+        for (let c = 0; c < this.cols; c++) row[c] = block.get(local, c);
+        visit(row, index);
+      }
+    }
+    for (const row of this.tail) visit(row, index++);
+  }
+
+  /** Rows `start..start+count-1` of a list of row numbers (a view), with their whole values. */
+  rowsAt(order: ArrayLike<number>, start: number, count: number): Cell[][] {
+    const out: Cell[][] = [];
+    let loaded = -1;
+    let block: RowBlock | undefined;
+    for (let i = Math.max(0, start); i < Math.min(order.length, start + count); i++) {
+      const row = order[i];
+      const k = row >> 8;
+      if (k >= this.chunks.length) {
+        out.push(this.tail[row - this.chunks.length * CHUNK_ROWS]);
+        continue;
+      }
+      if (k !== loaded) {
+        block = new RowBlock(this.chunks[k]);
+        loaded = k;
+      }
+      const local = row & (CHUNK_ROWS - 1);
+      const values = new Array<Cell>(this.cols);
+      for (let c = 0; c < this.cols; c++) values[c] = block!.get(local, c);
+      out.push(values);
+    }
     return out;
   }
 
@@ -137,6 +182,8 @@ interface SetState {
   done: boolean;
   /** Rows already announced, and when: progress is reported at most every PROGRESS_MS. */
   announced: number;
+  /** The rows to show, in order, when the set is looked at sorted or filtered (see `setView`). */
+  view?: Uint32Array;
 }
 
 /** How often (at most) the host hears about growing row counts. */
@@ -232,23 +279,45 @@ export class QueryRecorder {
     return last && last.statement === this.statement && !last.done ? last.id : undefined;
   }
 
-  window(set: number, start: number, count: number): ArrayBuffer {
+  /**
+   * Sorts or filters a set that is complete, for the windows asked with `viewed`: answers how many rows it shows. A spec that changes
+   * nothing drops the view. The rows are not copied, only their order is kept.
+   */
+  setView(set: number, spec: ResultViewSpec): number {
     const state = this.sets[set];
     if (!state) throw new Error(`No result set ${set}`);
-    return state.spool.window(start, count, this.options.maxCellChars);
+    if (!state.done) throw new Error('The rows are still arriving');
+    if (!isShaped(spec)) {
+      state.view = undefined;
+      return state.spool.rows;
+    }
+    state.view = buildView(state.spool, state.columns.map((c) => c.kind), spec);
+    return state.view.length;
   }
 
-  cell(set: number, row: number, col: number): Cell {
+  private shown(set: number, viewed: boolean): { state: SetState; view: Uint32Array | undefined } {
     const state = this.sets[set];
     if (!state) throw new Error(`No result set ${set}`);
-    return state.spool.cell(row, col);
+    if (viewed && !state.view) throw new Error('This result is no longer sorted or filtered');
+    return { state, view: viewed ? state.view : undefined };
+  }
+
+  window(set: number, start: number, count: number, viewed = false): ArrayBuffer {
+    const { state, view } = this.shown(set, viewed);
+    return view ? state.spool.windowAt(view, start, count, this.options.maxCellChars) : state.spool.window(start, count, this.options.maxCellChars);
+  }
+
+  cell(set: number, row: number, col: number, viewed = false): Cell {
+    const { state, view } = this.shown(set, viewed);
+    if (!view) return state.spool.cell(row, col);
+    if (row < 0 || row >= view.length) throw new Error(`No cell at row ${row}, column ${col}`);
+    return state.spool.cell(view[row], col);
   }
 
   /** Rows of a set as they are stored, not cut: what an export writes. */
-  rowRange(set: number, start: number, count: number): Cell[][] {
-    const state = this.sets[set];
-    if (!state) throw new Error(`No result set ${set}`);
-    return state.spool.range(start, count);
+  rowRange(set: number, start: number, count: number, viewed = false): Cell[][] {
+    const { state, view } = this.shown(set, viewed);
+    return view ? state.spool.rowsAt(view, start, count) : state.spool.range(start, count);
   }
 
   rowsOf(set: number): number {

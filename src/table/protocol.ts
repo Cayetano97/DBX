@@ -1,7 +1,9 @@
 // Messages between the table viewer (webview) and the extension host. Data windows travel as RowBlock ArrayBuffers.
-import type { ColumnInfo, ColumnWrite, EngineKind, ErrorKind, KeyKind, ObjectKind, Positioning, ViewSpec, WriteValue } from '../worker/protocol.ts';
+import type { ColumnInfo, ColumnWrite, EngineKind, ErrorKind, ForeignKeyInfo, KeyKind, ObjectKind, Positioning, ViewSpec, WriteValue } from '../worker/protocol.ts';
+import type { EnvironmentTag } from '../shared/environment.ts';
 import type { Entry } from './changes.ts';
 import type { Problem } from './validate.ts';
+import type { TableState } from './viewState.ts';
 
 /** What may be done to the rows of a table, as far as the host can tell. */
 export interface EditRules {
@@ -17,6 +19,8 @@ export interface TableInfo {
   engine: EngineKind;
   /** Connection name as the user sees it. */
   connection: string;
+  /** Which kind of server it is (label, color, guards), so that editing production does not look like editing a test database. */
+  tag?: EnvironmentTag;
   schema: string;
   name: string;
   objectKind: ObjectKind;
@@ -25,6 +29,8 @@ export interface TableInfo {
   keyKind: KeyKind;
   estimatedRows: number | null;
   edit: EditRules;
+  /** The foreign keys that have this table on either side, to follow from a row. */
+  foreignKeys?: ForeignKeyInfo[];
 }
 
 export interface ViewerSettings {
@@ -68,18 +74,24 @@ export type ToHost =
   | { type: 'export'; columns: string[] }
   /** The answer to `flush`: whatever was being typed has been handed over. */
   | { type: 'flushed' }
+  /** What the page keeps of this table (widths, columns, how binary reads, frozen columns, the sort and filter), to be there when the table is opened again. */
+  | { type: 'remember'; state: unknown }
+  /** Open another table (one a foreign key of this one joins) with this condition on it. */
+  | { type: 'openRelated'; schema: string; table: string; filter: string }
   | { type: 'test-result'; id: number; ok: boolean; result: unknown }
   | EditMessage
   | CallMessage;
 
 export type ToWebview =
   /** `view` is the sort and filter the session has on; the page that was asked to restore another one says so with a `view` call. */
-  | { type: 'init'; table: TableInfo; settings: ViewerSettings; view: ViewSpec; changes: Entry[]; problems: Problem[] }
+  | { type: 'init'; table: TableInfo; settings: ViewerSettings; view: ViewSpec; changes: Entry[]; problems: Problem[]; remembered?: TableState }
   | { type: 'failed'; message: string; kind: ErrorKind }
   | { type: 'closed'; reason: string }
   | { type: 'goto' }
   /** Open the filter box and put the cursor in it. */
   | { type: 'filter' }
+  /** Show only the rows that meet this condition (the rows a foreign key led to). */
+  | { type: 'applyFilter'; text: string }
   /** The person asked for an export (a command): answer with `export` and the columns that are shown. */
   | { type: 'export' }
   /** Pending entries to merge into the page's copy (an entry without a value removes it); `focus` is a row that was just added. */

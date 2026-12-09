@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ConnectionProfile } from '../src/core/profiles.ts';
-import { runConnectionWizard, type PickItem, type Prompter, type StepInfo, type StepResult } from '../src/ui/wizard.ts';
+import { editParts, runConnectionWizard, type PickItem, type Prompter, type StepInfo, type StepResult } from '../src/ui/wizard.ts';
 
 type Answer = string | { back: true } | { cancel: true } | { accept: true };
 
@@ -221,4 +221,50 @@ test('editing a SQLite connection changes the file and nothing else is asked', a
   assert.equal(result.profile.database, '/new.db');
   assert.equal(result.profile.id, 'a');
   assert.deepEqual(prompter.calls.map((c) => c.info.totalSteps), [2, 2]);
+});
+
+test('editing one part asks only its questions and keeps everything else', async () => {
+  const withMore: ConnectionProfile = { ...existing, group: 'Prod/eu', environment: 'production', color: 'red', limits: { maxRows: 5 } };
+  const prompter = new ScriptedPrompter(['sql2.corp', '1500']);
+  const result = await runConnectionWizard(prompter, { existing: withMore, only: ['host', 'port'], takenNames: [] });
+  assert.ok(result);
+  assert.deepEqual(result.profile, { ...withMore, host: 'sql2.corp', port: 1500 });
+  assert.equal(result.password, undefined);
+  assert.deepEqual(prompter.calls.map((c) => [c.info.step, c.info.totalSteps]), [[1, 2], [2, 2]]);
+});
+
+test('renaming through the wizard is one question, and the name must still be free', async () => {
+  const prompter = new ScriptedPrompter(['staging']);
+  const result = await runConnectionWizard(prompter, { existing, only: ['name'], takenNames: ['other'] });
+  assert.equal(result?.profile.name, 'staging');
+  assert.equal(result?.profile.id, existing.id);
+  assert.match(prompter.calls[0].validate!('other')!, /already uses/);
+});
+
+test('editing only the password returns it and leaves the connection as it is', async () => {
+  const result = await runConnectionWizard(new ScriptedPrompter(['new-pass']), { existing, only: ['password'], takenNames: [] });
+  assert.equal(result?.password, 'new-pass');
+  assert.deepEqual(result?.profile, existing);
+});
+
+test('a question that does not apply to the engine is not asked, and nothing to ask is no answer', async () => {
+  const lite: ConnectionProfile = { id: 'a', name: 'notes', engine: 'sqlite', host: '', port: 0, database: '/old.db', user: '', group: 'Local' };
+  const prompter = new ScriptedPrompter([]);
+  assert.equal(await runConnectionWizard(prompter, { existing: lite, only: ['host', 'security'], takenNames: [] }), undefined);
+  assert.equal(prompter.calls.length, 0);
+  const result = await runConnectionWizard(new ScriptedPrompter(['/new.db']), { existing: lite, only: ['database'], takenNames: [] });
+  assert.deepEqual(result?.profile, { ...lite, database: '/new.db' });
+});
+
+test('the editable parts follow the engine', () => {
+  const ids = (engine: Parameters<typeof editParts>[0]) => editParts(engine).map((p) => p.id);
+  assert.deepEqual(ids('pg'), ['name', 'server', 'database', 'login', 'security', 'advanced', 'all']);
+  assert.deepEqual(ids('sqlite'), ['name', 'database', 'advanced', 'all']);
+  assert.equal(editParts('pg').at(-1)?.keys, undefined, 'the last one goes through everything');
+});
+
+test('editing keeps the folder of the connection', async () => {
+  const grouped: ConnectionProfile = { ...existing, group: 'Clients/Acme' };
+  const result = await runConnectionWizard(new ScriptedPrompter([ACCEPT, ACCEPT, ACCEPT, ACCEPT, '', ACCEPT, ACCEPT]), { existing: grouped, takenNames: [] });
+  assert.equal(result?.profile.group, 'Clients/Acme');
 });

@@ -195,6 +195,7 @@ export async function runMongoWizard(prompter: Prompter, options: MongoWizardOpt
     ...(chosen.confirmWrites ? { confirmWrites: true } : {}),
     ...(chosen.environment ? { environment: chosen.environment } : {}),
     ...(chosen.color ? { color: chosen.color } : {}),
+    ...(seed?.group ? { group: seed.group } : {}),
     ...(state.pageSize ? { pageSize: state.pageSize } : {}),
   };
   const password = state.user === '' ? '' : existing && state.password === '' ? undefined : state.password;

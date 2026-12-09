@@ -122,7 +122,7 @@ test('"No SSH tunnel" takes it off', async () => {
 });
 
 test('environment, colour and safety: the last choice made is the one kept', async () => {
-  const r = await runAdvancedOptions(new Script(['safety', 'production', 'red', 'ask', 'safety', 'production', 'red', 'readonly', 'done']), INFO, 'pg', {});
+  const r = await runAdvancedOptions(new Script(['safety', 'custom', 'production', 'red', 'ask', 'safety', 'custom', 'production', 'red', 'readonly', 'done']), INFO, 'pg', {});
   assert.ok('value' in r);
   assert.deepEqual(r.value, { environment: 'production', color: 'red', readOnly: true });
 });
@@ -132,7 +132,7 @@ test('Back inside a section keeps what the connection had; empty answers clear f
   const kept = await runAdvancedOptions(new Script(['tls', { back: true }, 'done']), INFO, 'pg', start);
   assert.ok('value' in kept);
   assert.equal(kept.value.sslCa, '/ca.pem');
-  const cleared = await runAdvancedOptions(new Script(['tls', '', '', '', 'limits', '', '', '', '', 'done']), INFO, 'pg', start);
+  const cleared = await runAdvancedOptions(new Script(['tls', '', '', '', 'limits', '', '', '', '', '', 'done']), INFO, 'pg', start);
   assert.ok('value' in cleared);
   assert.deepEqual(cleared.value, {});
 });
@@ -152,7 +152,7 @@ test('SQLite offers no SSH or certificates', async () => {
 });
 
 test('limits take whole numbers only', async () => {
-  const r = await runAdvancedOptions(new Script(['limits', '30', '', '', '', 'done']), INFO, 'pg', {});
+  const r = await runAdvancedOptions(new Script(['limits', '30', '', '', '', '', 'done']), INFO, 'pg', {});
   assert.ok('value' in r);
   assert.deepEqual(r.value.limits, { timeoutSeconds: 30 });
   await assert.rejects(runAdvancedOptions(new Script(['limits', 'abc']), INFO, 'pg', {}), /rejected/);

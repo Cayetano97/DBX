@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { MetadataStore } from '../core/metadataStore.ts';
+import { tagOf } from '../shared/environment.ts';
 import type { Node } from '../explorer/model.ts';
 import type { SqlApi } from '../sql/index.ts';
 import type { Dialect } from '../sql/tokenize.ts';
@@ -101,6 +102,7 @@ export class DesignerSession implements vscode.Disposable {
       types: SUGGESTED_TYPES[this.dialect],
       tables: objects.filter((o) => o.kind === 'table').map((o) => `${this.schema}.${o.name}`),
       ...(profile?.readOnly ? { readOnly: 'This connection is read only: the table can be designed, but not changed.' } : {}),
+      ...(tagOf(profile) ? { tag: tagOf(profile) } : {}),
     };
   }
 

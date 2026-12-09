@@ -9,7 +9,7 @@ import type { DesignerInit, HostMessage, PageMessage, PlanView } from '../../ddl
 import type { ColumnDef, ForeignKeyDef, IndexDef, KeyColumn, RefAction, TableDef } from '../../ddl/model.ts';
 import { canonicalType } from '../../ddl/types.ts';
 import { dialectInfo, type Dialect } from '../../sql/dialect.ts';
-import { el, icon, tool } from '../dom.ts';
+import { el, environmentBadge, icon, tool } from '../dom.ts';
 import { t } from '../i18n.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
@@ -265,6 +265,9 @@ class Designer {
     this.apply.title = this.init.readOnly ?? (this.plan.problems.length > 0 ? t('Fix what the form says is wrong first') : changes === 0 ? t('There is nothing to apply') : t('Run the changes in one transaction (Ctrl+S)'));
     this.copy.disabled = this.open.disabled = changes === 0;
     this.title.replaceChildren(el('b', '', `${this.init.schema}.${this.model.name || '…'}`), el('span', 'dbx-badge', this.init.original ? (changes > 0 ? (changes === 1 ? t('1 statement') : t('{0} statements', changes)) : t('no changes')) : t('new table')));
+    const env = environmentBadge(this.init.tag);
+    if (env) this.title.append(env);
+    this.toolbar.dataset.env = this.init.tag?.color ?? '';
     this.drawBanner();
     // (what the banner says is told by it; with no banner, how many statements the form now makes)
     if (this.banner.hidden) this.announce(this.init.original ? (changes > 0 ? `${changes} statement${changes === 1 ? '' : 's'} to apply` : 'No changes') : changes > 0 ? 'Ready to create the table' : '');

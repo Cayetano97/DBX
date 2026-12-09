@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "クエリ内の `:name`（SQL Server では `@name`）をパラメーターとして扱います: 実行時に値を尋ね、リテラルとしてステートメントに書き込みます。文字列、コメント、`::` キャスト、スクリプトが宣言した変数はパラメーターではありません。これらの記号を別の用途に使うスクリプトではオフにしてください。",
   "config.dbx.savedQueries.folder.md": "保存済みクエリを .sql ファイルとして置くフォルダー（各ファイルは接続名のコメントで始まります）。空の場合は拡張機能独自のフォルダーを使います。リポジトリや同期フォルダーにも置けます。`~` はホームフォルダーです。",
   "config.dbx.mcp.enabled.md": "`127.0.0.1` で読み取り専用の **MCP サーバー** を実行し、Claude Code などの AI クライアントが `dbx.mcp.connections` に列挙した接続（カタログ、`describe_table`、`SELECT` クエリ）を参照できるようにします。トークンが必要です（**DBX: MCP: トークンをコピー**）。クエリの結果はモデルに送信されます: 見せてもよいものだけを共有してください。できることがデータや構造を変更することはありません。",
-  "config.dbx.mcp.connections.md": "MCP サーバーが読み取れる接続名。空の場合は何も共有しません。**DBX: MCP: 共有する接続を選択…** で編集できます。",
+  "config.dbx.mcp.connections.md": "MCP サーバーが読み取れる接続を ID で指定します（接続の名前を変えてもアクセスは失われません）。空の場合は何も共有しません。**DBX: MCP: 共有する接続を選択…** で編集できます。ここに名前を書いた場合は、その接続の ID に置き換えられます。",
   "config.dbx.mcp.port.md": "`127.0.0.1` 上の MCP サーバーのポート。クライアントはこれで設定されるため、実行ごとに変わりません。",
   "config.dbx.mcp.maxRows.md": "MCP 経由のクエリが返せる最大行数。クライアントの要求にかかわらず適用されます。",
   "config.dbx.mcp.defaultRows.md": "クライアントが指定しない場合に MCP 経由のクエリが返す行数。",
   "config.dbx.mcp.timeoutSeconds.md": "これより長くかかる MCP 経由のクエリは停止されます。",
-  "config.dbx.chart.maxRows.md": "グラフが読み込むクエリ結果の最大行数。それ以上ある結果は先頭の行で描画され、グラフにもその旨が表示されます: クエリで集計（`GROUP BY`）すればすべてを描画できます。"
+  "config.dbx.chart.maxRows.md": "グラフが読み込むクエリ結果の最大行数。それ以上ある結果は先頭の行で描画され、グラフにもその旨が表示されます: クエリで集計（`GROUP BY`）すればすべてを描画できます。",
+  "config.dbx.sql.timeoutSeconds.md": "SQL エディターのクエリが実行できる秒数。超えると、DBX は［キャンセル］と同じように停止します。`0` は無制限です。接続ごとに `limits.queryTimeoutSeconds` で個別に設定できます。",
+  "config.dbx.sql.notifyAfterSeconds.md": "この秒数以上かかり、VS Code のウィンドウがバックグラウンドの間に終了したクエリは、戻ったときに通知され、結果を表示するボタンが付きます。`0` で通知を無効にします。",
+  "command.dbx.log.show.title": "ログを表示",
+  "command.dbx.diagnostics.copy.title": "診断情報をコピー",
+  "command.dbx.connection.resolveError.title": "接続エラーを解決",
+  "command.dbx.connection.rename.title": "名前を変更",
+  "command.dbx.connection.duplicate.title": "接続を複製",
+  "command.dbx.connection.moveToGroup.title": "グループへ移動…",
+  "command.dbx.group.rename.title": "グループの名前を変更",
+  "command.dbx.group.remove.title": "グループを削除"
 }

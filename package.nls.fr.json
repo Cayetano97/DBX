@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "Traiter `:nom` (et `@nom` dans SQL Server) dans une requête comme un paramètre : sa valeur est demandée quand la requête s'exécute et écrite dans l'instruction comme littéral. Les chaînes, commentaires, casts `::` et variables déclarées par le script ne sont pas des paramètres. Désactivez-le pour les scripts qui utilisent ces marqueurs pour autre chose.",
   "config.dbx.savedQueries.folder.md": "Dossier où sont conservées les requêtes enregistrées, en fichiers .sql (chacun commence par un commentaire nommant sa connexion). Vide utilise un dossier propre à l'extension. Il peut être dans un dépôt ou un dossier synchronisé. `~` est votre dossier personnel.",
   "config.dbx.mcp.enabled.md": "Exécuter un **serveur MCP** en lecture seule sur `127.0.0.1` pour qu'un client IA comme Claude Code puisse consulter les connexions listées dans `dbx.mcp.connections` : le catalogue, `describe_table` et les requêtes `SELECT`. Il lui faut le jeton (**DBX : MCP : Copier le jeton**). Ce qu'une requête renvoie est envoyé au modèle : ne partagez que ce que vous êtes prêt à lui montrer. Rien de ce qu'il peut faire ne modifie les données ou la structure.",
-  "config.dbx.mcp.connections.md": "Noms des connexions que le serveur MCP peut lire. Vide n'en partage aucune. **DBX : MCP : Choisir les connexions à partager…** les modifie.",
+  "config.dbx.mcp.connections.md": "Les connexions que le serveur MCP peut lire, par identifiant (renommer une connexion ne lui retire donc pas l'accès). Vide n'en partage aucune. **DBX : MCP : Choisir les connexions à partager…** la modifie ; un nom écrit ici est converti en identifiant de cette connexion.",
   "config.dbx.mcp.port.md": "Port du serveur MCP sur `127.0.0.1`. Un client est configuré avec, il reste donc le même d'une exécution à l'autre.",
   "config.dbx.mcp.maxRows.md": "Nombre maximal de lignes qu'une requête via MCP peut renvoyer, quel que soit ce que le client demande.",
   "config.dbx.mcp.defaultRows.md": "Lignes qu'une requête via MCP renvoie quand le client ne le dit pas.",
   "config.dbx.mcp.timeoutSeconds.md": "Une requête via MCP qui prend plus de temps que ça est arrêtée.",
-  "config.dbx.chart.maxRows.md": "Le nombre maximal de lignes d'un résultat de requête qu'un graphique lit. Un résultat qui en a plus est dessiné depuis ses premières lignes, et le graphique le dit : agrégez dans la requête (`GROUP BY`) pour tout représenter."
+  "config.dbx.chart.maxRows.md": "Le nombre maximal de lignes d'un résultat de requête qu'un graphique lit. Un résultat qui en a plus est dessiné depuis ses premières lignes, et le graphique le dit : agrégez dans la requête (`GROUP BY`) pour tout représenter.",
+  "config.dbx.sql.timeoutSeconds.md": "Secondes pendant lesquelles une requête d'un éditeur SQL peut s'exécuter avant que DBX ne l'arrête, comme le fait Annuler. `0` signifie aucune limite. Une connexion peut définir la sienne avec `limits.queryTimeoutSeconds`.",
+  "config.dbx.sql.notifyAfterSeconds.md": "Une requête qui a duré au moins ce nombre de secondes et s'est terminée alors que la fenêtre de VS Code était en arrière-plan est signalée à votre retour, avec un bouton pour afficher ses résultats. `0` désactive l'avis.",
+  "command.dbx.log.show.title": "Afficher le journal",
+  "command.dbx.diagnostics.copy.title": "Copier le diagnostic",
+  "command.dbx.connection.resolveError.title": "Résoudre l'erreur de connexion",
+  "command.dbx.connection.rename.title": "Renommer",
+  "command.dbx.connection.duplicate.title": "Dupliquer la connexion",
+  "command.dbx.connection.moveToGroup.title": "Déplacer vers un groupe…",
+  "command.dbx.group.rename.title": "Renommer le groupe",
+  "command.dbx.group.remove.title": "Supprimer le groupe"
 }

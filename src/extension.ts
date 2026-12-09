@@ -17,6 +17,8 @@ import { ConnectionStore } from './core/connectionStore.ts';
 import { MetadataStore } from './core/metadataStore.ts';
 import { PinStore } from './core/pinStore.ts';
 import { cacheMs } from './core/settings.ts';
+import { TableStates } from './table/viewState.ts';
+import { registerSupportCommands } from './core/support.ts';
 import { WorkerClient } from './core/workerClient.ts';
 import { registerDdl, type DdlApi } from './ddl/index.ts';
 import { registerExplorerCommands } from './explorer/commands.ts';
@@ -66,9 +68,10 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   const mongoManager = new MongoManager(store, manager, log, path.join(context.extensionPath, 'dist', 'mongo.js'));
   const mongoTree = new MongoTree(store, mongoManager);
   const explorer = new ExplorerProvider(store, manager, metadata, pins, themes, redisTree, redisManager, mongoTree, mongoManager);
-  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: explorer, showCollapseAll: true });
+  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: explorer, showCollapseAll: true, canSelectMany: true });
   mark('tree');
-  const viewer = registerTableViewer(context.extensionUri, { manager, store, log, themes });
+  const tableStates = new TableStates(context.globalState);
+  const viewer = registerTableViewer(context.extensionUri, { manager, store, log, themes, states: tableStates });
   mark('table viewer');
   // Something that ran changed tables, views or columns: what is cached about the connection is out of date, and so is its tree.
   const schemaChanged = (conn: string): void => {
@@ -114,6 +117,11 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   context.subscriptions.push(
     log,
     store,
+    store.onDidChange(() => {
+      // a connection that is gone takes what its tables were left like with it
+      const known = new Set(store.list().map((p) => p.id));
+      for (const conn of tableStates.connections()) if (!known.has(conn)) tableStates.forget(conn);
+    }),
     manager,
     redisManager,
     mongoManager,
@@ -128,7 +136,14 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
         explorer.refresh();
       }
     }),
-    ...registerExplorerCommands({ store, manager, metadata, pins, explorer, redis: redis.handlers, mongo: mongo.handlers }),
+    ...registerExplorerCommands({ store, manager, metadata, pins, explorer, redis: redis.handlers, mongo: mongo.handlers, selected: () => view.selection }),
+    // F2 renames a connection or a folder, and only those
+    view.onDidChangeSelection((e) => {
+      const [only] = e.selection;
+      const renameable = e.selection.length === 1 && (only.kind === 'group' || only.kind === 'connection' || only.kind === 'redisConn' || only.kind === 'mongoConn');
+      void vscode.commands.executeCommand('setContext', 'dbx.renameable', renameable);
+    }),
+    ...registerSupportCommands({ log, store, manager, redis: redisManager, mongo: mongoManager, extension: context.extension }),
     ...registerThemeCommands(themes),
     ...viewer.disposables,
     ...sql.disposables,

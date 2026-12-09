@@ -23,8 +23,11 @@ export interface ResultsState {
 
 /** Requests the page makes of the host, each answered by one `reply`. */
 export interface ResultsCalls {
-  window: { params: { run: number; set: number; start: number; count: number }; result: { buffer: ArrayBuffer } };
-  cell: { params: { run: number; set: number; row: number; col: number }; result: { value: string | null } };
+  /** `viewed`: through the order and filter the set was last given with `view`. */
+  window: { params: { run: number; set: number; start: number; count: number; viewed?: boolean }; result: { buffer: ArrayBuffer } };
+  cell: { params: { run: number; set: number; row: number; col: number; viewed?: boolean }; result: { value: string | null } };
+  /** Sorts a complete result set and keeps the rows with a text in them: how many rows it shows now (an empty spec puts it back). */
+  view: { params: { run: number; set: number; sort: { col: number; desc: boolean }[]; find: string }; result: { rows: number } };
   /** Rows of a result set with their whole values, for a chart. */
   rows: { params: { run: number; set: number; start: number; count: number }; result: { rows: (string | null)[][] } };
 }

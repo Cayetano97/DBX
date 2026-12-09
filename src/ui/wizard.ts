@@ -37,9 +37,35 @@ export interface Prompter {
   pick<T extends string>(info: StepInfo, options: { placeholder: string; items: PickItem<T>[]; active?: T }): Promise<StepResult<T>>;
 }
 
+/** The questions of the wizard, by what each one asks for. */
+export type StepKey = 'engine' | 'host' | 'port' | 'database' | 'user' | 'password' | 'security' | 'name' | 'advanced';
+
+/** A part of a connection that can be edited on its own: what the person sees in the list, and the questions that change it. */
+export interface EditPart {
+  id: 'name' | 'server' | 'database' | 'login' | 'security' | 'advanced' | 'all';
+  label: string;
+  description: string;
+  /** `undefined`: every question. */
+  keys?: StepKey[];
+}
+
+/** What can be edited on a connection of this engine, to change one thing without going through the eight questions. */
+export function editParts(engine: EngineKind): EditPart[] {
+  const parts: EditPart[] = [{ id: 'name', label: 'Name', description: 'The name shown in the DBX view', keys: ['name'] }];
+  if (isServerEngine(engine)) parts.push({ id: 'server', label: 'Server', description: 'Host name and port', keys: ['host', 'port'] });
+  parts.push({ id: 'database', label: engine === 'sqlite' ? 'Database file' : 'Database', description: engine === 'sqlite' ? 'The path of the file' : 'The database the connection is bound to', keys: ['database'] });
+  if (isServerEngine(engine)) parts.push({ id: 'login', label: 'User and password', description: 'Who connects (an empty password keeps the saved one)', keys: ['user', 'password'] });
+  if (SECURITY[engine] !== 'none') parts.push({ id: 'security', label: 'Connection security', description: 'Encryption and certificate checks', keys: ['security'] });
+  parts.push({ id: 'advanced', label: isServerEngine(engine) ? 'Environment, SSH tunnel and limits' : 'Environment and limits', description: 'Label and color, guards, tunnel, certificates and limits', keys: ['advanced'] });
+  parts.push({ id: 'all', label: 'Everything', description: 'Go through every question' });
+  return parts;
+}
+
 export interface WizardOptions {
   /** Profile being edited; the engine cannot change and an empty password keeps the stored one. */
   existing?: ConnectionProfile;
+  /** Ask only these questions (the rest of `existing` stays as it is). */
+  only?: readonly StepKey[];
   /** Answers from an earlier pass, to continue from after a failed connection test. */
   draft?: { profile: ConnectionProfile; password: string; sshSecret?: SshSecret };
   /** Ask the last question, with the options most connections do not need (SSH tunnel, environment, certificates, limits). */
@@ -105,6 +131,7 @@ function securityOf(profile: ConnectionProfile): Security {
 
 /** A question, and whether it is asked for the engine that is picked now (a SQLite file has no host, port, user or password). */
 interface Question {
+  key: StepKey;
   applies: () => boolean;
   run: (info: StepInfo) => Promise<StepResult<unknown>>;
 }
@@ -134,6 +161,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
   const always = (): boolean => true;
   const server = (): boolean => isServerEngine(state.engine);
   const text = (key: 'host' | 'port' | 'database' | 'user', prompt: () => string, validate: () => (v: string) => string | undefined, applies: () => boolean): Question => ({
+    key,
     applies,
     run: async (info) => {
       const result = await prompter.text(info, { prompt: prompt(), value: state[key], validate: validate() });
@@ -145,6 +173,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
   const steps: Question[] = [];
   if (!existing) {
     steps.push({
+      key: 'engine',
       applies: always,
       run: async (info) => {
         const result = await prompter.pick<EngineKind>(info, {
@@ -171,6 +200,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
     text('database', () => DATABASE_LABEL[state.engine], () => validateRequired(state.engine === 'sqlite' ? 'Path' : 'Database'), always),
     text('user', () => 'User name', () => validateRequired('User'), server),
     {
+      key: 'password',
       applies: server,
       run: async (info) => {
         const result = await prompter.text(info, {
@@ -183,6 +213,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
       },
     },
     {
+      key: 'security',
       applies: () => SECURITY[state.engine] !== 'none',
       run: async (info) => {
         const items = SECURITY[state.engine] === 'ssl' ? SSL_SECURITY : MSSQL_SECURITY;
@@ -196,6 +227,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
       },
     },
     {
+      key: 'name',
       applies: always,
       run: async (info) => {
         const own = existing?.name;
@@ -214,6 +246,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
   );
   if (options.advanced) {
     steps.push({
+      key: 'advanced',
       applies: always,
       run: async (info) => {
         const result = await runAdvancedOptions(prompter, info, state.engine, state.advanced);
@@ -225,6 +258,13 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
       },
     });
   }
+
+  // Editing one part: only its questions are asked, and the rest of the connection stays as it was.
+  if (options.only && existing) {
+    const wanted = new Set<StepKey>(options.only);
+    for (let i = steps.length - 1; i >= 0; i--) if (!wanted.has(steps[i].key)) steps.splice(i, 1);
+  }
+  if (!steps.some((q) => q.applies())) return undefined; // (nothing of what was asked for applies to this engine)
 
   // Back goes to the previous question that is asked, and Next to the next: the ones that do not apply are not stops.
   const move = (from: number, direction: 1 | -1): number => {
@@ -255,6 +295,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
     profile.encrypt = state.security !== 'plain';
     profile.trustServerCertificate = state.security === 'encrypt-trust';
   }
+  if (seed?.group) profile.group = seed.group;
   // What the questions did not ask about (the color of a connection edited here, its limits…) is kept, not dropped.
   const { sshSecret, ...chosen } = state.advanced;
   const password = !remote ? '' : existing && state.password === '' ? undefined : state.password;

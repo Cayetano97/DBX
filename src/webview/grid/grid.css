@@ -326,3 +326,39 @@ body.vscode-high-contrast .dbx-cell.dbx-edited {
   border-color: var(--vscode-inputValidation-errorBorder, #be1100);
   background: var(--vscode-inputValidation-errorBackground, var(--vscode-input-background));
 }
+
+/* columns kept in view while the rest is scrolled sideways: opaque, so what passes under them is hidden, and over a row's own colour */
+.dbx-cell.dbx-frozen {
+  z-index: 1;
+  background-color: var(--vscode-editor-background);
+}
+.dbx-hcell.dbx-frozen {
+  z-index: 2;
+  background-color: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+.dbx-row:hover .dbx-cell.dbx-frozen {
+  background-image: linear-gradient(var(--vscode-list-hoverBackground), var(--vscode-list-hoverBackground));
+}
+.dbx-row.dbx-sel .dbx-cell.dbx-frozen {
+  background-image: linear-gradient(var(--vscode-list-inactiveSelectionBackground), var(--vscode-list-inactiveSelectionBackground));
+}
+.dbx-grid:focus-within .dbx-row.dbx-sel .dbx-cell.dbx-frozen {
+  background-image: linear-gradient(var(--vscode-list-activeSelectionBackground), var(--vscode-list-activeSelectionBackground));
+}
+.dbx-row.dbx-deleted .dbx-cell.dbx-frozen {
+  background-image: linear-gradient(var(--vscode-diffEditor-removedLineBackground, color-mix(in srgb, #f14c4c 22%, transparent)), var(--vscode-diffEditor-removedLineBackground, color-mix(in srgb, #f14c4c 22%, transparent)));
+}
+.dbx-row.dbx-inserted .dbx-cell.dbx-frozen {
+  background-image: linear-gradient(var(--vscode-diffEditor-insertedLineBackground, color-mix(in srgb, #28a745 18%, transparent)), var(--vscode-diffEditor-insertedLineBackground, color-mix(in srgb, #28a745 18%, transparent)));
+}
+.dbx-cell.dbx-frozen.dbx-edited {
+  background-image: linear-gradient(color-mix(in srgb, var(--vscode-editorGutter-modifiedBackground, #1b81a8) 28%, transparent), color-mix(in srgb, var(--vscode-editorGutter-modifiedBackground, #1b81a8) 28%, transparent));
+}
+.dbx-cell.dbx-frozen.dbx-active {
+  background-image: linear-gradient(color-mix(in srgb, var(--vscode-focusBorder) 16%, transparent), color-mix(in srgb, var(--vscode-focusBorder) 16%, transparent));
+}
+.dbx-cell.dbx-frozen-edge,
+.dbx-hcell.dbx-frozen-edge {
+  border-right-color: var(--vscode-focusBorder, var(--vscode-panel-border));
+  box-shadow: 3px 0 3px -2px color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+}

@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "把查询中的 `:name`（SQL Server 中还有 `@name`）视为参数：查询运行时会询问其值，并作为字面量写入语句。字符串、注释、`::` 类型转换和脚本声明的变量都不是参数。对于把这些标记用作其他用途的脚本，请关闭它。",
   "config.dbx.savedQueries.folder.md": "保存查询的位置，以 .sql 文件存放（每个文件开头都有注明其连接的注释）。留空则使用扩展自己的文件夹。它可以位于代码仓库或同步文件夹中。`~` 表示你的主目录。",
   "config.dbx.mcp.enabled.md": "在 `127.0.0.1` 上运行只读 **MCP 服务器**，让 Claude Code 等 AI 客户端可以查看 `dbx.mcp.connections` 中列出的连接：目录、`describe_table` 和 `SELECT` 查询。它需要令牌（**DBX：MCP：复制令牌**）。查询返回的内容会发送给模型：只共享你愿意展示给它的内容。它能做的任何事都不会更改数据或结构。",
-  "config.dbx.mcp.connections.md": "MCP 服务器可以读取的连接名称。留空表示不共享任何连接。**DBX：MCP：选择要共享的连接…** 可编辑它。",
+  "config.dbx.mcp.connections.md": "MCP 服务器可以读取的连接，按 ID 记录（因此重命名连接不会使其失去访问权限）。为空则不共享任何连接。**DBX: MCP: 选择要共享的连接…** 可编辑此项；此处写入的名称会被转换为该连接的 ID。",
   "config.dbx.mcp.port.md": "`127.0.0.1` 上 MCP 服务器的端口。客户端会按它配置，因此它在多次运行之间保持不变。",
   "config.dbx.mcp.maxRows.md": "通过 MCP 的查询最多可返回的行数，无论客户端请求多少。",
   "config.dbx.mcp.defaultRows.md": "客户端未指定时，通过 MCP 的查询返回的行数。",
   "config.dbx.mcp.timeoutSeconds.md": "通过 MCP 的查询超过此时间会被停止。",
-  "config.dbx.chart.maxRows.md": "图表读取查询结果的最大行数。超过时图表会用前几行绘制并加以说明：在查询中聚合（`GROUP BY`）即可绘制全部。"
+  "config.dbx.chart.maxRows.md": "图表读取查询结果的最大行数。超过时图表会用前几行绘制并加以说明：在查询中聚合（`GROUP BY`）即可绘制全部。",
+  "config.dbx.sql.timeoutSeconds.md": "SQL 编辑器中的查询最多可运行的秒数，超过后 DBX 会像“取消”一样将其停止。`0` 表示不限制。连接可以用 `limits.queryTimeoutSeconds` 设置自己的值。",
+  "config.dbx.sql.notifyAfterSeconds.md": "耗时至少达到此秒数、且在 VS Code 窗口处于后台时结束的查询，会在你返回时提示，并带有显示结果的按钮。`0` 表示关闭提示。",
+  "command.dbx.log.show.title": "显示日志",
+  "command.dbx.diagnostics.copy.title": "复制诊断信息",
+  "command.dbx.connection.resolveError.title": "解决连接错误",
+  "command.dbx.connection.rename.title": "重命名",
+  "command.dbx.connection.duplicate.title": "复制连接",
+  "command.dbx.connection.moveToGroup.title": "移动到分组…",
+  "command.dbx.group.rename.title": "重命名分组",
+  "command.dbx.group.remove.title": "移除分组"
 }

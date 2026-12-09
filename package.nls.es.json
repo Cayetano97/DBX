@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "Tratar `:name` (y `@name` en SQL Server) en una consulta como parámetro: se pide su valor al ejecutar la consulta y se escribe en la sentencia como literal. Las cadenas, los comentarios, los casts `::` y las variables que declara el script no son parámetros. Desactívalo para scripts que usen esos marcadores para otra cosa.",
   "config.dbx.savedQueries.folder.md": "Carpeta donde se guardan las consultas, como archivos .sql (cada uno empieza con un comentario que nombra su conexión). Vacía usa una carpeta propia de la extensión. Puede estar en un repositorio o en una carpeta sincronizada. `~` es tu carpeta personal.",
   "config.dbx.mcp.enabled.md": "Ejecutar un **servidor MCP** de solo lectura en `127.0.0.1` para que un cliente de IA como Claude Code pueda ver las conexiones listadas en `dbx.mcp.connections`: el catálogo, `describe_table` y consultas `SELECT`. Necesita el token (**DBX: MCP: Copiar token**). Lo que devuelve una consulta se envía al modelo: comparte solo lo que no te importe mostrarle. Nada de lo que puede hacer cambia datos ni estructura.",
-  "config.dbx.mcp.connections.md": "Nombres de las conexiones que el servidor MCP puede leer. Vacío no comparte ninguna. **DBX: MCP: Elegir las conexiones que compartir…** la edita.",
+  "config.dbx.mcp.connections.md": "Las conexiones que el servidor MCP puede leer, por id (así renombrar una conexión no le quita el acceso). Vacío no comparte ninguna. **DBX: MCP: Elegir las conexiones que compartir…** la edita; un nombre escrito aquí se convierte en el id de esa conexión.",
   "config.dbx.mcp.port.md": "Puerto del servidor MCP en `127.0.0.1`. Un cliente se configura con él, así que se mantiene igual entre ejecuciones.",
   "config.dbx.mcp.maxRows.md": "Máximo de filas que puede devolver una consulta a través de MCP, pida lo que pida el cliente.",
   "config.dbx.mcp.defaultRows.md": "Filas que devuelve una consulta a través de MCP cuando el cliente no lo indica.",
   "config.dbx.mcp.timeoutSeconds.md": "Una consulta a través de MCP que tarde más que esto se detiene.",
-  "config.dbx.chart.maxRows.md": "El máximo de filas de un resultado de consulta que lee un gráfico. Un resultado con más se dibuja con sus primeras filas, y el gráfico lo indica: agrega en la consulta (`GROUP BY`) para graficarlo todo."
+  "config.dbx.chart.maxRows.md": "El máximo de filas de un resultado de consulta que lee un gráfico. Un resultado con más se dibuja con sus primeras filas, y el gráfico lo indica: agrega en la consulta (`GROUP BY`) para graficarlo todo.",
+  "config.dbx.sql.timeoutSeconds.md": "Segundos que una consulta de un editor SQL puede ejecutarse antes de que DBX la detenga, como hace Cancelar. `0` significa sin límite. Una conexión puede fijar el suyo con `limits.queryTimeoutSeconds`.",
+  "config.dbx.sql.notifyAfterSeconds.md": "Una consulta que tardó al menos estos segundos y terminó mientras la ventana de VS Code estaba en segundo plano se avisa al volver, con un botón para mostrar sus resultados. `0` desactiva el aviso.",
+  "command.dbx.log.show.title": "Mostrar registro",
+  "command.dbx.diagnostics.copy.title": "Copiar diagnóstico",
+  "command.dbx.connection.resolveError.title": "Resolver error de conexión",
+  "command.dbx.connection.rename.title": "Renombrar",
+  "command.dbx.connection.duplicate.title": "Duplicar conexión",
+  "command.dbx.connection.moveToGroup.title": "Mover a un grupo…",
+  "command.dbx.group.rename.title": "Renombrar grupo",
+  "command.dbx.group.remove.title": "Quitar grupo"
 }

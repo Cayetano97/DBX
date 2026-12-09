@@ -5,13 +5,14 @@ import './results.css';
 import { followTheme } from '../theme.ts';
 import { applyEvent, describeRun, finishRun, firstTab, formatDuration, type RunModel, type SetModel } from '../../sql/model.ts';
 import type { FromResults, ResultsCallMessage, ResultsCallName, ResultsCalls, ResultsState, ToResults } from '../../sql/protocol.ts';
-import type { QueryEvent, RunSummary } from '../../worker/protocol.ts';
+import type { QueryEvent, RunSummary, SortKey } from '../../worker/protocol.ts';
 import { describe, el, fmt, icon, makeMeasure, tool } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { peekContent } from '../peek.ts';
 import { Grid, type GridColumn } from '../grid/grid.ts';
 import { MAX_COPY_ROWS, toTsv } from '../table/copy.ts';
 import { autosizeWidths, columnView, isTruncated, type BinaryMode, type ColumnView } from '../table/format.ts';
+import { clickSort, sortMarks } from '../table/sort.ts';
 import { WINDOW_ROWS, WindowStore, type WindowReply } from '../table/store.ts';
 import { runTest, type TestSurface } from '../table/testHooks.ts';
 import { ChartPanel } from '../chart/panel.ts';
@@ -30,6 +31,9 @@ const AUTOSIZE_ROWS = 100;
 const MESSAGE_MS = 4000;
 const SAVE_DELAY_MS = 250;
 const PEEK_DELAY_MS = 120;
+const FIND_DELAY_MS = 250;
+/** How many results keep the way they were sorted or filtered while the page lives. */
+const MAX_SHAPES = 24;
 const TICK_MS = 200;
 
 type Tab = number | 'messages';
@@ -37,6 +41,12 @@ type Tab = number | 'messages';
 interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
+}
+
+/** How a result is looked at: sorted (a column is named by its position, names can repeat) and kept to the rows with a text. */
+interface Shape {
+  sort: SortKey[];
+  find: string;
 }
 
 /** What survives the page being thrown away and rebuilt (the panel was hidden, or VS Code reloaded). */
@@ -53,6 +63,8 @@ interface Saved {
   /** The chart is shown instead of the grid, and the settings of the chart of each result (by its columns). */
   chart?: boolean;
   charts?: Record<string, ChartConfig>;
+  /** The results that are sorted or filtered, by `<editor>|<run>|<result>`. */
+  shapes?: Record<string, Shape>;
 }
 
 interface Ui {
@@ -63,6 +75,7 @@ interface Ui {
   exportButton: HTMLButtonElement;
   chartButton: HTMLButtonElement;
   peekButton: HTMLButtonElement;
+  find: HTMLInputElement;
   title: HTMLElement;
   tabs: HTMLElement;
   banner: HTMLElement;
@@ -97,13 +110,20 @@ function buildUi(root: HTMLElement): Ui {
   chartButton.setAttribute('aria-pressed', 'false');
   const peekButton = tool('eye', 'Value', 'Show the whole value of the selected cell (Alt+Enter)', 'peek');
   peekButton.setAttribute('aria-pressed', 'false');
+  const find = el('input', 'dbx-input dbx-r-find');
+  find.type = 'search';
+  find.placeholder = t('Filter rows');
+  find.title = t('Keep the rows that have this text in any cell (Ctrl+F)');
+  find.setAttribute('aria-label', t('Filter rows'));
+  find.dataset.action = 'find';
+  find.hidden = true;
   const title = el('div', 'dbx-title');
   const bar = el('div', 'dbx-toolbar');
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', t('Query results'));
   const state = el('span', 'dbx-r-state');
   state.append(statusIcon, status);
-  bar.append(state, cancel, el('span', 'dbx-sep'), copy, exportButton, chartButton, peekButton, title);
+  bar.append(state, cancel, el('span', 'dbx-sep'), copy, exportButton, chartButton, peekButton, find, title);
 
   const tabs = el('div', 'dbx-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -149,7 +169,7 @@ function buildUi(root: HTMLElement): Ui {
   footer.append(footerRows, footerPos, footerNote, message);
 
   root.append(bar, tabs, banner, body, footer);
-  return { status, statusIcon, cancel, copy, exportButton, chartButton, peekButton, title, tabs, banner, body, gridHost, messages, empty, peek, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerPos, footerNote, message };
+  return { status, statusIcon, cancel, copy, exportButton, chartButton, peekButton, find, title, tabs, banner, body, gridHost, messages, empty, peek, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerPos, footerNote, message };
 }
 
 const STATUS_ICON = { running: 'loading codicon-modifier-spin', done: 'check', failed: 'error', cancelled: 'circle-slash' } as const;
@@ -177,6 +197,11 @@ class ResultsViewer implements TestSurface {
   private picked = false;
   private cancelling = false;
   private peekOpen = false;
+  /** How many rows the result on show has through its sort and filter (nothing when it is shown as it came). */
+  private viewRows: number | undefined;
+  private findTimer = 0;
+  /** Sorts or filters that are being made by the worker. */
+  private viewing = 0;
   private peekTimer = 0;
   private peekToken = 0;
   private messageTimer = 0;
@@ -271,6 +296,7 @@ class ResultsViewer implements TestSurface {
     const run = state.run;
     this.renderTabs();
     this.updateStatus();
+    this.ui.find.hidden = true;
     if (!run) {
       this.tab = undefined;
       this.showEmpty(state.doc === null ? 'Run a query with Ctrl+Enter (the selection, or the statement at the cursor) or Ctrl+Shift+Enter (everything).' : 'Nothing has run in this editor yet.');
@@ -323,6 +349,7 @@ class ResultsViewer implements TestSurface {
         if (this.tab === event.set) this.growSet(run.sets[event.set]);
         // the chart is drawn when the rows are all there (or from what has come, when it is switched on while they arrive)
         if (event.kind === 'set-done' && this.tab === event.set && this.saved.chart) this.applyChart();
+        if (event.kind === 'set-done' && this.tab === event.set) this.syncFind(run.sets[event.set]);
         this.updateStatus();
         break;
       case 'message':
@@ -416,6 +443,7 @@ class ResultsViewer implements TestSurface {
     this.ui.banner.hidden = true;
     if (tab === 'messages') {
       this.teardownGrid();
+      this.ui.find.hidden = true;
       this.ui.gridHost.hidden = true;
       this.ui.empty.hidden = true;
       this.ui.messages.hidden = false;
@@ -442,14 +470,42 @@ class ResultsViewer implements TestSurface {
     this.inflight = 0;
     this.selection = null;
     this.firstWindow = false;
+    this.viewRows = undefined;
     this.closePeek(false);
   }
 
-  private showSet(set: SetModel): void {
+  /** Shows a result: as it came, or sorted and filtered the way it was last asked (the worker is asked first, and says how many rows are left). */
+  private showSet(set: SetModel, focus = true): void {
     this.teardownGrid();
     this.ui.gridHost.hidden = false;
     this.ui.empty.hidden = true;
+    this.syncFind(set);
+    const shape = set.done ? this.shapeOf(set.id) : undefined;
+    if (!shape) {
+      this.mountSet(set, undefined, focus);
+      return;
+    }
+    const generation = this.generation;
+    this.viewing++;
+    this.call('view', { run: this.run!.id, set: set.id, sort: shape.sort.map((s) => ({ col: Number(s.column), desc: s.desc })), find: shape.find })
+      .then(({ rows }) => {
+        if (generation === this.generation) this.mountSet(set, rows, focus);
+      })
+      .catch((error) => {
+        if (generation !== this.generation) return;
+        this.setMessage(t('Could not sort or filter: {0}', describe(error)), 'error');
+        this.setShape(set.id, undefined);
+        this.syncFind(set);
+        this.mountSet(set, undefined, focus);
+      })
+      .finally(() => this.viewing--);
+  }
+
+  private mountSet(set: SetModel, viewRows: number | undefined, focus: boolean): void {
     const cap = this.state!.maxCellChars;
+    const shape = this.shapeOf(set.id);
+    const total = viewRows ?? set.rows;
+    this.viewRows = viewRows;
     this.views = set.columns.map((column) => columnView(column, cap));
     this.fixedWidth.clear();
     this.views.forEach((view, i) => {
@@ -462,8 +518,8 @@ class ResultsViewer implements TestSurface {
     });
     const generation = this.generation;
     this.store = new WindowStore({
-      fetch: (start, count) => this.fetchWindow(set.id, generation, start, count),
-      rowCount: set.rows,
+      fetch: (start, count) => this.fetchWindow(set.id, generation, start, count, viewRows !== undefined),
+      rowCount: total,
       onChange: () => this.grid?.invalidate(),
       onWindow: () => this.onWindow(),
       onError: (error) => this.setMessage(error.message, 'error'),
@@ -472,7 +528,7 @@ class ResultsViewer implements TestSurface {
     const columns: GridColumn[] = this.views.map((v) => ({ name: v.name, width: v.width, align: v.align, format: (raw) => v.format(raw), title: v.title, key: false }));
     this.grid = new Grid(this.ui.gridHost, {
       columns,
-      rowCount: set.rows,
+      rowCount: total,
       rowHeight: ROW_HEIGHT,
       headerHeight: HEADER_HEIGHT,
       label: `Result ${set.id + 1}`,
@@ -500,6 +556,12 @@ class ResultsViewer implements TestSurface {
           this.closePeek();
           return true;
         }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && !this.ui.find.hidden && !this.ui.find.disabled) {
+          this.ui.find.focus();
+          this.ui.find.select();
+          e.preventDefault();
+          return true;
+        }
         if (e.key === 'Enter' && e.altKey) {
           this.openPeek();
           e.preventDefault();
@@ -509,22 +571,104 @@ class ResultsViewer implements TestSurface {
       },
       onColumnResized: (col, width) => this.setWidth(set.id, col, width),
       onAutosize: (col) => this.autosizeColumn(set.id, col),
+      onHeaderClick: (col, e) => this.sortClick(col, e),
     });
+    this.grid.setSortMarks(sortMarks(shape?.sort ?? [], (column) => Number(column)));
     this.updateBanner(set);
     this.updateEmpty(set);
-    if (set.rows > 0) {
+    if (total > 0) {
       const { top } = this.saved;
       if (top && this.saved.tab === set.id && this.saved.doc === this.state?.doc && this.saved.run === this.run?.id) this.grid.scrollToRow(top);
       this.grid.setActive(0, 0, false);
     }
-    this.grid.focus();
+    if (focus) this.grid.focus();
+    this.updateFooter();
+  }
+
+  // ---- sorting and filtering a result ----
+
+  private shapeKey(set: number): string {
+    return `${this.state?.doc ?? ''}|${this.run?.id ?? ''}|${set}`;
+  }
+
+  private shapeOf(set: number): Shape | undefined {
+    return this.saved.shapes?.[this.shapeKey(set)];
+  }
+
+  /** Remembers how a result is looked at (with nothing to remember, it is put back as it came). */
+  private setShape(set: number, shape: Shape | undefined): void {
+    const shapes = (this.saved.shapes ??= {});
+    const key = this.shapeKey(set);
+    delete shapes[key];
+    if (shape && (shape.sort.length > 0 || shape.find.trim() !== '')) {
+      // what an earlier run of the same editor kept is of no use now
+      const own = `${this.state?.doc ?? ''}|`;
+      for (const old of Object.keys(shapes)) if (old.startsWith(own) && !old.startsWith(`${own}${this.run?.id ?? ''}|`)) delete shapes[old];
+      shapes[key] = shape;
+      const keys = Object.keys(shapes);
+      for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SHAPES))) delete shapes[old];
+    }
+    this.persist();
+  }
+
+  private currentSet(): SetModel | undefined {
+    return typeof this.tab === 'number' ? this.run?.sets[this.tab] : undefined;
+  }
+
+  /** Sorts or filters the result on show differently; the grid is built again, from the top. */
+  private changeShape(shape: Shape, focus: boolean): void {
+    const set = this.currentSet();
+    if (!set) return;
+    if (!set.done) {
+      this.setMessage('Wait for all the rows to arrive to sort or filter them.', 'info');
+      return;
+    }
+    this.setShape(set.id, shape);
+    this.saved.top = 0;
+    this.showSet(set, focus);
+  }
+
+  private sortClick(col: number, e: MouseEvent): void {
+    const set = this.currentSet();
+    if (!set) return;
+    const shape = this.shapeOf(set.id) ?? { sort: [], find: '' };
+    this.changeShape({ ...shape, sort: clickSort(shape.sort, String(col), e.shiftKey) }, true);
+  }
+
+  private applyFind(): void {
+    window.clearTimeout(this.findTimer);
+    const set = this.currentSet();
+    if (!set || !set.done) return;
+    const shape = this.shapeOf(set.id) ?? { sort: [], find: '' };
+    const text = this.ui.find.value;
+    if (shape.find === text) return;
+    this.changeShape({ ...shape, find: text }, false);
+  }
+
+  /** The filter box belongs to the result tabs, and waits for all the rows to be there. */
+  private syncFind(set: SetModel): void {
+    const { find } = this.ui;
+    find.hidden = false;
+    find.disabled = !set.done;
+    if (document.activeElement !== find) find.value = this.shapeOf(set.id)?.find ?? '';
+  }
+
+  /** Test surface: types into the filter box and applies it at once. */
+  find(text: string): void {
+    this.ui.find.value = text;
+    this.applyFind();
+  }
+
+  viewPending(): boolean {
+    return this.viewing > 0;
   }
 
   /** The set has more rows (or is now complete): the grid and the windows that were loaded short follow. */
   private growSet(set: SetModel): void {
     const { grid, store } = this;
     if (!grid || !store) return;
-    if (set.rows !== store.rowCount) {
+    // a result that is sorted or filtered is complete: it does not grow
+    if (this.viewRows === undefined && set.rows !== store.rowCount) {
       store.rowCount = set.rows;
       grid.setRowCount(set.rows);
       store.refreshPartial();
@@ -551,7 +695,8 @@ class ResultsViewer implements TestSurface {
   }
 
   private updateEmpty(set: SetModel): void {
-    if (set.done && set.rows === 0) this.showEmpty('The query returned no rows.', true);
+    const shown = this.viewRows ?? set.rows;
+    if (set.done && shown === 0) this.showEmpty(set.rows === 0 ? 'The query returned no rows.' : 'No row matches the filter.', true);
     else if (!this.ui.empty.hidden) this.ui.empty.hidden = true;
   }
 
@@ -565,12 +710,12 @@ class ResultsViewer implements TestSurface {
     }
   }
 
-  private async fetchWindow(set: number, generation: number, start: number, count: number): Promise<WindowReply> {
+  private async fetchWindow(set: number, generation: number, start: number, count: number, viewed: boolean): Promise<WindowReply> {
     const run = this.run;
     if (!run) throw new Error('There are no results');
     this.inflight++;
     try {
-      const reply = await this.call('window', { run: run.id, set, start, count });
+      const reply = await this.call('window', { run: run.id, set, start, count, viewed });
       return { buffer: reply.buffer, strategy: 'spool', positioning: 'ready', queryMs: 0 };
     } finally {
       if (generation === this.generation) this.inflight--;
@@ -696,13 +841,17 @@ class ResultsViewer implements TestSurface {
       footerNote.textContent = '';
       return;
     }
-    footerRows.textContent = `${fmt(set.rows)} ${set.rows === 1 ? 'row' : 'rows'}${set.done ? '' : '…'}`;
+    const shown = this.viewRows ?? set.rows;
+    footerRows.textContent = this.viewRows !== undefined && this.viewRows !== set.rows ? t('{0} of {1} rows', fmt(this.viewRows), fmt(set.rows)) : `${fmt(set.rows)} ${set.rows === 1 ? 'row' : 'rows'}${set.done ? '' : '…'}`;
+    footerRows.dataset.shown = String(shown);
     const active = this.grid?.activeCell();
     const parts: string[] = [];
     if (active) parts.push(`Row ${fmt(active.row + 1)}`, this.views[active.col]?.name ?? '');
     if (this.selection) parts.push(`${fmt(this.selection.to - this.selection.from + 1)} selected`);
     footerPos.textContent = parts.filter(Boolean).join(' · ');
-    footerNote.textContent = set.truncated ? 'Not all rows are shown' : '';
+    const sort = this.shapeOf(set.id)?.sort ?? [];
+    const notes = [set.truncated ? t('Not all rows are shown') : '', sort.length > 0 ? t('Sorted by {0}', sort.map((s) => `${this.views[Number(s.column)]?.name ?? ''} ${s.desc ? '↓' : '↑'}`).join(', ')) : ''];
+    footerNote.textContent = notes.filter(Boolean).join(' · ');
   }
 
   private setMessage(text: string, kind: 'info' | 'error'): void {
@@ -733,7 +882,7 @@ class ResultsViewer implements TestSurface {
     release();
     if (raw === undefined) throw new Error('The row could not be loaded');
     if (raw === null || !isTruncated(raw, this.state!.maxCellChars)) return raw;
-    return (await this.call('cell', { run: run.id, set: this.tab, row, col })).value;
+    return (await this.call('cell', { run: run.id, set: this.tab, row, col, viewed: this.viewRows !== undefined })).value;
   }
 
   private async copy(withHeaders: boolean): Promise<void> {
@@ -924,6 +1073,23 @@ class ResultsViewer implements TestSurface {
       this.persist();
       this.applyChart();
     });
+    ui.find.addEventListener('input', () => {
+      window.clearTimeout(this.findTimer);
+      this.findTimer = window.setTimeout(() => this.applyFind(), FIND_DELAY_MS);
+    });
+    ui.find.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        this.applyFind();
+        this.grid?.focus();
+        e.preventDefault();
+      } else if (e.key === 'Escape') {
+        if (ui.find.value !== '') {
+          ui.find.value = '';
+          this.applyFind();
+        } else this.grid?.focus();
+        e.preventDefault();
+      }
+    });
     ui.exportButton.addEventListener('click', () => post({ type: 'export', set: typeof this.tab === 'number' ? this.tab : undefined }));
     ui.peekButton.addEventListener('click', () => (this.peekOpen ? this.closePeek() : this.openPeek()));
     ui.peekClose.addEventListener('click', () => this.closePeek());
@@ -1023,6 +1189,7 @@ class ResultsViewer implements TestSurface {
       statements: run?.statements.map((s) => ({ text: s.text, status: s.status })) ?? [],
       banner: ui.banner.hidden ? null : ui.banner.textContent,
       emptyText: ui.empty.hidden ? null : ui.empty.textContent,
+      shape: { sort: this.currentSet() ? (this.shapeOf(this.currentSet()!.id)?.sort ?? []) : [], find: ui.find.value, rows: this.viewRows ?? null, findShown: !ui.find.hidden, findEnabled: !ui.find.disabled },
       footer: { rows: ui.footerRows.textContent, position: ui.footerPos.textContent, note: ui.footerNote.textContent, message: ui.message.textContent },
       peek: { open: this.peekOpen, title: ui.peekTitle.textContent, note: ui.peekNote.textContent, body: ui.peekBody.textContent },
       nodes: document.getElementsByTagName('*').length,

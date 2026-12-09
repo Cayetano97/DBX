@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
+import { allowedIds, migratedList } from './allow.ts';
 import { createBackend } from './backend.ts';
 import { createHandler, type McpConnection, type McpOptions } from './core.ts';
 import { startMcpHttp, type McpHttp } from './http.ts';
@@ -21,12 +22,14 @@ const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfigur
 
 const enabled = (): boolean => config().get<boolean>('enabled', false);
 const port = (): number => Math.min(65535, Math.max(1024, Math.floor(config().get<number>('port', 47865))));
-const allowedNames = (): string[] => (config().get<unknown[]>('connections', []) ?? []).filter((v): v is string => typeof v === 'string');
+const allowedEntries = (): string[] => (config().get<unknown[]>('connections', []) ?? []).filter((v): v is string => typeof v === 'string');
 
 class McpService implements vscode.Disposable {
   private readonly deps: McpDeps;
   private server: McpHttp | undefined;
   private starting: Promise<void> | undefined;
+  /** The port the server wanted but another process (another window of the editor, usually) already holds. */
+  private busy: number | undefined;
   private readonly item: vscode.StatusBarItem;
 
   constructor(deps: McpDeps) {
@@ -36,12 +39,12 @@ class McpService implements vscode.Disposable {
     this.item.command = 'dbx.mcp.menu';
   }
 
-  /** The connections the person allowed, by name or id, as they are now. */
+  /** The connections the person allowed, as they are now (the list is by id, so a rename does not take the access away). */
   allowed(): McpConnection[] {
-    const names = new Set(allowedNames());
+    const ids = allowedIds(allowedEntries(), this.deps.store.list());
     return this.deps.store
       .list()
-      .filter((p) => names.has(p.name) || names.has(p.id))
+      .filter((p) => ids.has(p.id))
       .map((p) => ({ id: p.id, name: p.name, engine: p.engine, database: p.database, ...(p.environment ? { environment: p.environment } : {}) }));
   }
 
@@ -64,19 +67,29 @@ class McpService implements vscode.Disposable {
     await this.sync(true);
   }
 
-  /** Makes the server match the settings: running when it is enabled, stopped when it is not. */
-  sync(restart = false): Promise<void> {
-    this.starting = (this.starting ?? Promise.resolve()).then(() => this.apply(restart)).catch((err) => this.deps.log.error(`MCP: ${err instanceof Error ? err.message : String(err)}`));
+  /** Rewrites names in the list as ids, once: from then on a connection can be renamed without losing its access. */
+  async migrate(): Promise<void> {
+    const list = migratedList(allowedEntries(), this.deps.store.list());
+    if (list) await config().update('connections', list, vscode.ConfigurationTarget.Global);
+  }
+
+  /**
+   * Makes the server match the settings: running when it is enabled, stopped when it is not. `quiet` is for the start of a window:
+   * a port another window already holds is then noted in the status bar instead of in a message nobody asked for.
+   */
+  sync(restart = false, quiet = false): Promise<void> {
+    this.starting = (this.starting ?? Promise.resolve()).then(() => this.apply(restart, quiet)).catch((err) => this.deps.log.error(`MCP: ${err instanceof Error ? err.message : String(err)}`));
     return this.starting;
   }
 
-  private async apply(restart: boolean): Promise<void> {
+  private async apply(restart: boolean, quiet: boolean): Promise<void> {
     const wanted = enabled();
     if (this.server && (!wanted || restart || this.server.port !== port())) {
       await this.server.close();
       this.server = undefined;
       this.deps.log.info('MCP server stopped');
     }
+    this.busy = undefined;
     if (wanted && !this.server) {
       const options: McpOptions = {
         version: String((this.deps.context.extension.packageJSON as { version?: string }).version ?? '0'),
@@ -90,13 +103,22 @@ class McpService implements vscode.Disposable {
         this.deps.log.info(`MCP server listening on 127.0.0.1:${this.server.port} for ${this.allowed().length} connection(s)`);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        void showError(/EADDRINUSE/.test(message) ? `DBX MCP: port ${port()} is in use. Choose another in dbx.mcp.port.` : `DBX MCP could not start: ${message}`);
+        const inUse = /EADDRINUSE/.test(message);
+        if (inUse) this.busy = port();
+        this.deps.log.warn(`MCP could not start: ${message}`);
+        if (!(inUse && quiet)) void showError(inUse ? `DBX MCP: port ${port()} is in use. Choose another in dbx.mcp.port.` : `DBX MCP could not start: ${message}`);
       }
     }
     this.refresh();
   }
 
   refresh(): void {
+    if (this.busy !== undefined) {
+      this.item.text = '$(warning) MCP · port in use';
+      this.item.tooltip = new vscode.MarkdownString(`The MCP server could not start: port ${this.busy} is held by another program, most likely another window of this editor that is already serving it. A client can use that one; or choose another port in \`dbx.mcp.port\`.`);
+      this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+      return this.item.show();
+    }
     if (!this.server) return void this.item.hide();
     const n = this.allowed().length;
     this.item.text = `$(plug) MCP${n === 0 ? ' (no connections)' : ` · ${n}`}`;
@@ -149,13 +171,13 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
   async function chooseConnections(): Promise<void> {
     const profiles = deps.store.list();
     if (profiles.length === 0) return void showInfo('There are no connections yet.');
-    const names = new Set(allowedNames());
+    const ids = allowedIds(allowedEntries(), profiles);
     const picked = await showPick(
-      profiles.map((p) => ({ label: p.name, description: [p.engine, p.environment].filter(Boolean).join(' · '), detail: p.environment === 'production' || p.environment === 'prod' ? 'Production: what a query returns goes to the model.' : undefined, picked: names.has(p.name) || names.has(p.id) })),
+      profiles.map((p) => ({ label: p.name, id: p.id, description: [p.engine, p.environment].filter(Boolean).join(' · '), detail: p.environment === 'production' || p.environment === 'prod' ? 'Production: what a query returns goes to the model.' : undefined, picked: ids.has(p.id) })),
       { canPickMany: true, title: 'Connections the MCP server may read', placeHolder: 'Everything a query returns is sent to the model, so share only what you are happy to show it' },
     );
     if (!picked) return;
-    await config().update('connections', picked.map((p) => p.label), vscode.ConfigurationTarget.Global);
+    await config().update('connections', picked.map((p: { id: string }) => p.id), vscode.ConfigurationTarget.Global);
     service.refresh();
   }
 
@@ -197,28 +219,32 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
     [
       'dbx.mcp.menu',
       async () => {
-        const items: (vscode.QuickPickItem & { id: string })[] = [
-          { label: '$(copy) Copy the command for Claude Code', id: 'dbx.mcp.copyClaudeCommand' },
-          { label: '$(json) Copy a .mcp.json entry', id: 'dbx.mcp.copyConfig' },
-          { label: '$(key) Copy the token', id: 'dbx.mcp.copyToken' },
-          { label: '$(database) Choose connections', id: 'dbx.mcp.chooseConnections' },
-          { label: '$(refresh) New token', id: 'dbx.mcp.regenerateToken' },
-          { label: '$(debug-stop) Turn off', id: 'dbx.mcp.disable' },
-        ];
-        const pick = await showPick(items, { placeHolder: service.running === undefined ? 'The MCP server is off' : `MCP server on ${url()}` });
+        // Off, there is one thing to offer: turning it on. Nothing of it runs, is stored or shows until then.
+        const items: (vscode.QuickPickItem & { id: string })[] = !enabled()
+          ? [{ label: '$(debug-start) Turn on', id: 'dbx.mcp.enable' }]
+          : [
+              { label: '$(copy) Copy the command for Claude Code', id: 'dbx.mcp.copyClaudeCommand' },
+              { label: '$(json) Copy a .mcp.json entry', id: 'dbx.mcp.copyConfig' },
+              { label: '$(key) Copy the token', id: 'dbx.mcp.copyToken' },
+              { label: '$(database) Choose connections', id: 'dbx.mcp.chooseConnections' },
+              { label: '$(refresh) New token', id: 'dbx.mcp.regenerateToken' },
+              { label: '$(debug-stop) Turn off', id: 'dbx.mcp.disable' },
+            ];
+        const pick = await showPick(items, { placeHolder: !enabled() ? 'The MCP server is off' : service.running === undefined ? 'The MCP server is on but not running' : `MCP server on ${url()}` });
         if (pick) await vscode.commands.executeCommand(pick.id);
       },
     ],
   ];
 
-  void service.sync();
+  // A window starts the server when it opens (the activation is at the end of the start-up), after the connections it shares are by id.
+  void service.migrate().then(() => service.sync(false, true));
   const disposables = [
     service,
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dbx.mcp.enabled') || e.affectsConfiguration('dbx.mcp.port') || e.affectsConfiguration('dbx.mcp.maxRows') || e.affectsConfiguration('dbx.mcp.defaultRows') || e.affectsConfiguration('dbx.mcp.timeoutSeconds')) void service.sync(true);
       else if (e.affectsConfiguration('dbx.mcp.connections')) service.refresh();
     }),
-    deps.store.onDidChange(() => service.refresh()),
+    deps.store.onDidChange(() => void service.migrate().then(() => service.refresh())),
     ...commands.map(([id, run]) => vscode.commands.registerCommand(id, run)),
   ];
   return { api: { running: () => service.running, token: () => service.token() }, disposables };

@@ -107,10 +107,20 @@
   "config.dbx.sql.parameters.md": "Tratta `:nome` (e `@nome` in SQL Server) in una query come parametro: il suo valore viene chiesto quando la query viene eseguita e scritto nell'istruzione come letterale. Stringhe, commenti, cast `::` e variabili dichiarate dallo script non sono parametri. Disattivalo per gli script che usano quei marcatori per altro.",
   "config.dbx.savedQueries.folder.md": "Cartella in cui sono conservate le query salvate, come file .sql (ognuno inizia con un commento che ne indica la connessione). Vuota usa una cartella propria dell'estensione. Può stare in un repository o in una cartella sincronizzata. `~` è la tua cartella home.",
   "config.dbx.mcp.enabled.md": "Esegui un **server MCP** in sola lettura su `127.0.0.1` così che un client AI come Claude Code possa vedere le connessioni elencate in `dbx.mcp.connections`: il catalogo, `describe_table` e le query `SELECT`. Serve il token (**DBX: MCP: Copia token**). Ciò che una query restituisce viene inviato al modello: condividi solo ciò che sei contento di mostrargli. Nulla di ciò che può fare modifica dati o struttura.",
-  "config.dbx.mcp.connections.md": "Nomi delle connessioni che il server MCP può leggere. Vuoto non ne condivide nessuna. **DBX: MCP: Scegli connessioni da condividere…** le modifica.",
+  "config.dbx.mcp.connections.md": "Le connessioni che il server MCP può leggere, per id (così rinominare una connessione non le toglie l'accesso). Vuoto non ne condivide nessuna. **DBX: MCP: Scegli le connessioni da condividere…** la modifica; un nome scritto qui viene convertito nell'id di quella connessione.",
   "config.dbx.mcp.port.md": "Porta del server MCP su `127.0.0.1`. Un client viene configurato con essa, quindi resta la stessa tra un'esecuzione e l'altra.",
   "config.dbx.mcp.maxRows.md": "Numero massimo di righe che una query tramite MCP può restituire, comunque quante ne chieda il client.",
   "config.dbx.mcp.defaultRows.md": "Righe che una query tramite MCP restituisce quando il client non lo dice.",
   "config.dbx.mcp.timeoutSeconds.md": "Una query tramite MCP che richiede più di questo tempo viene fermata.",
-  "config.dbx.chart.maxRows.md": "Il numero massimo di righe di un risultato di query che un grafico legge. Un risultato con più righe viene disegnato dalle prime, e il grafico lo dice: aggrega nella query (`GROUP BY`) per rappresentarlo tutto."
+  "config.dbx.chart.maxRows.md": "Il numero massimo di righe di un risultato di query che un grafico legge. Un risultato con più righe viene disegnato dalle prime, e il grafico lo dice: aggrega nella query (`GROUP BY`) per rappresentarlo tutto.",
+  "config.dbx.sql.timeoutSeconds.md": "Secondi per cui una query in un editor SQL può essere eseguita prima che DBX la interrompa, come fa Annulla. `0` significa nessun limite. Una connessione può impostarne uno proprio con `limits.queryTimeoutSeconds`.",
+  "config.dbx.sql.notifyAfterSeconds.md": "Una query che ha impiegato almeno questi secondi e che è terminata mentre la finestra di VS Code era in secondo piano viene segnalata al tuo ritorno, con un pulsante per mostrarne i risultati. `0` disattiva l'avviso.",
+  "command.dbx.log.show.title": "Mostra log",
+  "command.dbx.diagnostics.copy.title": "Copia diagnostica",
+  "command.dbx.connection.resolveError.title": "Risolvi errore di connessione",
+  "command.dbx.connection.rename.title": "Rinomina",
+  "command.dbx.connection.duplicate.title": "Duplica connessione",
+  "command.dbx.connection.moveToGroup.title": "Sposta nel gruppo…",
+  "command.dbx.group.rename.title": "Rinomina gruppo",
+  "command.dbx.group.remove.title": "Rimuovi gruppo"
 }

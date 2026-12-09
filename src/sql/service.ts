@@ -7,18 +7,19 @@ import { CancelledError, isConnectionLost, type ConnectionManager } from '../cor
 import { isLostMessage } from '../core/connectionLost.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { ConnectionProfile } from '../core/profiles.ts';
-import { parametersEnabled } from '../core/settings.ts';
-import { confirmWrite } from '../ui/confirmWrite.ts';
+import { notifyAfterMs, parametersEnabled, queryTimeoutMs } from '../core/settings.ts';
+import { confirmWrite, labelOf } from '../ui/confirmWrite.ts';
 import { isReadOnlyStatement } from './readOnly.ts';
 import type { EngineKind, QueryEvent, QueryError, RunSummary } from '../worker/protocol.ts';
 import { docKey, isSql, type SqlDocuments } from './documents.ts';
 import type { HistoryStore } from './history.ts';
-import { applyEvent, finishRun, startRun, type RunModel } from './model.ts';
+import { applyEvent, finishRun, formatDuration, startRun, type RunModel } from './model.ts';
+import { Deadline, shouldAnnounce } from './runWatch.ts';
 import { changesSchema, splitScript, statementAt } from './split.ts';
 import { findParameters, parameterNames, substituteParameters } from './params.ts';
 import type { Transactions } from './transactions.ts';
 import type { TxMode, TxState } from './txControl.ts';
-import { showInfo, showInput } from '../ui/messages.ts';
+import { showError, showInfo, showInput, showWarning } from '../ui/messages.ts';
 
 /** A piece of the editor's text that is sent to the server, and where it starts in the document. */
 export interface Piece {
@@ -166,6 +167,14 @@ export class QueryService implements vscode.Disposable {
         pieces = asked.map((p, i) => ({ ...p, text: substituteParameters(p.text, uses[i], profile.engine, values) }));
       }
     }
+    // A read-only connection takes queries and nothing else: what could change data or structure is refused before it is sent.
+    if (profile.readOnly) {
+      const refused = pieces.find((p) => !isReadOnlyStatement(p.text));
+      if (refused) {
+        void showError(vscode.l10n.t('{0} is read only: only queries can run on it. Refused: {1}', labelOf(profile), refused.text.trim().replace(/\s+/g, ' ').slice(0, 120)));
+        return session;
+      }
+    }
     // A connection that asks before it changes anything is asked about the statements that are not queries, before any of them runs.
     if (profile.confirmWrites) {
       const writes = pieces.filter((p) => !isReadOnlyStatement(p.text));
@@ -185,10 +194,14 @@ export class QueryService implements vscode.Disposable {
     this.updateContext();
     results.show(session, { reveal: true });
     const started = performance.now();
+    // A query that runs past the limit is stopped the way Cancel stops it; the time it was given is what the message says.
+    const limitMs = queryTimeoutMs(profile.limits);
+    const deadline = new Deadline(limitMs, () => void this.cancel(session.key));
     let summary: RunSummary;
     try {
       if (session.queryId === undefined) session.queryId = await manager.openQuery(profile.id);
       await this.deps.transactions.before(session, profile);
+      deadline.start();
       summary = session.stopped
         ? { status: 'cancelled', ms: performance.now() - started }
         : await manager.runQuery(session.queryId, run.id, pieces.map((p) => p.text), manager.limits(profile.id));
@@ -208,6 +221,19 @@ export class QueryService implements vscode.Disposable {
       applyEvent(run, event);
       results.event(session.key, run.id, event);
       summary = { status: 'failed', ms: performance.now() - started, error: { message, statement: Math.max(0, run.statements.length - 1) } };
+    } finally {
+      deadline.stop();
+    }
+    if (deadline.expired && summary.status === 'cancelled') {
+      const seconds = Math.round(limitMs / 1000);
+      const event: QueryEvent = {
+        kind: 'message',
+        statement: Math.max(0, run.statements.length - 1),
+        text: vscode.l10n.t('Stopped: the query ran for more than {0} seconds, the limit of this connection (dbx.sql.timeoutSeconds, or "queryTimeoutSeconds" in its limits).', seconds),
+        severity: 'error',
+      };
+      applyEvent(run, event);
+      results.event(session.key, run.id, event);
     }
     // A run whose link died under it reports that as the statement's failure, not as an error: the editor's connection is gone
     // all the same, so the next run opens a new one (and the transaction it had is told to be lost, below).
@@ -218,12 +244,31 @@ export class QueryService implements vscode.Disposable {
     finishRun(run, summary);
     session.running = false;
     results.end(session.key, run.id, summary);
+    this.announceIfLong(profile, summary, doc, session);
     // What the statements that ran did to the transaction (a failed one did nothing, but it can have spoiled the transaction it was in).
     const ran = pieces.slice(0, summary.status === 'failed' && summary.error ? summary.error.statement : pieces.length).map((p) => p.text);
     await this.deps.transactions.after(session, profile, summary, ran).catch((err) => this.deps.log.warn(`Could not tell the transaction state of ${profile.name}: ${err instanceof Error ? err.message : String(err)}`));
     this.updateContext();
     this.afterRun(doc, session, summary, source, profile);
     return session;
+  }
+
+  /** A run that took a while and ended while the window was in the background: the notice waits for whoever comes back to it. */
+  private announceIfLong(profile: ConnectionProfile, summary: RunSummary, doc: vscode.TextDocument, session: DocSession): void {
+    if (!shouldAnnounce(summary.ms, notifyAfterMs(), vscode.window.state.focused)) return;
+    const time = formatDuration(summary.ms);
+    const text =
+      summary.status === 'done'
+        ? vscode.l10n.t('The query on {0} finished after {1}.', profile.name, time)
+        : summary.status === 'failed'
+          ? vscode.l10n.t('The query on {0} failed after {1}.', profile.name, time)
+          : vscode.l10n.t('The query on {0} was stopped after {1}.', profile.name, time);
+    void (async () => {
+      const answer = await (summary.status === 'failed' ? showWarning : showInfo)(text, 'Show Results');
+      if (answer !== 'Show Results') return;
+      await vscode.window.showTextDocument(doc, { preserveFocus: false });
+      this.deps.results.show(session, { reveal: true });
+    })();
   }
 
   /** The statement a command about "this query" means: the selection, or the statement at the cursor. */

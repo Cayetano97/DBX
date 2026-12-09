@@ -1,13 +1,22 @@
 import * as vscode from 'vscode';
 import { isMongoEntry, mongoToStored, parseMongoProfile, type MongoProfile } from '../mongo/profile.ts';
 import { isRedisEntry, parseRedisProfile, redisToStored, type RedisProfile } from '../redis/profile.ts';
-import { parseProfile, toStored, type ConnectionProfile } from './profiles.ts';
+import { allGroups, moveGroup, normalizeGroup } from './groups.ts';
+import { newId, parseProfile, toStored, type ConnectionProfile } from './profiles.ts';
 
 const SECTION = 'dbx';
 const KEY = 'connections';
 
 const secretKey = (id: string) => `dbx.password.${id}`;
 const sshSecretKey = (id: string) => `dbx.ssh.${id}`;
+
+/** A connection of any kind, as far as the list of connections is concerned. */
+export interface ConnectionEntry {
+  id: string;
+  name: string;
+  kind: 'sql' | 'redis' | 'mongo';
+  group?: string;
+}
 
 /** What the SSH server is given besides a key file: a password, or the passphrase of an encrypted key. */
 export interface SshSecret {
@@ -66,6 +75,20 @@ export class ConnectionStore implements vscode.Disposable {
     return this.mongo.find((p) => p.id === id);
   }
 
+  /** Every connection, of any kind, in the order they were saved. */
+  entries(): ConnectionEntry[] {
+    return [
+      ...this.profiles.map((p): ConnectionEntry => ({ id: p.id, name: p.name, kind: 'sql', ...(p.group ? { group: p.group } : {}) })),
+      ...this.redis.map((p): ConnectionEntry => ({ id: p.id, name: p.name, kind: 'redis', ...(p.group ? { group: p.group } : {}) })),
+      ...this.mongo.map((p): ConnectionEntry => ({ id: p.id, name: p.name, kind: 'mongo', ...(p.group ? { group: p.group } : {}) })),
+    ];
+  }
+
+  /** The folders that exist (the ones that only hold other folders too), sorted. */
+  groups(): string[] {
+    return allGroups(this.entries().map((e) => e.group));
+  }
+
   /** The names of every connection, of any kind: a new one must not repeat one. */
   names(): string[] {
     return [...this.profiles.map((p) => p.name), ...this.redis.map((p) => p.name), ...this.mongo.map((p) => p.name)];
@@ -110,6 +133,58 @@ export class ConnectionStore implements vscode.Disposable {
     // A connection that no longer goes through SSH does not keep what it used there.
     if (!profile.ssh) await this.secrets.delete(sshSecretKey(profile.id));
     await this.write(this.raw().map((raw) => (this.idOf(raw) === profile.id ? toStored(profile) : raw)));
+  }
+
+  /** Puts connections in a folder (`undefined`: out of any). Only the `group` of each entry changes: nothing else in it is read or rewritten. */
+  async setGroup(ids: readonly string[], group: string | undefined): Promise<void> {
+    const wanted = new Set(ids);
+    const path = normalizeGroup(group);
+    await this.write(
+      this.raw().map((raw) => {
+        const id = this.idOf(raw);
+        if (id === undefined || !wanted.has(id) || typeof raw !== 'object' || raw === null) return raw;
+        const { group: _old, ...rest } = raw as Record<string, unknown>;
+        void _old;
+        return path ? { ...rest, group: path } : rest;
+      }),
+    );
+  }
+
+  /** Renames a folder, or moves it (`to` is its new path; `undefined` takes what is in it out of any folder): what is inside follows. */
+  async renameGroup(from: string, to: string | undefined): Promise<void> {
+    await this.write(
+      this.raw().map((raw) => {
+        if (typeof raw !== 'object' || raw === null) return raw;
+        const entry = raw as Record<string, unknown>;
+        const current = normalizeGroup(entry.group);
+        const moved = moveGroup(current, from, to);
+        if (current === undefined || moved === current) return raw;
+        const { group: _old, ...rest } = entry;
+        void _old;
+        return moved ? { ...rest, group: moved } : rest;
+      }),
+    );
+  }
+
+  /** Gives a connection another name. Its id is written down first: an entry that had none was known by its name, and the password and everything else kept under it would be lost. */
+  async rename(id: string, name: string): Promise<void> {
+    await this.write(this.raw().map((raw) => (this.idOf(raw) === id && typeof raw === 'object' && raw !== null ? { ...(raw as Record<string, unknown>), id, name } : raw)));
+  }
+
+  /** A copy of a connection (the entry as it is written, with its saved password and SSH secret) under a new id and name. Returns the new id. */
+  async duplicate(id: string, name: string): Promise<string | undefined> {
+    const raws = this.raw();
+    const at = raws.findIndex((raw) => this.idOf(raw) === id);
+    if (at < 0 || typeof raws[at] !== 'object' || raws[at] === null) return undefined;
+    const copy = newId();
+    const password = await this.getPassword(id);
+    if (password !== undefined) await this.setPassword(copy, password);
+    const tunnel = await this.getSshSecret(id);
+    if (tunnel) await this.setSshSecret(copy, tunnel);
+    // next to the original, so it is found where it is expected
+    raws.splice(at + 1, 0, { ...(raws[at] as Record<string, unknown>), id: copy, name });
+    await this.write(raws);
+    return copy;
   }
 
   async remove(id: string): Promise<void> {

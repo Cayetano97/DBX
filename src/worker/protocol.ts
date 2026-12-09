@@ -361,9 +361,14 @@ export interface Calls {
   /** Stops what `runQuery` is doing (it then answers `cancelled`). */
   cancelQuery: { params: { query: number }; result: Empty };
   /** A window of rows of a result set of the last run, like `window` for tables. */
-  queryWindow: { params: { query: number; set: number; start: number; count: number }; result: { start: number; buffer: ArrayBuffer } };
+  queryWindow: { params: { query: number; set: number; start: number; count: number; viewed?: boolean }; result: { start: number; buffer: ArrayBuffer } };
   /** The whole value of one cell of a result set (windows cut long ones). */
-  queryCell: { params: { query: number; set: number; row: number; col: number }; result: { value: string | null } };
+  queryCell: { params: { query: number; set: number; row: number; col: number; viewed?: boolean }; result: { value: string | null } };
+  /**
+   * Sorts a complete result set by these columns and keeps the rows with a text in them, without asking the server again: `rows` is how many
+   * it now shows. Windows, cells and rows asked with `viewed` read through it; an empty spec puts the set back as it came.
+   */
+  queryView: { params: { query: number; set: number; sort: { col: number; desc: boolean }[]; find: string }; result: { rows: number } };
   /**
    * Runs units on the editor's connection without touching what its last run left to read (BEGIN, COMMIT, ROLLBACK, and a probe of whether
    * a transaction is open): `value` is the first cell of the last result set, if there was one.
@@ -372,7 +377,7 @@ export interface Calls {
   /** Commit as each statement ends, or only when asked (see `QuerySession.setAutoCommit`). */
   queryMode: { params: { query: number; autoCommit: boolean }; result: Empty };
   /** Rows of a result set with their whole values (an export reads them in turns). */
-  queryRows: { params: { query: number; set: number; start: number; count: number }; result: { rows: (string | null)[][] } };
+  queryRows: { params: { query: number; set: number; start: number; count: number; viewed?: boolean }; result: { rows: (string | null)[][] } };
   closeQuery: { params: { query: number }; result: Empty };
 }
 

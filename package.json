@@ -42,7 +42,8 @@
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "activationEvents": [
-    "onLanguage:sql"
+    "onLanguage:sql",
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {
@@ -549,6 +550,48 @@
         "command": "dbx.mongo.info",
         "title": "%command.dbx.mongo.info.title%",
         "category": "DBX"
+      },
+      {
+        "command": "dbx.log.show",
+        "title": "%command.dbx.log.show.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.diagnostics.copy",
+        "title": "%command.dbx.diagnostics.copy.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.connection.resolveError",
+        "title": "%command.dbx.connection.resolveError.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.connection.rename",
+        "title": "%command.dbx.connection.rename.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.connection.duplicate",
+        "title": "%command.dbx.connection.duplicate.title%",
+        "category": "DBX",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "dbx.connection.moveToGroup",
+        "title": "%command.dbx.connection.moveToGroup.title%",
+        "category": "DBX",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "dbx.group.rename",
+        "title": "%command.dbx.group.rename.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.group.remove",
+        "title": "%command.dbx.group.remove.title%",
+        "category": "DBX"
       }
     ],
     "menus": {
@@ -720,6 +763,46 @@
         {
           "command": "dbx.mongo.drop",
           "when": "false"
+        },
+        {
+          "command": "dbx.connection.resolveError",
+          "when": "false"
+        },
+        {
+          "command": "dbx.mcp.enable",
+          "when": "!config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.disable",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.chooseConnections",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.copyClaudeCommand",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.copyConfig",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.copyToken",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.regenerateToken",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.group.rename",
+          "when": "false"
+        },
+        {
+          "command": "dbx.group.remove",
+          "when": "false"
         }
       ],
       "dbx.scriptAs": [
@@ -866,6 +949,16 @@
           "command": "dbx.mongo.add",
           "when": "view == dbx.connections",
           "group": "1_add@2"
+        },
+        {
+          "command": "dbx.log.show",
+          "when": "view == dbx.connections",
+          "group": "9_support@1"
+        },
+        {
+          "command": "dbx.diagnostics.copy",
+          "when": "view == dbx.connections",
+          "group": "9_support@2"
         }
       ],
       "view/item/context": [
@@ -977,7 +1070,7 @@
         {
           "command": "dbx.connection.remove",
           "when": "view == dbx.connections && viewItem =~ /^((redis|mongo)\\.)?connection\\./",
-          "group": "2_manage@2"
+          "group": "2_manage@9"
         },
         {
           "command": "dbx.explorer.copyName",
@@ -1093,6 +1186,31 @@
           "command": "dbx.mongo.openConsole",
           "when": "view == dbx.connections && viewItem =~ /^mongo\\.db$/",
           "group": "inline@1"
+        },
+        {
+          "command": "dbx.connection.rename",
+          "when": "view == dbx.connections && viewItem =~ /^((redis|mongo)\\.)?connection\\./",
+          "group": "2_manage@2"
+        },
+        {
+          "command": "dbx.connection.duplicate",
+          "when": "view == dbx.connections && viewItem =~ /^((redis|mongo)\\.)?connection\\./",
+          "group": "2_manage@3"
+        },
+        {
+          "command": "dbx.connection.moveToGroup",
+          "when": "view == dbx.connections && viewItem =~ /^((redis|mongo)\\.)?connection\\./",
+          "group": "2_manage@4"
+        },
+        {
+          "command": "dbx.group.rename",
+          "when": "view == dbx.connections && viewItem == group",
+          "group": "2_manage@1"
+        },
+        {
+          "command": "dbx.group.remove",
+          "when": "view == dbx.connections && viewItem == group",
+          "group": "2_manage@2"
         }
       ],
       "editor/context": [
@@ -1133,6 +1251,11 @@
         "command": "dbx.sql.explain",
         "key": "ctrl+alt+e",
         "when": "editorTextFocus && dbx.sqlEditor"
+      },
+      {
+        "command": "dbx.connection.rename",
+        "key": "f2",
+        "when": "focusedView == dbx.connections && dbx.renameable"
       }
     ],
     "configuration": {
@@ -1210,7 +1333,7 @@
               },
               "readOnly": {
                 "type": "boolean",
-                "description": "Show this connection's tables but do not let them be edited. On Redis, commands that change anything are refused."
+                "description": "Browse only: tables cannot be edited or designed and SQL editors run queries only. On Redis and MongoDB, commands that change anything are refused."
               },
               "sslCa": {
                 "type": "string",
@@ -1282,6 +1405,11 @@
                     "minimum": 1,
                     "markdownDescription": "Replaces `dbx.connection.timeoutSeconds`."
                   },
+                  "queryTimeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "markdownDescription": "Replaces `dbx.sql.timeoutSeconds`: seconds a query in a SQL editor may run before it is stopped."
+                  },
                   "maxRows": {
                     "type": "integer",
                     "minimum": 1,
@@ -1340,6 +1468,10 @@
                 "maximum": 500,
                 "default": 50,
                 "markdownDescription": "MongoDB only. Documents read per page in the collection viewer."
+              },
+              "group": {
+                "type": "string",
+                "description": "Folder of the connection list this connection is shown in. Use / for a folder inside another (for example Clients/Acme)."
               }
             },
             "allOf": [
@@ -1429,6 +1561,18 @@
           "default": 512,
           "minimum": 16,
           "description": "%config.dbx.sql.maxResultMB.description%"
+        },
+        "dbx.sql.timeoutSeconds": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "markdownDescription": "%config.dbx.sql.timeoutSeconds.md%"
+        },
+        "dbx.sql.notifyAfterSeconds": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "markdownDescription": "%config.dbx.sql.notifyAfterSeconds.md%"
         },
         "dbx.sql.intellisense.enabled": {
           "type": "boolean",
