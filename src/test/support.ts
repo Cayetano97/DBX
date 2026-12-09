@@ -224,6 +224,8 @@ export async function closeViewers(api: ExtensionApi): Promise<void> {
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
   }
   await until('all viewers to close', () => api.tables.controllers.size === 0, 10_000);
+  // The viewer gives a table back as it was left (sort, filter, widths…): what a section leaves behind is not what the next one starts from.
+  for (const conn of api.tableStates.connections()) api.tableStates.forget(conn);
 }
 
 export const rowCells = (p: Probe, row: number): string[] | undefined => {

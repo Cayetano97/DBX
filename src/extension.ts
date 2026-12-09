@@ -40,6 +40,8 @@ export interface ExtensionApi {
   themes: ThemeService;
   explorer: ExplorerProvider;
   tables: TableEditorProvider;
+  /** What the viewer remembers of each table (widths, columns, sort, filter, frozen columns); the integration tests clear it between sections. */
+  tableStates: TableStates;
   sql: SqlApi;
   intellisense: IntellisenseApi;
   ddl: DdlApi;
@@ -162,7 +164,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   // What `activate` returns is handed to any other extension that asks for it (`getExtension(...).exports`), and these objects
   // read saved passwords and run SQL: only the integration tests get them.
   if (context.extensionMode !== vscode.ExtensionMode.Test) return undefined;
-  return { store, manager, metadata, pins, themes, explorer, tables: viewer.provider, sql: sql.api, intellisense: intellisense.api, ddl: ddl.api, export: exporter.api, mcp: mcp.api, redis: redis.api, redisManager, mongo: mongo.api, mongoManager };
+  return { store, manager, metadata, pins, themes, explorer, tables: viewer.provider, tableStates, sql: sql.api, intellisense: intellisense.api, ddl: ddl.api, export: exporter.api, mcp: mcp.api, redis: redis.api, redisManager, mongo: mongo.api, mongoManager };
 }
 
 export function deactivate(): void {}

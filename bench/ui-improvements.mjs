@@ -222,6 +222,12 @@ try {
   const listening = await holds(() => portOpen(MCP_PORT), 30_000);
   check('the MCP server is listening after startup, with no SQL file open and the DBX view never shown', listening, `nothing on ${MCP_PORT}`);
 
+  // the server is a setting that can be turned off: the port closes, and opens again when it is turned back on
+  writeFileSync(settingsFile, JSON.stringify({ ...saved(), 'dbx.mcp.enabled': false }, null, 2));
+  check('turning dbx.mcp.enabled off stops the server', await holds(async () => !(await portOpen(MCP_PORT)), 20_000), 'the port is still open');
+  writeFileSync(settingsFile, JSON.stringify({ ...saved(), 'dbx.mcp.enabled': true }, null, 2));
+  check('... and turning it on starts it again', await holds(() => portOpen(MCP_PORT), 20_000), 'the port stayed closed');
+
   await palette('View: Show DBX');
   await treeRow('UI Postgres').waitFor({ timeout: 30_000 });
   await shot('10-groups');
@@ -449,7 +455,7 @@ try {
 
   // ---- the timeout ----
   settings['dbx.sql.timeoutSeconds'] = 2;
-  writeFileSync(settingsFile, JSON.stringify({ ...saved(), 'dbx.sql.timeoutSeconds': 2 }, null, 2));
+  writeFileSync(settingsFile, JSON.stringify({ ...saved(), 'dbx.sql.timeoutSeconds': 2, 'dbx.sql.notifyAfterSeconds': 1 }, null, 2));
   await sleep(1500);
   await replaceText('select pg_sleep(8);');
   const started = Date.now();
@@ -462,6 +468,10 @@ try {
   const said = (await viewer().locator('.dbx-m-line').allTextContents()).join(' ');
   check('the message says the limit was the reason', /ran for more than 2 seconds/.test(said), said);
   await shot('41-timeout');
+  // a run that lasted more than dbx.sql.notifyAfterSeconds says so when it ends, but only when nobody is looking at the window
+  const focused = await page.evaluate(() => document.hasFocus());
+  const noticed = await holds(async () => /was stopped after/.test((await page.locator('.notifications-toasts').textContent()) ?? ''), 5000);
+  check(`the notice about a long run is shown only with the window in the background (it was ${focused ? 'in front: no notice' : 'in the background: a notice'})`, noticed === !focused, `focused ${focused}, notice ${noticed}`);
 
   // (the connection that was refused on purpose is logged as an error too)
   const jsErrors = problems.filter((p) => /table-viewer|dbx|vscode-webview/i.test(p) && !/Failed to load resource|DevTools|Could not connect to Wrong Password/.test(p));
