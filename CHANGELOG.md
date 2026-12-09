@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A password is saved only after the server has accepted it (it used to be stored before it was checked).
 - Changing something that does not affect how the server is reached (name, label, color, guards, limits, group) no longer tests the connection again.
 
+### Fixed
+
+- A saved query follows its connection when the connection is renamed, including a query that is open with unsaved text.
+- A chart or an export of a filtered or sorted result uses the rows and the order the page shows.
+- The MCP server still starts when its allowed-connection list cannot be rewritten; a failure to save a password or an SSH secret in the keychain does not fail a connection that works.
+- A damaged remembered table state, or a group path longer than 80 characters, no longer breaks or silently changes the tree.
+- Oracle disconnects are recognized; Redis and MongoDB offer Re-enter Password and Show Log like SQL connections; a cancelled connection test no longer races the next attempt.
+
 ## [0.1.1] - 2026-12-08
 
 ### Added
