@@ -236,16 +236,20 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
     ],
   ];
 
+  // A failure to rewrite the list is not a reason to keep the server off: the names it has still work, and the next store change tries again.
+  const migrate = (): Promise<void> =>
+    service.migrate().catch((err) => deps.log.warn(`MCP: could not turn the allowed connections into ids: ${err instanceof Error ? err.message : String(err)}`));
+
   // A window starts the server when it opens (the activation is at the end of the start-up), after the connections it shares are by id.
-  void service.migrate().then(() => service.sync(false, true));
+  void migrate().then(() => service.sync(false, true));
   const disposables = [
     service,
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dbx.mcp.enabled') || e.affectsConfiguration('dbx.mcp.port') || e.affectsConfiguration('dbx.mcp.maxRows') || e.affectsConfiguration('dbx.mcp.defaultRows') || e.affectsConfiguration('dbx.mcp.timeoutSeconds')) void service.sync(true);
       // (a name written in the list is turned into the id of its connection right away: renaming it later must not take the access away)
-      else if (e.affectsConfiguration('dbx.mcp.connections')) void service.migrate().then(() => service.refresh());
+      else if (e.affectsConfiguration('dbx.mcp.connections')) void migrate().then(() => service.refresh());
     }),
-    deps.store.onDidChange(() => void service.migrate().then(() => service.refresh())),
+    deps.store.onDidChange(() => void migrate().then(() => service.refresh())),
     ...commands.map(([id, run]) => vscode.commands.registerCommand(id, run)),
   ];
   return { api: { running: () => service.running, token: () => service.token() }, disposables };

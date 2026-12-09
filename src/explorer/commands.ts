@@ -28,7 +28,10 @@ export interface CommandDeps {
   redis: RedisHandlers;
   /** So do MongoDB connections. */
   mongo: MongoHandlers;
-  /** What is selected in the tree now (for the commands that a key runs without being handed a node). */
+  /**
+   * What is selected in the tree now: a keybinding or the palette gets no node. A command run from the tree gets the clicked node
+   * and, because the view is `canSelectMany`, the whole selection as its second argument.
+   */
   selected: () => readonly Node[];
 }
 

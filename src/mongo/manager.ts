@@ -26,6 +26,8 @@ export class MongoManager implements vscode.Disposable {
   private readonly connecting = new Map<string, Promise<MongoSession>>();
   private readonly listener: vscode.Disposable;
   private module: typeof Impl | undefined;
+  /** A number per test: a cancelled test may still be finishing while the next one starts. */
+  private testSerial = 0;
 
   private readonly store: ConnectionStore;
   private readonly connections: ConnectionManager;
@@ -77,7 +79,7 @@ export class MongoManager implements vscode.Disposable {
 
   /** Connects and closes again, to validate a profile before it is saved. Gives the server's version. */
   async test(profile: MongoProfile, password: string, tunnel?: SshSecret): Promise<string> {
-    const conn = `test:${profile.id}`;
+    const conn = `test:${profile.id}:${++this.testSerial}`;
     try {
       const session = await this.module_().MongoSession.connect(await this.optionsFor(conn, profile, password, tunnel));
       const version = `${session.info.version}${session.info.topology === 'standalone' ? '' : ` · ${session.info.topology}`}`;

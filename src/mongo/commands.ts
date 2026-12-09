@@ -154,6 +154,29 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     for (const [key, panel] of consoles) if (key.startsWith(`${profile.id}\u0001`)) panel.panel.dispose();
   }
 
+  /** A wrong password is corrected with one question: the new one is tried first, and only kept if the server takes it. */
+  async function reenterPassword(profile: MongoProfile): Promise<void> {
+    const entered = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user || 'default', profile.host), password: true, ignoreFocusOut: true });
+    if (entered === undefined) return;
+    const via = profile.ssh ? await store.getSshSecret(profile.id) : undefined;
+    try {
+      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(profile, entered, via), token));
+      if (tested === CANCELLED) return;
+    } catch (err) {
+      if (err instanceof CancelledError) return;
+      const message = err instanceof Error ? err.message : String(err);
+      const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
+      const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : ['Re-enter Password', 'Edit Connection', 'Show Log'];
+      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+      if (choice === 'Re-enter Password') await reenterPassword(profile);
+      else if (choice === 'Edit Connection') await edit({ kind: 'mongoConn', conn: profile.id });
+      else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
+      return;
+    }
+    await store.setPassword(profile.id, entered);
+    await connect({ kind: 'mongoConn', conn: profile.id });
+  }
+
   async function connect(node?: Node): Promise<void> {
     const profile = await pickMongo(node, 'Connect to…');
     if (!profile) return;
@@ -166,10 +189,12 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       if (err instanceof CancelledError) return;
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
-      const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection'] : kind.auth ? ['Edit Connection'] : ['Retry', 'Edit Connection'];
+      const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : kind.auth ? ['Re-enter Password', 'Edit Connection', 'Show Log'] : ['Retry', 'Edit Connection', 'Show Log'];
       const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Retry') await connect({ kind: 'mongoConn', conn: profile.id });
+      else if (choice === 'Re-enter Password') await reenterPassword(profile);
       else if (choice === 'Edit Connection') await edit({ kind: 'mongoConn', conn: profile.id });
+      else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
       else if (choice === 'Trust Certificate and Retry') {
         const answer = await showWarning(
           vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),

@@ -108,9 +108,12 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     if (this.state(id).kind === 'error') this.set(id, { kind: 'disconnected' });
   }
 
+  /** A number per test: a test that was cancelled may still be finishing while the next one starts, and each cleans up only its own. */
+  private testSerial = 0;
+
   /** Opens and closes a throwaway connection, to validate a profile before saving it. */
   async test(profile: ConnectionProfile, password: string, tunnel?: SshSecret): Promise<string> {
-    const conn = `test:${profile.id}`;
+    const conn = `test:${profile.id}:${++this.testSerial}`;
     try {
       const config = await this.configFor(conn, profile, password, tunnel);
       const { serverVersion } = await this.worker.call('connect', { conn, config });
@@ -140,12 +143,18 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
     const { openTunnel } = require(file) as typeof Ssh;
     const { auth, remember } = await this.sshAuth(profile, ssh, saved);
     const tunnel = await openTunnel(ssh, auth, { host: profile.host, port: profile.port }, { timeoutMs: (profile.limits?.timeoutSeconds ?? 0) > 0 ? (profile.limits?.timeoutSeconds as number) * 1000 : connectTimeoutMs(), verify: (fingerprint) => hostKeys.verify(ssh.host, ssh.port, fingerprint) });
-    // The SSH server took what was typed: now it is kept (a wrong one would only fail the same way next time).
-    await remember?.();
+    // The tunnel is tracked before anything is stored: a keychain that cannot write the secret must not leave it open with nobody to close it.
     this.tunnels.set(conn, tunnel);
     tunnel.onClose(() => {
       if (this.tunnels.get(conn) === tunnel) this.tunnels.delete(conn);
     });
+    // The SSH server took what was typed: now it is kept (a wrong one would only fail the same way next time). A keychain that
+    // cannot write it is a warning, not a failed connection.
+    try {
+      await remember?.();
+    } catch (err) {
+      this.log.warn(`Could not save the SSH secret of ${profile.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
     this.log.info(`SSH tunnel for ${profile.name} through ${ssh.user}@${ssh.host}:${ssh.port} is open on 127.0.0.1:${tunnel.port}`);
     return { host: tunnel.host, port: tunnel.port };
   }
@@ -365,7 +374,14 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
       const config = await this.configFor(id, profile, password);
       const { serverVersion } = await this.worker.call('connect', { conn: id, config });
       // What was typed is kept once the server has accepted it: a mistyped password is not saved to fail the same way for ever.
-      if (typed) await this.store.setPassword(profile.id, password);
+      // A keychain that cannot write it is a warning, not a failed connection: the password is already doing its work.
+      if (typed) {
+        try {
+          await this.store.setPassword(profile.id, password);
+        } catch (err) {
+          this.log.warn(`Could not save the password of ${profile.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
       this.opened.set(id, profile);
       this.failed.delete(id);
       this.generations.set(id, (this.generations.get(id) ?? 0) + 1);

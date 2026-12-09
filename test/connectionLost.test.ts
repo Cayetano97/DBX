@@ -24,6 +24,13 @@ test('a link the server ended is lost, whichever driver reports it', () => {
   assert.ok(lost('Not connected: 3f2a'));
   assert.ok(lost('Data worker exited with code 1'));
   assert.ok(lost('Unknown session 12'));
+  // Oracle: the thin driver's own codes and the server ending the session
+  assert.ok(lost('NJS-500: connection to the database failed'));
+  assert.ok(lost('DPI-1010: the connection is not open'));
+  assert.ok(lost('DPI-1080: connection was closed by ORA-03113'));
+  assert.ok(lost('ORA-03113: end-of-file on communication channel'));
+  assert.ok(lost('ORA-01012: not logged on'));
+  assert.ok(!lost('ORA-00942: table or view does not exist'));
 });
 
 test('a request the server refused is not a lost link', () => {

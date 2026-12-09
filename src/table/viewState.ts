@@ -68,6 +68,17 @@ export interface Memory {
 
 const KEY = 'dbx.tableStates';
 
+/** The connection a stored key was made for, or undefined when the key is not one this code wrote. */
+const connectionOfKey = (key: string): string | undefined => {
+  try {
+    const parts = JSON.parse(key) as unknown;
+    if (!Array.isArray(parts) || parts.length !== 3 || !parts.every((part) => typeof part === 'string')) return undefined;
+    return parts[0] as string;
+  } catch {
+    return undefined;
+  }
+};
+
 export class TableStates {
   private readonly memory: Memory;
   private entries: [string, TableState][];
@@ -76,7 +87,10 @@ export class TableStates {
     this.memory = memory;
     const stored = memory.get<unknown>(KEY, []);
     this.entries = Array.isArray(stored)
-      ? stored.flatMap((entry): [string, TableState][] => (Array.isArray(entry) && typeof entry[0] === 'string' ? [[entry[0], cleanState(entry[1])]] : [])).slice(0, MAX_REMEMBERED)
+      ? stored
+          .flatMap((entry): [string, TableState][] => (Array.isArray(entry) && typeof entry[0] === 'string' ? [[entry[0], cleanState(entry[1])]] : []))
+          .filter(([key]) => connectionOfKey(key) !== undefined)
+          .slice(0, MAX_REMEMBERED)
       : [];
   }
 
@@ -101,12 +115,12 @@ export class TableStates {
 
   /** The connections that have tables remembered. */
   connections(): string[] {
-    return [...new Set(this.entries.map(([k]) => (JSON.parse(k) as string[])[0]))];
+    return [...new Set(this.entries.map(([k]) => connectionOfKey(k)).filter((conn): conn is string => conn !== undefined))];
   }
 
   /** Forgets every table of a connection (it was removed). */
   forget(conn: string): void {
-    this.entries = this.entries.filter(([k]) => (JSON.parse(k) as string[])[0] !== conn);
+    this.entries = this.entries.filter(([k]) => connectionOfKey(k) !== conn);
     void Promise.resolve(this.memory.update(KEY, this.entries)).catch(() => {});
   }
 }

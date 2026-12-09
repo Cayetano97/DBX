@@ -14,6 +14,11 @@ test('normalizeGroup trims the parts and drops the empty ones', () => {
   assert.equal(normalizeGroup(undefined), undefined);
 });
 
+test('a nested path is not cut to the 80-character limit of one name', () => {
+  const path = 'Clients/' + 'x'.repeat(100);
+  assert.equal(normalizeGroup(path), path);
+});
+
 test('names and parents', () => {
   assert.equal(groupName('a/b/c'), 'c');
   assert.equal(groupName('a'), 'a');

@@ -11,7 +11,7 @@ export function normalizeGroup(raw: unknown): string | undefined {
     .split(GROUP_SEPARATOR)
     .map((part) => part.trim())
     .filter((part) => part !== '');
-  const path = parts.join(GROUP_SEPARATOR).slice(0, MAX_GROUP_LENGTH).replace(/\/$/, '');
+  const path = parts.join(GROUP_SEPARATOR);
   return path === '' ? undefined : path;
 }
 

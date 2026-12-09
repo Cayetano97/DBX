@@ -85,3 +85,12 @@ test('forgetting a connection drops its tables only, and damaged memory is ignor
   assert.equal(new TableStates(memory('garbage')).get('c', 's', 't'), undefined);
   assert.equal(new TableStates(memory([['x', { frozen: 'many' }], 'junk', [1, 2]])).get('c', 's', 't'), undefined);
 });
+
+test('damaged keys are ignored instead of throwing when the connection list is asked or a connection is forgotten', () => {
+  const states = new TableStates(memory([['junk', { frozen: 1 }], [JSON.stringify(['c', 's', 't']), { frozen: 2 }], ['["only-one"]', { frozen: 3 }], [JSON.stringify([1, 's', 't']), { frozen: 4 }]]));
+  assert.deepEqual(states.connections(), ['c']);
+  assert.equal(states.get('c', 's', 't')?.frozen, 2);
+  assert.doesNotThrow(() => states.connections());
+  assert.doesNotThrow(() => states.forget('c'));
+  assert.equal(states.get('c', 's', 't'), undefined);
+});
