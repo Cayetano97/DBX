@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { CancelledError } from '../core/connectionManager.ts';
 import type { ConnectionStore, SshSecret } from '../core/connectionStore.ts';
+import { CANCELLED, untilCancelled } from '../core/untilCancelled.ts';
 import { isMongoNode } from '../explorer/model.ts';
 import type { Node } from '../explorer/model.ts';
 import type { PageThemes } from '../theme/pages.ts';
@@ -82,10 +83,13 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…` }, () => mongo.test(candidate, secret, via));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(mongo.test(candidate, secret, via), token));
+        if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: MongoDB ${version}`);
         break;
       } catch (err) {
+        // Escape at the SSH password or passphrase is an answer, not a failure to report.
+        if (err instanceof CancelledError) return 'cancelled';
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
         const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));

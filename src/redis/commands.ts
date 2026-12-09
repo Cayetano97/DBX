@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { CancelledError } from '../core/connectionManager.ts';
 import type { ConnectionStore, SshSecret } from '../core/connectionStore.ts';
+import { CANCELLED, untilCancelled } from '../core/untilCancelled.ts';
 import { isRedisNode } from '../explorer/model.ts';
 import type { Node, RedisNode } from '../explorer/model.ts';
 import type { PageThemes } from '../theme/pages.ts';
@@ -83,10 +84,13 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…` }, () => redis.test(candidate, secret, via));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(redis.test(candidate, secret, via), token));
+        if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: Redis ${version}`);
         break;
       } catch (err) {
+        // Escape at the SSH password or passphrase is an answer, not a failure to report.
+        if (err instanceof CancelledError) return 'cancelled';
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
         const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));

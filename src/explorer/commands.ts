@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { CancelledError, type ConnectionManager } from '../core/connectionManager.ts';
 import { parseConnectionUrl } from '../core/connectionUrl.ts';
+import { CANCELLED, untilCancelled } from '../core/untilCancelled.ts';
 import type { ConnectionStore, SshSecret } from '../core/connectionStore.ts';
 import type { MetadataStore } from '../core/metadataStore.ts';
 import type { Pin, PinStore } from '../core/pinStore.ts';
@@ -62,9 +63,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…` }, () => manager.test(candidate, secret, via));
+        const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(manager.test(candidate, secret, via), token));
+        if (tested === CANCELLED) return 'cancelled';
         break;
       } catch (err) {
+        // Escape at the SSH password or passphrase is an answer, not a failure to report.
+        if (err instanceof CancelledError) return 'cancelled';
         const message = err instanceof Error ? err.message : String(err);
         const certificate = err instanceof WorkerError && err.kind === 'certificate';
         const actions = ['Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : [])];
