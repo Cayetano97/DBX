@@ -402,10 +402,17 @@ try {
   const unfreeze = viewer().locator('.dbx-menu:visible .dbx-menuitem', { hasText: 'Unfreeze columns' }).first();
   const wasDisabled = await unfreeze.getAttribute('aria-disabled');
   await unfreeze.click();
-  const snapshot = () => viewer().locator('body').evaluate(() => ({
-    frozen: document.querySelectorAll('.dbx-frozen').length,
-    shifted: [...document.querySelectorAll('.dbx-cell, .dbx-hcell')].filter((e) => e.style.transform && e.style.transform !== 'none').length,
-  }));
+  // (the rows the grid keeps in reserve are hidden: what counts is what can be seen)
+  const snapshot = () => viewer().locator('body').evaluate(() => {
+    const seen = (e) => e.getClientRects().length > 0;
+    const all = [...document.querySelectorAll('.dbx-cell, .dbx-hcell')];
+    return {
+      frozen: all.filter((e) => seen(e) && e.classList.contains('dbx-frozen')).length,
+      shifted: all.filter((e) => seen(e) && e.style.transform && e.style.transform !== 'none').length,
+      reservedFrozen: all.filter((e) => !seen(e) && e.classList.contains('dbx-frozen')).length,
+      rows: [...document.querySelectorAll('.dbx-row')].filter(seen).length,
+    };
+  });
   await holds(async () => (await snapshot()).frozen === 0, 3000);
   const left = { ...(await snapshot()), wasDisabled };
   check('Unfreeze columns leaves no frozen column and no shifted cell', left.frozen === 0 && left.shifted === 0, left);
