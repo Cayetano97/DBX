@@ -480,6 +480,8 @@ try {
   const noticed = await holds(async () => /was stopped after/.test((await page.locator('.notifications-toasts').textContent()) ?? ''), 5000);
   check(`the notice about a long run is shown only with the window in the background (it was ${focused ? 'in front: no notice' : 'in the background: a notice'})`, noticed === !focused, `focused ${focused}, notice ${noticed}`);
 
+  // (the other half, the notice when the window is in the background, is in the integration suite: phase4 "timeout"; here the window is
+  // one Playwright keeps in focus)
   // (the connection that was refused on purpose is logged as an error too)
   const jsErrors = problems.filter((p) => /table-viewer|dbx|vscode-webview/i.test(p) && !/Failed to load resource|DevTools|Could not connect to Wrong Password/.test(p));
   check('no script errors in the window', jsErrors.length === 0, jsErrors.slice(0, 3).join(' | '));

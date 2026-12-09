@@ -538,7 +538,72 @@ async function gate(ctx: Ctx): Promise<void> {
 
 // ---- run ----------------------------------------------------------------------------------------------------------------
 
-const SECTIONS = ['basics', 'text', 'failing', 'messages', 'state', 'streaming', 'limit', 'lifecycle', 'concurrent', 'gate'];
+/**
+ * The time limit of a query (dbx.sql.timeoutSeconds) and the notice for a long one (dbx.sql.notifyAfterSeconds): the query is stopped on the
+ * server, and the notice comes when nobody is looking at the window. Whether the window has the focus is whatever the window of the test
+ * has, so it is set here: both cases are run.
+ */
+async function timeout(ctx: Ctx): Promise<void> {
+  const { engine } = ctx;
+  const wait = (seconds: number) => (engine === 'pg' ? `select pg_sleep(${seconds})` : `waitfor delay '00:00:${String(seconds).padStart(2, '0')}'`);
+  const config = vscode.workspace.getConfiguration('dbx.sql');
+  const w = vscode.window as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const real = { showInformationMessage: w.showInformationMessage, showWarningMessage: w.showWarningMessage };
+  const notices: string[] = [];
+  w.showInformationMessage = (message: unknown) => (notices.push(String(message)), Promise.resolve(undefined));
+  w.showWarningMessage = (message: unknown) => (notices.push(String(message)), Promise.resolve(undefined));
+  const state = Object.getOwnPropertyDescriptor(vscode.window, 'state');
+  const focus = (focused: boolean): void => void Object.defineProperty(vscode.window, 'state', { configurable: true, get: () => ({ focused, active: focused }) });
+  await config.update('timeoutSeconds', 2, vscode.ConfigurationTarget.Global);
+  await config.update('notifyAfterSeconds', 1, vscode.ConfigurationTarget.Global);
+  try {
+    // in the background: the run is stopped at the limit, and says so
+    focus(false);
+    let editor = await newQuery(ctx, `${wait(8)};`);
+    place(editor, 0, 3);
+    let started = performance.now();
+    await vscode.commands.executeCommand('dbx.sql.run');
+    let took = performance.now() - started;
+    check(`${engine}: a query past the limit is stopped on the server (2 s limit, 8 s query)`, took >= 1500 && took < 6500, round(took));
+    await until('the notice', () => notices.some((n) => /was stopped after/.test(n)), 5000).catch(() => undefined);
+    check(`${engine}: with the window in the background, the run that was stopped says so`, notices.some((n) => /was stopped after/.test(n)), notices);
+    await closeEditors(ctx);
+
+    // in front: no notice, even when the run was long
+    notices.length = 0;
+    focus(true);
+    editor = await newQuery(ctx, `${wait(8)};`);
+    place(editor, 0, 3);
+    started = performance.now();
+    await vscode.commands.executeCommand('dbx.sql.run');
+    took = performance.now() - started;
+    await sleep(500);
+    check(`${engine}: the limit holds with the window in front too`, took >= 1500 && took < 6500, round(took));
+    check(`${engine}: ... and nothing is announced to someone who is looking`, notices.length === 0, notices);
+    await closeEditors(ctx);
+
+    // a limit of 0 is none: a run that is longer than the limit it would have had is left alone
+    notices.length = 0;
+    await config.update('timeoutSeconds', 0, vscode.ConfigurationTarget.Global);
+    focus(false);
+    editor = await newQuery(ctx, `${wait(3)};`);
+    place(editor, 0, 3);
+    started = performance.now();
+    await vscode.commands.executeCommand('dbx.sql.run');
+    took = performance.now() - started;
+    check(`${engine}: without a limit a 3 s query runs to the end`, took >= 2800, round(took));
+    await until('the notice', () => notices.some((n) => /finished after/.test(n)), 5000).catch(() => undefined);
+    check(`${engine}: ... and, in the background, the run that finished says so`, notices.some((n) => /finished after/.test(n)), notices);
+    await closeEditors(ctx);
+  } finally {
+    Object.assign(w, real);
+    if (state) Object.defineProperty(vscode.window, 'state', state);
+    await config.update('timeoutSeconds', undefined, vscode.ConfigurationTarget.Global);
+    await config.update('notifyAfterSeconds', undefined, vscode.ConfigurationTarget.Global);
+  }
+}
+
+const SECTIONS = ['basics', 'text', 'failing', 'messages', 'state', 'streaming', 'limit', 'timeout', 'lifecycle', 'concurrent', 'gate'];
 
 export async function run(): Promise<void> {
   const out = process.env.DBX_BENCH_OUT;
@@ -578,7 +643,7 @@ export async function run(): Promise<void> {
       { profile: { id: 'it-pg', name: 'IT Postgres', engine: 'pg', host: '127.0.0.1', port: 55432, database: 'dbx', user: 'dbx', ssl: 'disable' }, password: env.DBX_PG_PASSWORD, main: 'public' },
       { profile: { id: 'it-sql', name: 'IT SQL Server', engine: 'mssql', host: '127.0.0.1', port: 41433, database: 'dbx', user: 'sa', encrypt: true, trustServerCertificate: true }, password: env.DBX_MSSQL_PASSWORD, main: 'dbo' },
     ];
-    // `only=pg,gate` narrows the run to engines (pg, mssql) and sections (basics, text, failing, messages, state, streaming,
+    // `only=pg,gate` narrows the run to engines (pg, mssql) and sections (basics, text, failing, messages, state, streaming, timeout,
     // limit, lifecycle, concurrent, gate); a kind that is not named is not narrowed.
     const only = (process.env.DBX_BENCH_ONLY ?? '').split(',').filter(Boolean);
     const narrowed = (names: string[]) => only.some((name) => names.includes(name));
@@ -598,6 +663,7 @@ export async function run(): Promise<void> {
         if (wants('state')) await section(ctx, 'session state', () => sessionState(ctx));
         if (wants('streaming')) await section(ctx, 'streaming and cancelling', () => streaming(ctx));
         if (wants('limit')) await section(ctx, 'the row limit', () => limit(ctx));
+        if (wants('timeout')) await section(ctx, 'the time limit', () => timeout(ctx));
         if (wants('lifecycle')) await section(ctx, 'the view and the editors', () => lifecycle(ctx));
         if (wants('concurrent')) await section(ctx, 'editors side by side', () => concurrent(ctx));
         if (wants('gate')) await section(ctx, 'the performance gate', () => gate(ctx));
