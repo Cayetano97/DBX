@@ -4,6 +4,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { CancelledError, isConnectionLost, type ConnectionManager } from '../core/connectionManager.ts';
+import { isLostMessage } from '../core/connectionLost.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { ConnectionProfile } from '../core/profiles.ts';
 import { parametersEnabled } from '../core/settings.ts';
@@ -207,6 +208,12 @@ export class QueryService implements vscode.Disposable {
       applyEvent(run, event);
       results.event(session.key, run.id, event);
       summary = { status: 'failed', ms: performance.now() - started, error: { message, statement: Math.max(0, run.statements.length - 1) } };
+    }
+    // A run whose link died under it reports that as the statement's failure, not as an error: the editor's connection is gone
+    // all the same, so the next run opens a new one (and the transaction it had is told to be lost, below).
+    if (session.queryId !== undefined && summary.status === 'failed' && summary.error && isLostMessage(summary.error.message)) {
+      void this.deps.manager.closeQuery(session.queryId);
+      session.queryId = undefined;
     }
     finishRun(run, summary);
     session.running = false;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isConnectionLost } from '../src/core/connectionLost.ts';
+import { isConnectionLost, isLostMessage } from '../src/core/connectionLost.ts';
 
 const lost = (message: string): boolean => isConnectionLost(new Error(message));
 
@@ -44,4 +44,9 @@ test('tedious refusing a request made too soon does not make a healthy link look
 test('only errors are looked at', () => {
   assert.ok(!isConnectionLost('Connection lost'));
   assert.ok(!isConnectionLost(undefined));
+});
+
+test('a message alone can be asked about (a run that failed reports its error as text)', () => {
+  assert.ok(isLostMessage("Can't add new command when connection is in closed state"));
+  assert.ok(!isLostMessage('Duplicate entry for key PRIMARY'));
 });

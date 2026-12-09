@@ -20,5 +20,8 @@ const LOST = new RegExp(
   'i',
 );
 
+/** Whether what a driver said means that the link to the server died (as opposed to the server refusing a request). */
+export const isLostMessage = (message: string): boolean => LOST.test(message);
+
 /** The link to the server died (as opposed to the server refusing a request). */
-export const isConnectionLost = (err: unknown): boolean => err instanceof Error && LOST.test(err.message);
+export const isConnectionLost = (err: unknown): boolean => err instanceof Error && isLostMessage(err.message);

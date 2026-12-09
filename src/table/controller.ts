@@ -67,6 +67,7 @@ export class TableController implements vscode.Disposable {
   private failure: Failure | undefined;
   private closedReason: string | undefined;
   private opening: Promise<void> | undefined;
+  private reopening: Promise<boolean> | undefined;
   private saving: Promise<unknown> = Promise.resolve();
   private flushed: (() => void) | undefined;
   private generation = 0;
@@ -88,6 +89,10 @@ export class TableController implements vscode.Disposable {
     this.subscriptions = [
       panel.webview.onDidReceiveMessage((message: ToHost) => void this.onMessage(message)),
       deps.manager.onDidChangeState((conn) => this.onConnectionState(conn)),
+      // Coming back to a table that closed while it was out of sight is an interaction too.
+      panel.onDidChangeViewState((event) => {
+        if (event.webviewPanel.visible) this.reopenIfClosed();
+      }),
     ];
     // The table is opened while the page loads, not after it has: connecting and reading the catalog take about as long as the
     // page does to start, so the two go at once and the page is told when both are done.
@@ -211,9 +216,29 @@ export class TableController implements vscode.Disposable {
     }
   }
 
-  private async handleCall(m: CallMessage): Promise<void> {
+  /**
+   * The link to the server died while the table sat open (the server restarted, the network dropped): opens the table again, which
+   * connects again. One attempt at a time, whoever asks; false when the table could not be opened.
+   */
+  private reopen(): Promise<boolean> {
+    const opening = this.opening ?? (this.opening = this.open().finally(() => (this.opening = undefined)));
+    return (this.reopening ??= opening.then(() => this.session !== undefined).finally(() => (this.reopening = undefined)));
+  }
+
+  /** Whether a closed table may open itself again: the connection was not closed on purpose, and it did not fail for a reason that repeating will not change. */
+  private mayReopen(): boolean {
+    const { manager } = this.deps;
+    const { conn } = this.target;
+    return !this.disposed && !manager.wasClosedByUser(conn) && manager.state(conn).kind !== 'error';
+  }
+
+  private async handleCall(m: CallMessage, again = false): Promise<void> {
     const session = this.session;
-    if (session === undefined) return this.fail(m.id, new Error(this.closedReason ?? 'The table is not open'));
+    if (session === undefined) {
+      // A table that is opening again after a lost link answers what was asked meanwhile, instead of saying it is closed.
+      if (this.reopening && !again && (await this.reopening)) return this.handleCall(m, true);
+      return this.fail(m.id, new Error(this.closedReason ?? 'The table is not open'));
+    }
     const { manager } = this.deps;
     try {
       let result: unknown;
@@ -235,8 +260,19 @@ export class TableController implements vscode.Disposable {
       }
       this.post({ type: 'reply', id: m.id, ok: true, result });
     } catch (err) {
+      const lost = isConnectionLost(err);
+      // What was asked only reads, so it is safe to ask again once the table is open on a new link (nobody has to press Reconnect).
+      if (lost && !again && this.mayReopen()) {
+        if (session === this.session || this.reopening) {
+          // The table comes back with the sort and filter that were asked for, which is what the page is about to show.
+          if (m.call === 'view') this.view = { sort: m.sort, filter: m.filter };
+          if (await this.reopen()) return this.handleCall(m, true);
+        } else if (this.session !== undefined) {
+          return this.handleCall(m, true); // another call found out first, and the table is already open again
+        }
+      }
       this.fail(m.id, err);
-      if (isConnectionLost(err) && session === this.session) this.markClosed(vscode.l10n.t('The connection to the database was lost.'));
+      if (lost && session === this.session) this.markClosed(vscode.l10n.t('The connection to the database was lost.'));
     }
   }
 
@@ -600,10 +636,21 @@ export class TableController implements vscode.Disposable {
   }
 
   private onConnectionState(conn: string): void {
-    if (conn !== this.target.conn || this.session === undefined) return;
+    if (conn !== this.target.conn) return;
     const state = this.deps.manager.state(conn);
+    if (this.session === undefined) {
+      // A closed table comes back when its connection does: something the person did (opening a table, expanding a node) just connected again.
+      if (state.kind === 'connected') this.reopenIfClosed();
+      return;
+    }
     if (state.kind === 'disconnected') this.markClosed(vscode.l10n.t('The connection was closed.'));
     else if (state.kind === 'error') this.markClosed(state.message);
+  }
+
+  /** A table closed by a lost link opens again once the person looks at it, so that nobody has to press Reconnect. */
+  private reopenIfClosed(): void {
+    if (this.closedReason === undefined || this.opening || this.reopening || !this.panel.visible || !this.mayReopen()) return;
+    void this.reopen();
   }
 
   private post(message: ToWebview): void {
