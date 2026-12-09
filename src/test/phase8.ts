@@ -97,6 +97,21 @@ export async function run(): Promise<void> {
     check('taking the connection off the list takes effect at once', none.text === '[]', none.text);
     await mcp.update('connections', ['IT8 Postgres'], vscode.ConfigurationTarget.Global);
 
+    // the list is by id: a name written in it becomes the id of its connection, and renaming the connection keeps the access
+    const stored = await until('the name in the list to become an id', () => {
+      const list = vscode.workspace.getConfiguration('dbx.mcp').get<string[]>('connections', []); // (a fresh read: `mcp` is a snapshot)
+      return list.length === 1 && list[0] === pg.id ? list : undefined;
+    });
+    check('a name written in the list is turned into the id of its connection', stored[0] === pg.id, stored);
+    await store.rename(pg.id, 'IT8 Renamed');
+    await sleep(500);
+    const renamed = JSON.parse((await tool(token, 'list_connections', {})).text) as { name: string }[];
+    check('a connection that was renamed keeps its access, under its new name', JSON.stringify(renamed.map((c) => c.name)) === JSON.stringify(['IT8 Renamed']), renamed);
+    const stillAsked = await tool(token, 'run_query', { connection: 'IT8 Renamed', sql: 'select 1' });
+    check('... and can be queried by it', stillAsked.isError === undefined, stillAsked);
+    await store.rename(pg.id, 'IT8 Postgres');
+    await sleep(300);
+
     // regenerate: the old token stops working
     const confirm = vscode.window.showWarningMessage;
     (vscode.window as unknown as { showWarningMessage: unknown }).showWarningMessage = async () => 'Make New Token';

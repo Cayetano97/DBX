@@ -92,6 +92,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   const exporter = registerExport({ manager, store, metadata, log, extensionUri: context.extensionUri, themes, state: context.globalState }, context.extensionPath);
   mark('export');
   const mcp = registerMcp({ context, store, manager, log });
+  mark('mcp');
   const redis = registerRedis({
     store,
     redis: redisManager,
@@ -104,6 +105,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
     markIdle: (conn) => explorer.markIdle(conn),
     clearIdle: (conn) => explorer.clearIdle(conn),
   });
+  mark('redis');
   const mongo = registerMongo({
     store,
     mongo: mongoManager,
@@ -116,6 +118,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
     markIdle: (conn) => explorer.markIdle(conn),
     clearIdle: (conn) => explorer.clearIdle(conn),
   });
+  mark('mongo');
   context.subscriptions.push(
     log,
     store,

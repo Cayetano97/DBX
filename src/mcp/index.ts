@@ -242,7 +242,8 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
     service,
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dbx.mcp.enabled') || e.affectsConfiguration('dbx.mcp.port') || e.affectsConfiguration('dbx.mcp.maxRows') || e.affectsConfiguration('dbx.mcp.defaultRows') || e.affectsConfiguration('dbx.mcp.timeoutSeconds')) void service.sync(true);
-      else if (e.affectsConfiguration('dbx.mcp.connections')) service.refresh();
+      // (a name written in the list is turned into the id of its connection right away: renaming it later must not take the access away)
+      else if (e.affectsConfiguration('dbx.mcp.connections')) void service.migrate().then(() => service.refresh());
     }),
     deps.store.onDidChange(() => void service.migrate().then(() => service.refresh())),
     ...commands.map(([id, run]) => vscode.commands.registerCommand(id, run)),
