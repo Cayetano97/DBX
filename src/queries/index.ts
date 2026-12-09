@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import type { SqlDocuments } from '../sql/documents.ts';
 import { fileNameFor, freeName, nameProblem, readHeader, titleOf, withHeader } from './header.ts';
+import { retargetSavedQueries } from './retarget.ts';
 import { showError, showWarning, showInfo, showPick, showInput } from '../ui/messages.ts';
 
 export interface QueriesDeps {
@@ -237,10 +238,59 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     await vscode.commands.executeCommand('revealFileInOS', uriOf(arg) ?? (await provider.root()));
   }
 
+  /** A connection was renamed: the saved queries that name it by its old name follow. One scan at a time, in rename order. */
+  let retargeting: Promise<void> = Promise.resolve();
+
+  /** The header of a saved query that is open is edited in its buffer: its unsaved text is kept, not overwritten by a disk write. */
+  async function retargetOpen(doc: vscode.TextDocument, from: string, to: string): Promise<void> {
+    const text = doc.getText();
+    const { connection, body } = readHeader(text);
+    if (connection !== from) return;
+    const wasDirty = doc.isDirty;
+    const headerLength = text.length - body.length;
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(headerLength)), withHeader('', to));
+    if (!(await vscode.workspace.applyEdit(edit))) {
+      deps.log.warn(`Saved queries: could not change the connection of ${doc.uri.fsPath}`);
+      return;
+    }
+    // A clean tab is saved so it does not stay modified by a change the person did not make; a tab with unsaved work is left
+    // to them: its header is already the new one and the rest of their text is untouched.
+    if (!wasDirty) {
+      try {
+        await doc.save();
+      } catch (err) {
+        deps.log.warn(`Saved queries: could not save ${doc.uri.fsPath}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  async function retarget(from: string, to: string): Promise<void> {
+    const root = await provider.root();
+    const open = vscode.workspace.textDocuments.filter((doc) => {
+      const relative = path.relative(root.fsPath, doc.uri.fsPath);
+      return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+    });
+    await retargetSavedQueries(root.fsPath, from, to, new Set(open.map((doc) => doc.uri.fsPath)), (file, err) => {
+      deps.log.warn(`Saved queries: could not retarget ${file}: ${err instanceof Error ? err.message : String(err)}`);
+    });
+    for (const doc of open) await retargetOpen(doc, from, to);
+    provider.refresh();
+  }
+
+  /** Only SQL connections have saved queries; a Redis or Mongo rename changes no header. */
+  function queueRetarget(id: string, from: string, to: string): void {
+    if (!deps.store.get(id)) return;
+    retargeting = retargeting
+      .then(() => retarget(from, to))
+      .catch((err) => deps.log.warn(`Saved queries: could not follow the rename of ${from}: ${err instanceof Error ? err.message : String(err)}`));
+  }
+
   return [
     provider,
     view,
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('dbx.savedQueries.folder') && provider.refresh()),
+    deps.store.onDidRename(({ id, from, to }) => queueRetarget(id, from, to)),
     vscode.commands.registerCommand('dbx.queries.open', open),
     vscode.commands.registerCommand('dbx.queries.save', save),
     vscode.commands.registerCommand('dbx.queries.newFolder', newFolder),

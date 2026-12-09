@@ -24,6 +24,13 @@ export interface SshSecret {
   passphrase?: string;
 }
 
+/** A connection that changed its name: what was kept by name (a saved query's header) has to follow it. */
+export interface ConnectionRename {
+  id: string;
+  from: string;
+  to: string;
+}
+
 // Profiles live in the `dbx.connections` setting (shareable, syncable, hand-editable); passwords live in SecretStorage.
 // Only what is in the user's own settings is read: a profile that a folder's settings could add or replace would be given the
 // password saved under its id. The setting is declared `application` so VS Code already drops a folder's value; this does not
@@ -31,6 +38,9 @@ export interface SshSecret {
 export class ConnectionStore implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
+  private readonly renamed = new vscode.EventEmitter<ConnectionRename>();
+  /** A connection (of any kind) got another name; the id stays. */
+  readonly onDidRename = this.renamed.event;
   private readonly secrets: vscode.SecretStorage;
   private readonly log: vscode.LogOutputChannel;
   private readonly listener: vscode.Disposable;
@@ -101,10 +111,12 @@ export class ConnectionStore implements vscode.Disposable {
   }
 
   async updateMongo(profile: MongoProfile, password?: string, tunnel?: SshSecret): Promise<void> {
+    const before = this.nameOf(profile.id);
     if (password !== undefined) await this.setPassword(profile.id, password);
     if (tunnel) await this.setSshSecret(profile.id, tunnel);
     if (!profile.ssh) await this.secrets.delete(sshSecretKey(profile.id));
     await this.write(this.raw().map((raw) => (this.idOf(raw) === profile.id ? mongoToStored(profile) : raw)));
+    this.fireRenamed(profile.id, before);
   }
 
   async addRedis(profile: RedisProfile, password: string, tunnel?: SshSecret): Promise<void> {
@@ -114,10 +126,12 @@ export class ConnectionStore implements vscode.Disposable {
   }
 
   async updateRedis(profile: RedisProfile, password?: string, tunnel?: SshSecret): Promise<void> {
+    const before = this.nameOf(profile.id);
     if (password !== undefined) await this.setPassword(profile.id, password);
     if (tunnel) await this.setSshSecret(profile.id, tunnel);
     if (!profile.ssh) await this.secrets.delete(sshSecretKey(profile.id));
     await this.write(this.raw().map((raw) => (this.idOf(raw) === profile.id ? redisToStored(profile) : raw)));
+    this.fireRenamed(profile.id, before);
   }
 
   async add(profile: ConnectionProfile, password: string, tunnel?: SshSecret): Promise<void> {
@@ -128,11 +142,13 @@ export class ConnectionStore implements vscode.Disposable {
 
   /** Writes the profile back to the setting. A password of `undefined` keeps the stored one, and so does a tunnel secret of `undefined`. */
   async update(profile: ConnectionProfile, password?: string, tunnel?: SshSecret): Promise<void> {
+    const before = this.nameOf(profile.id);
     if (password !== undefined) await this.setPassword(profile.id, password);
     if (tunnel) await this.setSshSecret(profile.id, tunnel);
     // A connection that no longer goes through SSH does not keep what it used there.
     if (!profile.ssh) await this.secrets.delete(sshSecretKey(profile.id));
     await this.write(this.raw().map((raw) => (this.idOf(raw) === profile.id ? toStored(profile) : raw)));
+    this.fireRenamed(profile.id, before);
   }
 
   /** Puts connections in a folder (`undefined`: out of any). Only the `group` of each entry changes: nothing else in it is read or rewritten. */
@@ -168,7 +184,9 @@ export class ConnectionStore implements vscode.Disposable {
 
   /** Gives a connection another name. Its id is written down first: an entry that had none was known by its name, and the password and everything else kept under it would be lost. */
   async rename(id: string, name: string): Promise<void> {
+    const before = this.nameOf(id);
     await this.write(this.raw().map((raw) => (this.idOf(raw) === id && typeof raw === 'object' && raw !== null ? { ...(raw as Record<string, unknown>), id, name } : raw)));
+    this.fireRenamed(id, before);
   }
 
   /** A copy of a connection (the entry as it is written, with its saved password and SSH secret) under a new id and name. Returns the new id. */
@@ -228,6 +246,18 @@ export class ConnectionStore implements vscode.Disposable {
   dispose(): void {
     this.listener.dispose();
     this.changed.dispose();
+    this.renamed.dispose();
+  }
+
+  /** The name a connection has now, of whichever kind. */
+  private nameOf(id: string): string | undefined {
+    return this.profiles.find((p) => p.id === id)?.name ?? this.redis.find((p) => p.id === id)?.name ?? this.mongo.find((p) => p.id === id)?.name;
+  }
+
+  /** Tells whoever keeps something by a connection's name that it changed. */
+  private fireRenamed(id: string, from: string | undefined): void {
+    const to = this.nameOf(id);
+    if (from !== undefined && to !== undefined && from !== to) this.renamed.fire({ id, from, to });
   }
 
   private raw(): unknown[] {

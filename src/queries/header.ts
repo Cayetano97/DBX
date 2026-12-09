@@ -16,6 +16,12 @@ export function withHeader(text: string, connection: string | undefined): string
   return connection ? `-- @dbx connection: ${connection.replace(/[\r\n]+/g, ' ')}\n${body}` : body;
 }
 
+/** The text with the header naming `from` changed to `to`, or undefined when it names another connection (or none). */
+export function renameConnection(text: string, from: string, to: string): string | undefined {
+  const { connection, body } = readHeader(text);
+  return connection === from ? withHeader(body, to) : undefined;
+}
+
 /** A file name for what the person typed: nothing a file system or a path would take for something else. */
 export function fileNameFor(name: string): string {
   const base = name
