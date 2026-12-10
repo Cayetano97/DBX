@@ -29,6 +29,9 @@ await runTests({
     workspace,
     '--disable-extensions',
     '--disable-workspace-trust',
+    // No OS keyring on a headless Linux runner: without this, VS Code asks about secret storage
+    // in a modal dialog that nothing in a test can dismiss.
+    '--password-store=basic',
     '--skip-welcome',
     '--skip-release-notes',
     `--user-data-dir=${join(scratch, 'user')}`,

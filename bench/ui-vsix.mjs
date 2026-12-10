@@ -74,7 +74,7 @@ const quit = async () => {
 async function launch(port) {
   child = spawn(
     executablePath,
-    [workspace, `--user-data-dir=${userDir}`, `--extensions-dir=${extDir}`, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`],
+    [workspace, `--user-data-dir=${userDir}`, `--extensions-dir=${extDir}`, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--password-store=basic', `--remote-debugging-port=${port}`],
     { stdio: 'ignore' },
   );
   browser = undefined;

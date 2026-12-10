@@ -54,7 +54,7 @@ const child = spawn(
     '--disable-workspace-trust',
     '--skip-welcome',
     '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    `--remote-debugging-port=${port}`,
+    '--password-store=basic', `--remote-debugging-port=${port}`,
   ],
   { stdio: 'ignore' },
 );
