@@ -363,7 +363,7 @@ jobs:
           fail=0
           mkdir -p bench/results/ui-logs
           # A suite fails when it exits non-zero, prints FAILED, or its tally reports failures (bench/ci.mjs judges the same way, locally).
-          tally_failed() { grep -qE '^FAILED' "$1" && return 0; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(1 if m and int(m.group(2)) > 0 else 0)" "$1"; }
+          tally_failed() { grep -qE '^FAILED' "$1" && return 0; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(0 if m and int(m.group(2)) > 0 else 1)" "$1"; }
           run_ui() { timeout 1500 xvfb-run -a node "bench/$1.mjs" > "$2" 2>&1 || return 1; ! tally_failed "$2"; }
           for s in ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix; do
             echo "===== $s ====="
