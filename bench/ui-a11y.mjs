@@ -99,6 +99,7 @@ const until = async (what, fn, timeoutMs = 15_000) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
@@ -111,6 +112,7 @@ const palette = async (command) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
       await page.keyboard.type(command);
     }
   }
@@ -185,7 +187,6 @@ const tabStops = async (selector, limit = 200) => {
         document.body.removeAttribute('tabindex');
       })
       .catch(() => {});
-  await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
   await focusBody();
   const stops = [];
   let count = 0;
@@ -193,7 +194,8 @@ const tabStops = async (selector, limit = 200) => {
     await page.keyboard.press('Tab');
     let inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
     if (!inside && stops.length === 0) {
-      // Tab from the workbench does not always cross into the page on a cold start: focus again and press again.
+      // Tab from the workbench does not always cross into the page on a cold start: click into it, focus again and press again.
+      await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
       await focusBody();
       await page.keyboard.press('Tab');
       inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);

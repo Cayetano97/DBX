@@ -108,6 +108,7 @@ const holds = async (fn, timeoutMs = 5000) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
@@ -120,6 +121,7 @@ const palette = async (command) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
       await page.keyboard.type(command);
     }
   }
@@ -236,7 +238,8 @@ try {
   check('the messages say what went wrong, in which statement and where', lines.some((l) => /syntax error/i.test(l)) && lines.some((l) => /selec 2/.test(l)) && lines.some((l) => /Position: character 1/.test(l)), JSON.stringify(lines));
   check('the editor marks the failure', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) > 0, 8000), 'no squiggle');
   await shot('93-error');
-  await page.locator('.editor-instance .monaco-editor').first().click({ position: { x: 60, y: 80 } });
+  await focusEditor();
+  await page.keyboard.press('End');
   await page.keyboard.type(' ');
   check('editing the text clears the mark', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) === 0, 15_000), 'the squiggle stayed');
 

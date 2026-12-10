@@ -111,6 +111,7 @@ const holds = async (fn, timeoutMs = 5000) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
@@ -123,6 +124,7 @@ const palette = async (command) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
       await page.keyboard.type(command);
     }
   }
@@ -252,13 +254,17 @@ try {
   await typeSlowly('select * from scale');
   const dot = Date.now();
   await page.keyboard.type('.');
-  try {
-    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
-  } catch {
-    await page.keyboard.press('Control+Space'); // a schema of 5,500 objects may still be loading on the first dot
-    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  // A schema of 5,500 objects may still be loading on the first dot (the widget then says there are no suggestions):
+  // ask again until the list has rows.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      await suggestWidget().waitFor({ state: 'visible', timeout: 5000 });
+    } catch {}
+    if ((await rows().count()) > 0) break;
+    await page.keyboard.press('Control+Space');
+    await page.waitForTimeout(1000);
   }
-  await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 10_000);
+  await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 30_000);
   metrics['the dot after a schema of 5,500 objects, until the suggestions are on screen (ms)'] = Date.now() - dot;
   const big = await suggestions();
   check('a schema of 5,500 objects lists its tables from the first one by name', big[0]?.startsWith('t_00001') && big[1]?.startsWith('t_00002') && /table/.test(big[0]), JSON.stringify(big.slice(0, 3)));

@@ -88,6 +88,7 @@ const shot = async (name) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
@@ -100,6 +101,7 @@ const palette = async (command) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
       await page.keyboard.type(command);
     }
   }
@@ -115,7 +117,16 @@ const viewer = () => page.frameLocator('iframe.webview.ready').last().frameLocat
 const text = async (selector) => ((await viewer().locator(selector).first().textContent({ timeout: 5000 }).catch(() => '')) ?? '').trim();
 const gutter = async () => (await viewer().locator('.dbx-grow:visible').allTextContents()).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
 const settled = async (what) => {
-  await viewer().locator('.dbx-hcell').first().waitFor({ timeout: 60_000 });
+  // Opening a table replaces the webview frame: a wait that started on the old frame dies with it, so it is retried on the new one.
+  for (let i = 0; i < 20; i++) {
+    try {
+      await viewer().locator('.dbx-hcell').first().waitFor({ timeout: 10_000 });
+      break;
+    } catch (e) {
+      if (i === 19 || !/Target page|context or browser has been closed|Frame was detached/.test(String(e?.message ?? e))) throw e;
+      await page.waitForTimeout(250);
+    }
+  }
   await page.waitForFunction(() => true); // let the page breathe
   for (let i = 0; i < 200; i++) {
     // Pool rows that were scrolled out of use are hidden but keep their old classes: only what can be seen counts.
