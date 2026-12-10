@@ -158,6 +158,18 @@ const setSetting = async (key, value) => {
   saveSettings();
   await page.waitForTimeout(2500);
 };
+// Turning editor.accessibilitySupport on pops a workbench modal ("A setting has changed that requires
+// a restart to take effect") whose Cancel/Restart buttons trap the keyboard: Tab cycles there and
+// never enters the page (the screen-reader sweep stalled at 1 of 69). The screen-reader class is
+// already applied by then, so Cancel keeps the mode for this window without restarting VS Code.
+const dismissRestartDialog = async () => {
+  for (let i = 0; i < 25; i++) {
+    if (await page.locator('.monaco-dialog-box').count()) break;
+    await page.waitForTimeout(200);
+  }
+  await page.locator('.monaco-dialog-box button').filter({ hasText: 'Cancel' }).first().click({ timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('.monaco-dialog-box'), null, { timeout: 5000 }).catch(() => {});
+};
 
 // ---- the pages (webviews inside the window) ----
 const PAGES = { viewer: '[aria-label="Table actions"]', results: '[aria-label="Query results"]', designer: '.dd-body' };
@@ -458,9 +470,11 @@ try {
   check('screen reader mode: the pages are told so', reader.screenReader, JSON.stringify(reader));
   // Let the mode settle on the page before sweeping: focus and visibility are still moving right after the toggle.
   await until('the screen-reader mode to settle on the page', async () => (await motion()).screenReader, 15_000);
+  await dismissRestartDialog();
   const readerSweep = await tabStops(PAGES.designer);
   check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count} (frame exits: ${readerSweep.exits})`);
   await setSetting('editor.accessibilitySupport', 'auto');
+  await dismissRestartDialog();
 
   const jsErrors = problems.filter((p) => /designer|results-viewer|table-viewer|dbx|vscode-webview/i.test(p) && !/Failed to load resource|DevTools/.test(p));
   check('no script errors in the window', jsErrors.length === 0, jsErrors.slice(0, 3).join(' | '));
