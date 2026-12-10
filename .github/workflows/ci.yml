@@ -254,6 +254,10 @@ jobs:
           docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/edge.sql
           docker cp dev/sql/mssql-catalog-scale.sql dbx-spike-mssql:/tmp/scale.sql
           docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/scale.sql
+      - name: Warm the seeded big table (a just-started server reads it from disk on first touch)
+        run: |
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -At -c "select count(*) from public.bench_rows" >/dev/null
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d dbx -Q "select count_big(*) from dbo.bench_rows" >/dev/null
       - name: Build the extension (production)
         run: npm run build -- --production
       - name: Run the phase suites in a real VS Code under Xvfb
