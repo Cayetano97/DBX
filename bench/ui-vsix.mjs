@@ -117,7 +117,20 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
+      break;
+    } catch {
+      if (attempt === 3) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.keyboard.type(command);
+    }
+  }
   await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
