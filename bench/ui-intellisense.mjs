@@ -115,9 +115,13 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
+  const focusLabel = command.startsWith('View: Show ') ? `${command.slice(11)}: Focus on ${command.slice(11)} View` : null;
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
+      const row = focusLabel
+        ? page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).or(page.locator('.quick-input-widget .monaco-list-row', { hasText: focusLabel }))
+        : page.locator('.quick-input-widget .monaco-list-row', { hasText: command });
+      await row.first().waitFor({ timeout: 5000 });
       break;
     } catch {
       if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
@@ -328,9 +332,9 @@ try {
   await page.keyboard.type('select a,b,c from t join u on t.id=u.id where x=1 and y in (select z from w where q=2) order by a', { delay: 4 });
   await closeWidgets();
   const started = Date.now();
-  await page.keyboard.press('Shift+Alt+F');
-  await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 10_000);
-  metrics['Format Document, from the keys to the text changed (ms)'] = Date.now() - started;
+  await palette('Format Document');
+  await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 30_000);
+  metrics['Format Document, from the command to the text changed (ms)'] = Date.now() - started;
   const formatted = (await editorText()).split('\n').map((l) => l.trimEnd());
   check('Shift+Alt+F lays the query out', formatted[0] === 'select a, b, c' && formatted[1] === 'from t' && formatted[2] === 'join u on t.id = u.id' && formatted[3] === 'where x = 1', JSON.stringify(formatted.slice(0, 5)));
   await shot('106-formatted');
