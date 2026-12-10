@@ -240,7 +240,13 @@ const tabStops = async (selector, limit = 200) => {
     .catch(() => {});
   const stops = [];
   let count = 0;
-  const firstFound = await frame.evaluate(describeFocus).catch(() => null);
+  let firstFound = await frame.evaluate(describeFocus).catch(() => null);
+  // The seeded stop is measured right after a script focus: give its focus style a moment to land
+  // (the reload stop otherwise reads as unseen on a loaded runner) before recording it.
+  for (let w = 0; w < 20 && firstFound?.stop && !firstFound.stop.seen; w++) {
+    await page.waitForTimeout(50);
+    firstFound = await frame.evaluate(describeFocus).catch(() => firstFound);
+  }
   if (firstFound?.stop) {
     count = firstFound.count;
     stops.push(firstFound.stop);
@@ -260,8 +266,9 @@ const tabStops = async (selector, limit = 200) => {
     }
     if (!inside) break;
     let found = await frame.evaluate(describeFocus);
-    // The focus move lands a beat after the key press on a loaded machine: give it a moment before deciding the sweep is done.
-    for (let w = 0; w < 40 && !found.stop; w++) {
+    // The focus move lands a beat after the key press on a loaded machine: give it a moment before deciding the sweep is done,
+    // and likewise give a stop's visible focus a moment to apply (measured unseen otherwise, e.g. the first stop after a recovery).
+    for (let w = 0; w < 40 && (!found.stop || !found.stop.seen); w++) {
       await page.waitForTimeout(50);
       found = await frame.evaluate(describeFocus);
     }
