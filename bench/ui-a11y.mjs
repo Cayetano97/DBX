@@ -163,12 +163,11 @@ const setSetting = async (key, value) => {
 // never enters the page (the screen-reader sweep stalled at 1 of 69). The screen-reader class is
 // already applied by then, so Cancel keeps the mode for this window without restarting VS Code.
 const dismissRestartDialog = async () => {
-  for (let i = 0; i < 25; i++) {
-    if (await page.locator('.monaco-dialog-box').count()) break;
-    await page.waitForTimeout(200);
-  }
-  await page.locator('.monaco-dialog-box button').filter({ hasText: 'Cancel' }).first().click({ timeout: 5000 }).catch(() => {});
-  await page.waitForFunction(() => !document.querySelector('.monaco-dialog-box'), null, { timeout: 5000 }).catch(() => {});
+  const restartDialog = () => page.locator('[role="dialog"], .monaco-dialog-box').filter({ hasText: 'requires a restart' });
+  for (let i = 0; i < 25 && !(await restartDialog().count()); i++) await page.waitForTimeout(200);
+  await restartDialog().locator('button').filter({ hasText: 'Cancel' }).first().click({ timeout: 5000 }).catch(() => {});
+  if (await restartDialog().count()) await page.keyboard.press('Escape');
+  await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"], .monaco-dialog-box')].some((el) => el.textContent.includes('requires a restart')), null, { timeout: 5000 }).catch(() => {});
 };
 
 // ---- the pages (webviews inside the window) ----
