@@ -111,9 +111,13 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
+  const focusLabel = command.startsWith('View: Show ') ? `${command.slice(11)}: Focus on ${command.slice(11)} View` : null;
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
+      const row = focusLabel
+        ? page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).or(page.locator('.quick-input-widget .monaco-list-row', { hasText: focusLabel }))
+        : page.locator('.quick-input-widget .monaco-list-row', { hasText: command });
+      await row.first().waitFor({ timeout: 5000 });
       break;
     } catch {
       if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
