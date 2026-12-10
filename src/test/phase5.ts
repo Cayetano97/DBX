@@ -237,7 +237,9 @@ async function formatting(ctx: Ctx): Promise<void> {
   let result = await apply(spot.editor.document, await format(spot));
   check(`${engine}: Format Document lays a query out`, result === ['select a, b', 'from t', 'where x = 1', '  and y = 2', 'order by a'].join('\n'), result);
   result = await apply(spot.editor.document, await format(spot));
-  check(`${engine}: formatting again changes nothing`, (await format(spot))?.length === 0 && result.split('\n').length === 5, result);
+  const again = await format(spot);
+  // No edits left to make: VS Code may answer undefined or [] for that, by version.
+  check(`${engine}: formatting again changes nothing`, !again?.length && result.split('\n').length === 5, { edits: again?.length ?? 'none returned', result });
 
   spot = await at(ctx, 'select a,b from t;\nselect c,d from u;\nselect e,f from v;|');
   const second = spot.editor.document.positionAt(spot.editor.document.getText().indexOf('select c'));

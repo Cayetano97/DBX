@@ -29,7 +29,17 @@ export class SqlFormatter implements vscode.DocumentFormattingEditProvider, vsco
       this.log.warn(`SQL formatting skipped: the document has ${text.length.toLocaleString('en')} characters`);
       return [];
     }
-    const found = formatEdits(text, this.options(doc, editor, text), range ? { start: doc.offsetAt(range.start), end: doc.offsetAt(range.end) } : undefined);
+    if (!range) {
+      // Work in LF and hand the result back with the document's own line ends: a CRLF document
+      // formatted with LF joins would never look formatted, so Format Document would offer the
+      // same whole-document edit forever.
+      const eol = doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+      const found = formatEdits(text.replace(/\r\n/g, '\n'), this.options(doc, editor, text));
+      if (found.length !== 1) return [];
+      const formatted = found[0].text.replace(/\n/g, eol);
+      return formatted === text ? [] : [vscode.TextEdit.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(text.length)), formatted)];
+    }
+    const found = formatEdits(text, this.options(doc, editor, text), { start: doc.offsetAt(range.start), end: doc.offsetAt(range.end) });
     return found.map((e) => vscode.TextEdit.replace(new vscode.Range(doc.positionAt(e.start), doc.positionAt(e.end)), e.text));
   }
 
