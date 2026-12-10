@@ -534,7 +534,7 @@ async function exporting(ctx: Ctx): Promise<void> {
 
 async function untilReady(view: View, label: string): Promise<number> {
   const started = performance.now();
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 400 * timeoutScale(); i++) {
     // a window that is not in the first rows, and a different one each time, so that each is asked of the server
     const p = await view.goto(10_000 + i * 600);
     if (p.positioning === 'ready') return performance.now() - started;
@@ -578,7 +578,7 @@ async function big(ctx: Ctx): Promise<void> {
     check(`${engine}: sorted by order_no descending, the first rows are the last ids (the server sorts all 10M rows: within ${30 * timeoutScale()} s)`, cell(p, 0, 'id') === '10000000' && cell(p, 1, 'id') === '9999999' && firstRows < 30_000 * timeoutScale(), { first: p.cells.slice(0, 2), ms: firstRows });
     const written = await untilReady(view, 'order_no');
     metrics[`${engine}: that sort, the rest of the order written down (ms)`] = round(written);
-    check(`${engine}: and the rest of the order is written down within 2 minutes`, written < 120_000, written);
+    check(`${engine}: and the rest of the order is written down within ${2 * timeoutScale()} minutes`, written < 120_000 * timeoutScale(), written);
     const deep = await timed('that sort, first jump to row 5,000,000', () => view.goto(5_000_000));
     check(`${engine}: row 5,000,000 of that order is id 5,000,000`, cell(deep, 5_000_000, 'id') === '5000000', cell(deep, 5_000_000, 'id'));
     await exact(view);
