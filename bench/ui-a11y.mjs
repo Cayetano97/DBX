@@ -201,6 +201,19 @@ const tabStops = async (selector, limit = 200) => {
         document.body.removeAttribute('tabindex');
       })
       .catch(() => {});
+  // Tab is sent to the workbench page, whose keyboard focus is not always inside this frame (in
+  // screen-reader mode it measurably is not: every Tab leaves the webview). Once a Tab is seen leaving,
+  // dispatch Tab to the frame's own CDP target instead, where it cannot escape to the workbench.
+  let frameSession = null;
+  let exits = 0;
+  const pressTab = async () => {
+    if (!frameSession) {
+      await page.keyboard.press('Tab');
+      return;
+    }
+    await frameSession.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    await frameSession.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+  };
   await focusBody();
   // A real click inside the page first: only trusted input moves the workbench keyboard focus across
   // the iframe boundary, and a JS focus inside the frame does not (Tab then walks the workbench instead).
@@ -222,14 +235,16 @@ const tabStops = async (selector, limit = 200) => {
     stops.push(firstFound.stop);
   }
   for (let i = 0; i < limit; i++) {
-    await page.keyboard.press('Tab');
+    await pressTab();
     let inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    if (!inside) exits++;
     if (!inside && stops.length <= 1) {
       // Tab from the workbench does not always cross into the page on a cold start: click into it, focus again and press again.
       // A single JS-seeded stop is the same case: the seed registers in the frame without the workbench keyboard following, so re-enter and sweep again.
+      if (!frameSession) frameSession = await page.context().newCDPSession(frame).catch(() => null);
       await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
       await focusBody();
-      await page.keyboard.press('Tab');
+      await pressTab();
       inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
     }
     if (!inside) break;
@@ -245,7 +260,9 @@ const tabStops = async (selector, limit = 200) => {
     if (!found.stop || stops.some((s) => s.index === found.stop.index && s.index >= 0)) break;
     stops.push(found.stop);
   }
-  return { stops, count };
+  if (stops.length < count) await shot('sweep-incomplete').catch(() => {});
+  await frameSession?.detach().catch(() => {});
+  return { stops, count, exits };
 };
 
 const shown = ({ stops }) => stops.map((s) => `${s.key || s.role || s.tag}${s.seen ? '' : `!(${s.outline})`}`).join(',');
@@ -442,7 +459,7 @@ try {
   // Let the mode settle on the page before sweeping: focus and visibility are still moving right after the toggle.
   await until('the screen-reader mode to settle on the page', async () => (await motion()).screenReader, 15_000);
   const readerSweep = await tabStops(PAGES.designer);
-  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count}`);
+  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count} (frame exits: ${readerSweep.exits})`);
   await setSetting('editor.accessibilitySupport', 'auto');
 
   const jsErrors = problems.filter((p) => /designer|results-viewer|table-viewer|dbx|vscode-webview/i.test(p) && !/Failed to load resource|DevTools/.test(p));
