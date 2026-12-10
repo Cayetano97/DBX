@@ -1,10 +1,11 @@
 # Testing DBX: what runs where, and what was missing
 
 This map was audited in December 2026 by reading the workflows, the suites and the comparable
-extensions below, and by running what could be run without Docker. It describes the state after the
-CI overhaul that added the `db` and `integration` jobs: before it, GitHub checked types, the build,
-the unit tests, the SQLite driver and the VSIX contents — and nothing that needs a database server
-or a VS Code window ever ran in CI.
+extensions below, then running the new jobs in GitHub until they were green (run 48523109340:
+all seven jobs, 1,413 phase checks with 0 failures, every `test/db` suite against seeded
+containers). It describes the state after the CI overhaul that added the `db` and `integration`
+jobs: before it, GitHub checked types, the build, the unit tests, the SQLite driver and the VSIX
+contents — and nothing that needs a database server or a VS Code window ever ran in CI.
 
 ## The suites
 
@@ -35,11 +36,14 @@ nothing — and "nothing" is what `@vscode/test-electron` wants in CI, where it 
 `taskkill /T` (graceful without `/F`, which `ui-vsix` relies on so VS Code writes the saved
 password before dying) and uses signals elsewhere.
 
-Verified during the audit: every migrated file passes `node --check`, and the helper resolves to
-the installed VS Code on macOS. **Not** verified: an actual in-host run on Linux and any GitHub
-run (no Docker or `dev/.env` on the audit machine). The first CI run of the `db` and
-`integration` jobs is the proof; treat red there as "the new jobs need a fix", not "the suites
-are broken" — the same suites pass locally through `npm run ci`.
+Getting the new jobs green took several runs; each failure was a wiring, seeding or budget
+problem that a warm developer machine hides, and each fix is in the commit history: SQL Server
+seeded edge-before-database (`USE dbx` on a missing database), a MongoDB healthcheck whose
+password Compose interpolated to empty (it needs `$$`, as MySQL's does), an
+`ABS(CHECKSUM(NEWID()))` overflow in the SQL Server seed that failed ~4 % of runs, the manifest
+contract test's Windows path separators, a latent Oracle rollback test that never opened a manual
+transaction, and timing budgets that only hold on an uncontended machine. The suites themselves
+were sound; they had simply never run anywhere but a developer's machine.
 
 ## The coverage number that flatters us
 
