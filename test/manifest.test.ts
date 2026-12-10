@@ -24,8 +24,9 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 const hostFiles = (): { path: string; text: string }[] =>
   readdirSync(join(root, 'src'), { recursive: true })
     .filter((name): name is string => typeof name === 'string' && name.endsWith('.ts'))
-    .filter((name) => !name.startsWith('test/') && !name.startsWith('spike/'))
-    .map((name) => ({ path: name, text: readFileSync(join(root, 'src', name), 'utf8') }));
+    // Windows reports paths with backslashes: normalize before matching or comparing.
+    .map((name) => ({ path: name.replaceAll('\\', '/'), text: readFileSync(join(root, 'src', name), 'utf8') }))
+    .filter((f) => !f.path.startsWith('test/') && !f.path.startsWith('spike/'));
 
 const files = hostFiles();
 const allText = files.map((f) => f.text).join('\n');
