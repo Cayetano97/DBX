@@ -104,7 +104,7 @@ const palette = async (command) => {
   }
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 /** Runs a DBX command that opens a picker, types what filters it to one entry, and takes it. */
