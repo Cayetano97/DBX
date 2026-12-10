@@ -352,7 +352,7 @@ jobs:
           docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d dbx -Q "select count_big(*) from dbo.bench_rows" >/dev/null
       - name: Download VS Code for the UI suites
         run: |
-          exe=$(node --input-type=module -e "import { downloadVSCode } from '@vscode/test-electron'; console.log(await downloadVSCode(process.env.DBX_VSCODE_VERSION))")
+          exe=$(node -e "const { download } = require('@vscode/test-electron'); download({ version: process.env.DBX_VSCODE_VERSION }).then((p) => console.log(p)).catch((e) => { console.error(e); process.exit(1); })")
           echo "downloaded VS Code: $exe"
           test -x "$exe"
           echo "VSCODE_EXE=$exe" >> "$GITHUB_ENV"
