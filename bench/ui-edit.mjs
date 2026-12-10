@@ -23,8 +23,10 @@ const db = await rawPg({ engine: 'pg', host: '127.0.0.1', port: 55432, user: 'db
 const reset = () => resetSandbox({ name: 'postgres', password: env.DBX_PG_PASSWORD }, db);
 await reset();
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-edit-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -56,7 +58,7 @@ const child = spawn(
   ],
   { stdio: 'ignore' },
 );
-const closeApp = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {

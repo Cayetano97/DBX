@@ -18,8 +18,10 @@ const withPg = args.pg === '1';
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const env = withPg ? Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) : {};
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-theme-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -59,7 +61,7 @@ const child = spawn(
   ],
   { stdio: 'ignore' },
 );
-const stop = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const stop = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {

@@ -13,8 +13,10 @@ const shots = args.out ?? join(root, 'bench', 'results', 'ui');
 mkdirSync(shots, { recursive: true });
 const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -41,7 +43,7 @@ const child = spawn(
 );
 const app = {
   close: async () => {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    killTree(child);
   },
 };
 let browser;

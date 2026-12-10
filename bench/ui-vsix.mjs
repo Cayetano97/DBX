@@ -22,9 +22,11 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const vsix = join(root, args.vsix ?? join('dist', 'dbx.vsix'));
 if (!existsSync(vsix)) throw new Error(`${vsix} does not exist: npm run package makes dist/dbx.vsix`);
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const codeBin = join(dirname(codeCmd), 'code.cmd');
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeCliPath, codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
+const codeBin = codeCliPath();
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-vsix-'));
 const workspace = join(scratch, 'workspace');
 const userDir = join(scratch, 'user');
@@ -62,10 +64,10 @@ let child;
 let browser;
 let page;
 let problems = [];
-const closeApp = () => child && spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => child && killTree(child);
 /** Closes the window the way a person does, so that what VS Code keeps for the next time (the saved password) is written; by force if it does not go. */
 const quit = async () => {
-  spawnSync('taskkill', ['/PID', String(child.pid), '/T'], { stdio: 'ignore' });
+  killTree(child, true);
   for (let i = 0; i < 100 && child.exitCode === null; i++) await new Promise((resolve) => setTimeout(resolve, 200));
   if (child.exitCode === null) closeApp();
 };
