@@ -75,7 +75,20 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
+      break;
+    } catch {
+      if (attempt === 3) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.keyboard.type(command);
+    }
+  }
   await page.keyboard.press('Enter');
 };
 const quickInputTitle = async () => (await page.locator('.quick-input-title').first().textContent().catch(() => '')) ?? '';
@@ -189,6 +202,8 @@ try {
   await row('(SQL Server)').click({ button: 'right' });
   await page.waitForTimeout(700); // VS Code ignores clicks on a context menu that opened a moment ago
   await page.getByRole('menuitem', { name: 'Edit Connection' }).click();
+  // Editing first asks what to change; Everything goes through every question.
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: 'Everything' }).first().click();
   await waitStep(1, 7);
   await shot('25-edit-prefilled');
   for (const step of [1, 2, 3, 4]) await accept(step, 7);
