@@ -98,6 +98,7 @@ const shot = async (name) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   // Enter too early takes whatever the filter had not yet replaced; wait for the command's own row.
   // On a cold start the extension's commands may not be registered yet when the palette opens:
@@ -111,6 +112,7 @@ const palette = async (command) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
       await page.keyboard.type(command);
     }
   }

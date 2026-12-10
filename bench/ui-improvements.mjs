@@ -109,6 +109,7 @@ const holds = async (fn, timeoutMs = 5000) => until('condition', fn, timeoutMs).
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
   await sleep(500);
   await page.keyboard.press('Enter');
