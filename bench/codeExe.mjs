@@ -29,8 +29,16 @@ export function codeExePath() {
   }
 }
 
-/** The `code` CLI as a shell command: the `code.cmd` shim beside the Windows install, or `code` on PATH elsewhere. */
+/** The `code` CLI as a shell command: beside a downloaded VS Code when VSCODE_EXE points at one, the `code.cmd` shim beside the Windows install, or `code` on PATH elsewhere. */
 export function codeCliPath() {
+  const exe = process.env.VSCODE_EXE;
+  if (exe) {
+    const sibling =
+      process.platform === 'darwin'
+        ? join(dirname(exe), '..', 'Resources', 'app', 'bin', 'code')
+        : join(dirname(exe), 'bin', process.platform === 'win32' ? 'code.cmd' : 'code');
+    if (existsSync(sibling)) return sibling;
+  }
   if (process.platform === 'win32') {
     try {
       const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
