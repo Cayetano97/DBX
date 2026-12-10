@@ -100,27 +100,36 @@ const palette = async (command) => {
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  // Enter too early takes whatever the filter had not yet replaced; wait for the command's own row.
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
-  const focusLabel = command.startsWith('View: Show ') ? `${command.slice(11)}: Focus on ${command.slice(11)} View` : null;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
     try {
-      const row = focusLabel
-        ? page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).or(page.locator('.quick-input-widget .monaco-list-row', { hasText: focusLabel }))
-        : page.locator('.quick-input-widget .monaco-list-row', { hasText: command });
-      await row.first().waitFor({ timeout: 5000 });
-      break;
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
     } catch {
-      if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
       await page.locator('.quick-input-widget input').first().click();
-      await page.keyboard.type(command);
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
     }
   }
-  await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {

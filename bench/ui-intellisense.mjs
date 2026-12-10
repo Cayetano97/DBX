@@ -115,24 +115,34 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
-  const focusLabel = command.startsWith('View: Show ') ? `${command.slice(11)}: Focus on ${command.slice(11)} View` : null;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
     try {
-      const row = focusLabel
-        ? page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).or(page.locator('.quick-input-widget .monaco-list-row', { hasText: focusLabel }))
-        : page.locator('.quick-input-widget .monaco-list-row', { hasText: command });
-      await row.first().waitFor({ timeout: 5000 });
-      break;
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
     } catch {
-      if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
       await page.locator('.quick-input-widget input').first().click();
-      await page.keyboard.type(command);
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
     }
   }
-  await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {
@@ -332,11 +342,19 @@ try {
   await page.keyboard.type('select a,b,c from t join u on t.id=u.id where x=1 and y in (select z from w where q=2) order by a', { delay: 4 });
   await closeWidgets();
   const started = Date.now();
-  await palette('Format Document');
-  await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 30_000);
+  // A palette miss (wrong row, or the editor not active) leaves the text untouched: retry the command
+  // a few times instead of spending the whole wait on a format that never ran. The wait scales on
+  // shared runners through DBX_BENCH_TIMEOUT_SCALE (the ui job sets it to 3).
+  const timeoutScale = Number(process.env.DBX_BENCH_TIMEOUT_SCALE ?? 1) || 1;
+  let formattedText = false;
+  for (let attempt = 0; attempt < 3 && !formattedText; attempt++) {
+    await palette('Format Document');
+    formattedText = await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 10_000 * timeoutScale).then(() => true, () => false);
+  }
+  if (!formattedText) throw new Error('timed out waiting for the formatted text');
   metrics['Format Document, from the command to the text changed (ms)'] = Date.now() - started;
   const formatted = (await editorText()).split('\n').map((l) => l.trimEnd());
-  check('Shift+Alt+F lays the query out', formatted[0] === 'select a, b, c' && formatted[1] === 'from t' && formatted[2] === 'join u on t.id = u.id' && formatted[3] === 'where x = 1', JSON.stringify(formatted.slice(0, 5)));
+  check('Format Document lays the query out', formatted[0] === 'select a, b, c' && formatted[1] === 'from t' && formatted[2] === 'join u on t.id = u.id' && formatted[3] === 'where x = 1', JSON.stringify(formatted.slice(0, 5)));
   await shot('106-formatted');
   await page.keyboard.press('Control+Z');
   await until('the text as it was', async () => (await editorText()).startsWith('select a,b,c from t'), 5000);

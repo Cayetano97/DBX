@@ -103,24 +103,34 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
-  const focusLabel = command.startsWith('View: Show ') ? `${command.slice(11)}: Focus on ${command.slice(11)} View` : null;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
     try {
-      const row = focusLabel
-        ? page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).or(page.locator('.quick-input-widget .monaco-list-row', { hasText: focusLabel }))
-        : page.locator('.quick-input-widget .monaco-list-row', { hasText: command });
-      await row.first().waitFor({ timeout: 5000 });
-      break;
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
     } catch {
-      if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
       await page.locator('.quick-input-widget input').first().click();
-      await page.keyboard.type(command);
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
     }
   }
-  await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {
@@ -192,6 +202,10 @@ const tabStops = async (selector, limit = 200) => {
       })
       .catch(() => {});
   await focusBody();
+  // A real click inside the page first: only trusted input moves the workbench keyboard focus across
+  // the iframe boundary, and a JS focus inside the frame does not (Tab then walks the workbench instead).
+  await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
+  await focusBody();
   // Start from the first control itself: Tab from the body does not reliably enter the page on a cold start.
   await frame
     .evaluate(() => {
@@ -210,8 +224,9 @@ const tabStops = async (selector, limit = 200) => {
   for (let i = 0; i < limit; i++) {
     await page.keyboard.press('Tab');
     let inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
-    if (!inside && stops.length === 0) {
+    if (!inside && stops.length <= 1) {
       // Tab from the workbench does not always cross into the page on a cold start: click into it, focus again and press again.
+      // A single JS-seeded stop is the same case: the seed registers in the frame without the workbench keyboard following, so re-enter and sweep again.
       await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
       await focusBody();
       await page.keyboard.press('Tab');
@@ -225,6 +240,8 @@ const tabStops = async (selector, limit = 200) => {
       found = await frame.evaluate(describeFocus);
     }
     count = found.count;
+    // Re-entering the frame restarts the sweep at the first control: the seeded first stop then is not a repeat.
+    if (count > 1 && stops.length === 1 && found.stop?.index === stops[0].index) stops.length = 0;
     if (!found.stop || stops.some((s) => s.index === found.stop.index && s.index >= 0)) break;
     stops.push(found.stop);
   }
@@ -422,6 +439,8 @@ try {
   await setSetting('editor.accessibilitySupport', 'on');
   const reader = await motion();
   check('screen reader mode: the pages are told so', reader.screenReader, JSON.stringify(reader));
+  // Let the mode settle on the page before sweeping: focus and visibility are still moving right after the toggle.
+  await until('the screen-reader mode to settle on the page', async () => (await motion()).screenReader, 15_000);
   const readerSweep = await tabStops(PAGES.designer);
   check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count}`);
   await setSetting('editor.accessibilitySupport', 'auto');
