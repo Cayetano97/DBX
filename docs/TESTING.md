@@ -15,7 +15,7 @@ contents — and nothing that needs a database server or a VS Code window ever r
 | SQLite driver | `test/db/sqlite-all.test.ts` | a temp file | yes | yes |
 | Engine suites | `test/db/*.test.ts` (26 files) | seeded containers (`dev/sql`) | **no** (SQLite only) | yes: `db` matrix, one job per engine group |
 | In-host phases | `src/test/phase1–8.ts` via `bench/run-vscode.mjs` | a real VS Code window + seeded PostgreSQL/SQL Server | **no** | yes: `integration` job under Xvfb |
-| UI suites | `bench/ui-*.mjs` (13 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | still local only (see gaps) |
+| UI suites | `bench/ui-*.mjs` (13 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | yes: the `ui` job under Xvfb (downloaded VS Code) |
 | VSIX contents | `bench/check-vsix.mjs` | the built package | yes | yes |
 | Manifest contract | `test/manifest.test.ts` | nothing | (did not exist) | yes, with the unit tests |
 
@@ -110,10 +110,11 @@ external PostgreSQL with TLS and a private CA (`DBX_TLS_DIR`), which no job prov
 
 ## Gaps that remain, in priority order
 
-1. **UI suites in CI.** The harness is portable now (`VSCODE_EXE` can point at a build downloaded
-   with `@vscode/test-electron`'s `downloadVSCode`), but nobody has run them under Xvfb yet, and
-   their screenshots are the failure evidence, so uploading them matters. Expect flakes on the
-   first runs; budget retries the way `bench/ci.mjs` already does locally.
+1. **UI suites in CI — flake hardening.** The `ui` job runs all 13 under Xvfb with a downloaded
+   VS Code (`VSCODE_EXE` from `@vscode/test-electron`'s `downloadVSCode`) and uploads the
+   screenshots and logs. Driving a real window is the flakiest layer: if a script proves timing-
+   sensitive, give it the same one-retry treatment `bench/ci.mjs` applies locally before
+   widening any budget.
 2. **Lint.** There is no linter configured at all (no ESLint config or script); `typecheck` is the
    only static gate. Adding one will surface a backlog — do it as its own change.
 3. **Publish gate.** `publish.yml` re-runs only the fast profile before shipping. Making the

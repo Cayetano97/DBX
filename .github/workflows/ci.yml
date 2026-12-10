@@ -9,8 +9,8 @@
 #                PostgreSQL and SQL Server (and MySQL/MariaDB for phase7), like `npm run ci` on a developer
 #                machine but on a clean runner. Phase7's Oracle section skips itself: no Oracle container here;
 #                the Oracle driver is covered by the db matrix.
-# The UI suites (bench/ui-*.mjs, Playwright over CDP) still run only locally through `npm run ci`: they are the
-# slowest and flakiest part, and their harness needs a downloaded VS Code pointed to by VSCODE_EXE in CI.
+#   ui           Ubuntu: the UI suites (bench/ui-*.mjs, Playwright over CDP) under Xvfb against a downloaded
+#                VS Code (VSCODE_EXE) and the seeded containers; screenshots and logs upload as an artifact.
 # See docs/TESTING.md for the full map, the gaps that remain and why.
 name: CI
 
@@ -283,5 +283,109 @@ jobs:
         if: always()
         with:
           name: integration-results
+          path: bench/results/
+          if-no-files-found: ignore
+  ui:
+    name: ui-suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DBX_PG_PASSWORD: dbx-ci-pg
+      DBX_MSSQL_PASSWORD: DbxCi!Str0ng2024
+      DBX_MYSQL_PASSWORD: dbx-ci-mysql
+      DBX_ORACLE_PASSWORD: DbxCiStr0ng2024
+      DBX_REDIS_PASSWORD: dbx-ci-redis
+      DBX_MONGO_PASSWORD: dbx-ci-mongo
+      DBX_VSCODE_VERSION: stable
+      ELECTRON_DISABLE_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write dev/.env
+        run: |
+          cat > dev/.env <<EOF
+          DBX_PG_PASSWORD=$DBX_PG_PASSWORD
+          DBX_MSSQL_PASSWORD=$DBX_MSSQL_PASSWORD
+          DBX_MYSQL_PASSWORD=$DBX_MYSQL_PASSWORD
+          DBX_ORACLE_PASSWORD=$DBX_ORACLE_PASSWORD
+          DBX_ACCEPT_EULA=Y
+          DBX_REDIS_PASSWORD=$DBX_REDIS_PASSWORD
+          DBX_MONGO_PASSWORD=$DBX_MONGO_PASSWORD
+          EOF
+      - name: Start the containers
+        run: docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile redis --profile mongodb up -d
+      - name: Wait for them to answer
+        run: |
+          for c in dbx-spike-pg dbx-spike-redis dbx-spike-mongodb; do
+            s=starting
+            for i in $(seq 1 240); do
+              s=$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null || echo missing)
+              [ "$s" = healthy ] && break
+              sleep 5
+            done
+            echo "$c health: $s"
+            [ "$s" = healthy ] || { echo "::error::$c never became healthy"; exit 1; }
+          done
+          for p in 55432 41433 46379 47017; do
+            ok=0
+            for i in $(seq 1 90); do
+              if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then ok=1; break; fi
+              sleep 2
+            done
+            [ "$ok" = 1 ] || { echo "::error::port $p never answered"; exit 1; }
+          done
+      - name: Seed bench_rows (10M) and the edge schema
+        run: |
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-edge-cases.sql
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -v rows=10000000 -f - < dev/sql/pg-seed.sql
+          docker cp dev/sql/mssql-seed.sql dbx-spike-mssql:/tmp/seed.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -v rows=10000000 -i /tmp/seed.sql
+          docker cp dev/sql/mssql-edge-cases.sql dbx-spike-mssql:/tmp/edge.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/edge.sql
+      - name: Warm the seeded big table (a just-started server reads it from disk on first touch)
+        run: |
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -At -c "select count(*) from public.bench_rows" >/dev/null
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d dbx -Q "select count_big(*) from dbo.bench_rows" >/dev/null
+      - name: Download VS Code for the UI suites
+        run: |
+          exe=$(node --input-type=module -e "import { downloadVSCode } from '@vscode/test-electron'; console.log(await downloadVSCode(process.env.DBX_VSCODE_VERSION))")
+          echo "downloaded VS Code: $exe"
+          test -x "$exe"
+          echo "VSCODE_EXE=$exe" >> "$GITHUB_ENV"
+      - name: Build and package the extension
+        run: npm run package
+      - name: Run the UI suites under Xvfb
+        run: |
+          fail=0
+          mkdir -p bench/results/ui-logs
+          for s in ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix; do
+            echo "===== $s ====="
+            log="bench/results/ui-logs/$s.log"
+            if ! timeout 1500 xvfb-run -a node "bench/$s.mjs" > "$log" 2>&1; then
+              echo "::error::$s failed (non-zero exit or timeout)"
+              tail -30 "$log"
+              fail=1
+              continue
+            fi
+            if grep -qE '^FAILED' "$log" || ! python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(1 if m and int(m.group(2)) > 0 else 0)" "$log"; then
+              echo "::error::$s reported failures"
+              tail -30 "$log"
+              fail=1
+              continue
+            fi
+            grep -E 'passed,|ran to the end' "$log" | tail -1 || true
+          done
+          exit $fail
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile redis --profile mongodb logs --tail=200 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-results
           path: bench/results/
           if-no-files-found: ignore
