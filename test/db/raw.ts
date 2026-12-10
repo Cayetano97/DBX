@@ -32,7 +32,7 @@ export async function rawMssql(config: ConnectionConfig): Promise<Raw> {
   const connection = new Connection({
     server: config.host,
     authentication: { type: 'default', options: { userName: config.user, password: config.password } },
-    options: { port: config.port, database: config.database, encrypt: true, trustServerCertificate: true, rowCollectionOnRequestCompletion: false, useUTC: true },
+    options: { port: config.port, database: config.database, encrypt: true, trustServerCertificate: true, rowCollectionOnRequestCompletion: false, useUTC: true, requestTimeout: 120_000 },
   });
   connection.on('error', () => {});
   await new Promise<void>((resolve, reject) => connection.connect((err) => (err ? reject(err) : resolve())));
