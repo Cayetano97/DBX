@@ -338,14 +338,17 @@ jobs:
             done
             [ "$ok" = 1 ] || { echo "::error::port $p never answered"; exit 1; }
           done
-      - name: Seed bench_rows (10M) and the edge schema
+      - name: Seed bench_rows (10M), the edge schema and the scale catalog
         run: |
           docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-edge-cases.sql
           docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -v rows=10000000 -f - < dev/sql/pg-seed.sql
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-catalog-scale.sql
           docker cp dev/sql/mssql-seed.sql dbx-spike-mssql:/tmp/seed.sql
           docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -v rows=10000000 -i /tmp/seed.sql
           docker cp dev/sql/mssql-edge-cases.sql dbx-spike-mssql:/tmp/edge.sql
           docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/edge.sql
+          docker cp dev/sql/mssql-catalog-scale.sql dbx-spike-mssql:/tmp/scale.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/scale.sql
       - name: Warm the seeded big table (a just-started server reads it from disk on first touch)
         run: |
           docker exec -i dbx-spike-pg psql -U dbx -d dbx -At -c "select count(*) from public.bench_rows" >/dev/null
