@@ -471,7 +471,8 @@ try {
   await until('the screen-reader mode to settle on the page', async () => (await motion()).screenReader, 15_000);
   await dismissRestartDialog();
   const readerSweep = await tabStops(PAGES.designer);
-  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count} (frame exits: ${readerSweep.exits})`);
+  if (!wholeSweep(readerSweep)) await shot('sr-sweep-failed').catch(() => {});
+  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count} (frame exits: ${readerSweep.exits}, order: ${readerSweep.stops.every((s, i) => s.index === i)}, unseen: ${readerSweep.stops.filter((s) => !s.seen).map((s) => s.index).join(',')}) ${shown(readerSweep)}`);
   await setSetting('editor.accessibilitySupport', 'auto');
   await dismissRestartDialog();
 
