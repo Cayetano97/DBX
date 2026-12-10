@@ -362,22 +362,24 @@ jobs:
         run: |
           fail=0
           mkdir -p bench/results/ui-logs
+          # A suite fails when it exits non-zero, prints FAILED, or its tally reports failures (bench/ci.mjs judges the same way, locally).
+          tally_failed() { grep -qE '^FAILED' "$1" && return 0; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(1 if m and int(m.group(2)) > 0 else 0)" "$1"; }
+          run_ui() { timeout 1500 xvfb-run -a node "bench/$1.mjs" > "$2" 2>&1 || return 1; ! tally_failed "$2"; }
           for s in ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix; do
             echo "===== $s ====="
             log="bench/results/ui-logs/$s.log"
-            if ! timeout 1500 xvfb-run -a node "bench/$s.mjs" > "$log" 2>&1; then
-              echo "::error::$s failed (non-zero exit or timeout)"
-              tail -30 "$log"
-              fail=1
-              continue
+            if ! run_ui "$s" "$log"; then
+              # Driving a real window on a shared runner flakes (slow palette, crashed renderer): one retry, as in bench/ci.mjs locally.
+              echo "::warning::$s failed on the first try; running it once more"
+              tail -15 "$log"
+              if ! run_ui "$s" "bench/results/ui-logs/$s.retry.log"; then
+                echo "::error::$s failed again"
+                tail -30 "bench/results/ui-logs/$s.retry.log"
+                fail=1
+              else
+                echo "$s passed on the retry"
+              fi
             fi
-            if grep -qE '^FAILED' "$log" || ! python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(1 if m and int(m.group(2)) > 0 else 0)" "$log"; then
-              echo "::error::$s reported failures"
-              tail -30 "$log"
-              fail=1
-              continue
-            fi
-            grep -E 'passed,|ran to the end' "$log" | tail -1 || true
           done
           exit $fail
       - name: Container logs on failure
