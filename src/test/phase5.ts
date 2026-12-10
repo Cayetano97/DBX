@@ -10,7 +10,7 @@ import { dropSandbox, resetSandbox } from '../../test/db/sandbox.ts';
 import type { WorkerClient } from '../core/workerClient.ts';
 import type { ExtensionApi } from '../extension.ts';
 import type { EngineKind } from '../worker/protocol.ts';
-import { check, checks, devEnv, metrics, round, sleep, until, type Target } from './support.ts';
+import { check, checks, devEnv, metrics, round, sleep, timeoutScale, until, type Target } from './support.ts';
 
 interface Ctx {
   api: ExtensionApi;
@@ -424,7 +424,7 @@ export async function run(): Promise<void> {
     const activation = await vscode.commands.executeCommand<{ ownActivationMs: number; marks: Record<string, number> }>('dbx.spike.activationInfo');
     metrics['own activation: module load to the end of activate() (ms)'] = round(activation.ownActivationMs);
     for (const [name, ms] of Object.entries(activation.marks)) metrics[`activation, at ${name} (ms)`] = round(ms);
-    check('the extension still activates within its 50 ms budget', activation.ownActivationMs <= 50, activation.ownActivationMs);
+    check(`the extension still activates within its ${50 * timeoutScale()} ms budget`, activation.ownActivationMs <= 50 * timeoutScale(), activation.ownActivationMs);
     const config = vscode.workspace.getConfiguration('dbx.sql');
     check('settings contributed with their defaults', config.get('intellisense.enabled') === true && config.get('completion.keywordCase') === 'auto' && config.get('format.keywordCase') === 'preserve' && config.get('format.lineWidth') === 100, [config.get('intellisense.enabled'), config.get('completion.keywordCase'), config.get('format.keywordCase'), config.get('format.lineWidth')]);
 

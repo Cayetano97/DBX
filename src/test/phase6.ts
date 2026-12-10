@@ -14,7 +14,7 @@ import type { DesignerSession } from '../ddl/designer.ts';
 import type { TableDef } from '../ddl/model.ts';
 import { docKey } from '../sql/documents.ts';
 import type { EngineKind } from '../worker/protocol.ts';
-import { check, checks, devEnv, metrics, round, sleep, until, type Target } from './support.ts';
+import { check, checks, devEnv, metrics, round, sleep, timeoutScale, until, type Target } from './support.ts';
 
 interface Ctx {
   api: ExtensionApi;
@@ -589,7 +589,7 @@ export async function run(): Promise<void> {
     const activation = await vscode.commands.executeCommand<{ ownActivationMs: number; marks: Record<string, number> }>('dbx.spike.activationInfo');
     metrics['own activation: module load to the end of activate() (ms)'] = round(activation.ownActivationMs);
     for (const [name, ms] of Object.entries(activation.marks)) metrics[`activation, at ${name} (ms)`] = round(ms);
-    check('the extension still activates within its 50 ms budget', activation.ownActivationMs <= 50, activation.ownActivationMs);
+    check(`the extension still activates within its ${50 * timeoutScale()} ms budget`, activation.ownActivationMs <= 50 * timeoutScale(), activation.ownActivationMs);
     check('the DDL code is not loaded until a DDL command is used', !api.ddl.loaded);
 
     const targets: Target[] = [

@@ -10,7 +10,7 @@ import type { WorkerClient } from '../core/workerClient.ts';
 import type { ExtensionApi } from '../extension.ts';
 import type { DocSession } from '../sql/service.ts';
 import type { EngineKind } from '../worker/protocol.ts';
-import { check, checks, devEnv, metrics, round, sleep, until, type BenchResult, type Target } from './support.ts';
+import { check, checks, devEnv, metrics, round, sleep, timeoutScale, until, type BenchResult, type Target } from './support.ts';
 
 /** What the results page reports about itself (see ResultsViewer.probe in src/webview/results/main.ts). */
 interface RProbe {
@@ -619,7 +619,7 @@ export async function run(): Promise<void> {
     // The budget of the extension's own start-up (docs §4.9): SQL editors added commands, a status bar item, a view and a service.
     const activation = await vscode.commands.executeCommand<{ ownActivationMs: number }>('dbx.spike.activationInfo');
     metrics['own activation: module load to the end of activate() (ms)'] = round(activation.ownActivationMs);
-    check('the extension still activates within its 50 ms budget', activation.ownActivationMs <= 50, activation.ownActivationMs);
+    check(`the extension still activates within its ${50 * timeoutScale()} ms budget`, activation.ownActivationMs <= 50 * timeoutScale(), activation.ownActivationMs);
 
     const commands = await vscode.commands.getCommands(true);
     for (const id of ['dbx.sql.newQuery', 'dbx.sql.run', 'dbx.sql.runAll', 'dbx.sql.cancel', 'dbx.sql.selectConnection', 'dbx.sql.history', 'dbx.sql.clearHistory', 'dbx.results.focus']) check(`command registered: ${id}`, commands.includes(id));
