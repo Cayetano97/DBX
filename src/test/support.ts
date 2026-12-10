@@ -19,6 +19,12 @@ export const check = (name: string, ok: boolean, detail?: unknown): void => void
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 export const round = (n: number) => Math.round(n * 10) / 10;
 
+/** Scales the phase suites' timing budgets on slow or shared machines (CI sets DBX_BENCH_TIMEOUT_SCALE=3); 1 at home. */
+export const timeoutScale = (): number => {
+  const v = Number(process.env.DBX_BENCH_TIMEOUT_SCALE ?? '');
+  return Number.isFinite(v) && v > 0 ? v : 1;
+};
+
 export async function until<T>(what: string, fn: () => T | undefined | false | Promise<T | undefined | false>, timeoutMs = 20_000, everyMs = 50): Promise<T> {
   const started = Date.now();
   for (;;) {

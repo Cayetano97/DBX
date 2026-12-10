@@ -203,6 +203,8 @@ jobs:
       # bench/run-vscode.mjs lets @vscode/test-electron download this build (no local VS Code on the runner).
       DBX_VSCODE_VERSION: stable
       ELECTRON_DISABLE_SANDBOX: '1'
+      # Phase timing budgets scale down on shared runners (bench/run-vscode.mjs forwards this into the extension host).
+      DBX_BENCH_TIMEOUT_SCALE: '3'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

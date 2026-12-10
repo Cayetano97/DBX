@@ -24,7 +24,7 @@ await runTests({
   ...(vscodeExecutablePath || !process.env.DBX_VSCODE_VERSION ? {} : { version: process.env.DBX_VSCODE_VERSION }),
   extensionDevelopmentPath: root,
   extensionTestsPath: join(root, 'dist', { phase1: 'test-phase1.js', phase2: 'test-phase2.js', phase2b: 'test-phase2b.js', phase3: 'test-phase3.js', phase4: 'test-phase4.js', phase5: 'test-phase5.js', phase6: 'test-phase6.js', phase7: 'test-phase7.js', phase8: 'test-phase8.js' }[args.suite] ?? 'spike-runner.js'),
-  extensionTestsEnv: { DBX_BENCH_OUT: out, DBX_BENCH_ONLY: args.only ?? '', DBX_BENCH_SECTIONS: args.sections ?? '' },
+  extensionTestsEnv: { DBX_BENCH_OUT: out, DBX_BENCH_ONLY: args.only ?? '', DBX_BENCH_SECTIONS: args.sections ?? '', DBX_BENCH_TIMEOUT_SCALE: process.env.DBX_BENCH_TIMEOUT_SCALE ?? '' },
   launchArgs: [
     workspace,
     '--disable-extensions',
