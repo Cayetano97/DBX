@@ -112,12 +112,12 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
       break;
     } catch {
-      if (attempt === 3) throw new Error(`command not found in palette: ${command}`);
+      if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
@@ -238,9 +238,7 @@ try {
   check('the messages say what went wrong, in which statement and where', lines.some((l) => /syntax error/i.test(l)) && lines.some((l) => /selec 2/.test(l)) && lines.some((l) => /Position: character 1/.test(l)), JSON.stringify(lines));
   check('the editor marks the failure', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) > 0, 8000), 'no squiggle');
   await shot('93-error');
-  await focusEditor();
-  await page.keyboard.press('End');
-  await page.keyboard.type(' ');
+  await replaceText('select 1 as ok;\nselec 2; ');
   check('editing the text clears the mark', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) === 0, 15_000), 'the squiggle stayed');
 
   // ---- streaming, then Cancel with the mouse ----

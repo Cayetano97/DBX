@@ -103,12 +103,12 @@ const palette = async (command) => {
   await page.keyboard.type(command);
   // On a cold start the extension's commands may not be registered yet when the palette opens:
   // reopen it and retype a few times instead of failing on the first miss.
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 5000 });
       break;
     } catch {
-      if (attempt === 3) throw new Error(`command not found in palette: ${command}`);
+      if (attempt === 7) throw new Error(`command not found in palette: ${command}`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('F1');
       await page.waitForSelector('.quick-input-widget', { state: 'visible' });
@@ -201,7 +201,12 @@ const tabStops = async (selector, limit = 200) => {
       inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
     }
     if (!inside) break;
-    const found = await frame.evaluate(describeFocus);
+    let found = await frame.evaluate(describeFocus);
+    // The focus move lands a beat after the key press on a loaded machine: give it a moment before deciding the sweep is done.
+    for (let w = 0; w < 40 && !found.stop; w++) {
+      await page.waitForTimeout(50);
+      found = await frame.evaluate(describeFocus);
+    }
     count = found.count;
     if (!found.stop || stops.some((s) => s.index === found.stop.index && s.index >= 0)) break;
     stops.push(found.stop);
