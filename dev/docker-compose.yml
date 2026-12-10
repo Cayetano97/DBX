@@ -167,7 +167,7 @@ services:
     ports:
       - "127.0.0.1:47017:27017"
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' -u dbx -p \"$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin | grep 1"]
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' -u dbx -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin | grep 1"]
       interval: 3s
       timeout: 5s
       retries: 40
