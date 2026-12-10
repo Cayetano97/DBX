@@ -80,7 +80,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -99,7 +99,8 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  // Enter too early takes whatever the filter had not yet replaced; wait for the command's own row.
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();

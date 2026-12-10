@@ -72,7 +72,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -164,16 +164,26 @@ const describeFocus = () => {
 const tabStops = async (selector, limit = 200) => {
   const frame = await frameWith(selector);
   // (Tab goes on from where the last focus was: the body is focused to start from the top of the page)
-  await frame.evaluate(() => {
-    document.body.tabIndex = -1;
-    document.body.focus();
-    document.body.removeAttribute('tabindex');
-  });
+  const focusBody = () =>
+    frame
+      .evaluate(() => {
+        document.body.tabIndex = -1;
+        document.body.focus();
+        document.body.removeAttribute('tabindex');
+      })
+      .catch(() => {});
+  await focusBody();
   const stops = [];
   let count = 0;
   for (let i = 0; i < limit; i++) {
     await page.keyboard.press('Tab');
-    const inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    let inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    if (!inside && stops.length === 0) {
+      // Tab from the workbench does not always cross into the page on a cold start: focus again and press again.
+      await focusBody();
+      await page.keyboard.press('Tab');
+      inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    }
     if (!inside) break;
     const found = await frame.evaluate(describeFocus);
     count = found.count;

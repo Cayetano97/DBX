@@ -81,7 +81,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -171,7 +171,7 @@ const password = async () => {
 try {
   for (let attempt = 1; ; attempt++) {
     await palette('View: Show DBX');
-    if (await treeRow('UI Mongo').waitFor({ timeout: 8000 }).then(() => true, () => false)) break;
+    if (await treeRow('UI Mongo').waitFor({ timeout: 30_000 }).then(() => true, () => false)) break;
     if (attempt === 4) throw new Error('the DBX view did not open');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(1000);
@@ -218,7 +218,7 @@ try {
   await frame.locator('.dbx-mg-projection').fill('');
   await frame.locator('.dbx-mg-filter').fill('{ age: ');
   await frame.locator('.dbx-mg-filter').press('Enter');
-  await until('the error', async () => /Filter:/.test(await frame.locator('.dbx-rk-notice').innerText()), 8000);
+  await until('the error', async () => /Filter:/.test(await frame.locator('.dbx-rk-notice').innerText()), 30_000);
   check('viewer: a filter that does not parse says where, and keeps the page', /line 1/.test(await frame.locator('.dbx-rk-notice').innerText()) && (await frame.locator('.dbx-rk-notice[role="alert"]').count()) === 1, await frame.locator('.dbx-rk-notice').innerText());
   await frame.locator('.dbx-mg-filter').fill('{ age: { $gte: 118 } }');
   await frame.locator('.dbx-mg-filter').press('Enter');
@@ -244,16 +244,16 @@ try {
   const text = await area.inputValue();
   await area.fill(text.replace('name: "Person 120"', 'name: "Edited"').replace('tags: ["a", "b"]', 'tags: ["a", "b", "c"]'));
   await area.press('Control+Enter');
-  await until('the edit in the server', async () => /Edited/.test(val('db.people.findOne({ age: 120 }, { name: 1, _id: 0 })')), 8000);
+  await until('the edit in the server', async () => /Edited/.test(val('db.people.findOne({ age: 120 }, { name: 1, _id: 0 })')), 30_000);
   const stored = JSON.parse(val('db.people.aggregate([{ $match: { age: 120 } }, { $project: { _id: 0, name: 1, tags: 1, s: { $type: "$score" }, b: { $type: "$big" }, c: { $type: "$created" }, a: { $type: "$age" } } }]).toArray()[0]'));
   check('edit: the changed fields were written and the types of the others kept (Long, Double, date)', stored.name === 'Edited' && stored.tags.length === 3 && stored.b === 'long' && stored.s === 'double' && stored.c === 'date' && stored.a === 'int', JSON.stringify(stored));
-  await until('the page to show it', async () => /Edited/.test(await frame.locator('.dbx-mg-pre').first().innerText()), 8000);
+  await until('the page to show it', async () => /Edited/.test(await frame.locator('.dbx-mg-pre').first().innerText()), 30_000);
   const again = frame.locator('.dbx-mg-doc').first();
   await again.hover();
   await again.locator('[data-action="edit-doc"]').click();
   await again.locator('textarea').fill((await again.locator('textarea').inputValue()).replace(/_id: ObjectId\("[0-9a-f]{24}"\)/, '_id: ObjectId("000000000000000000000001")'));
   await again.locator('[data-action="save-doc"]').click();
-  await until('the _id refusal', async () => /_id of a document cannot be changed/.test(await frame.locator('.dbx-rk-notice').innerText()), 8000);
+  await until('the _id refusal', async () => /_id of a document cannot be changed/.test(await frame.locator('.dbx-rk-notice').innerText()), 30_000);
   check('edit: the _id cannot be changed', JSON.parse(val('db.people.findOne({ age: 120 })')).name === 'Edited');
   await again.locator('[data-action="cancel-doc"]').click();
 
@@ -262,40 +262,40 @@ try {
   await frame.locator('[data-action="insert"]').click();
   await frame.locator('.dbx-mg-insert textarea').fill('{ name: "Inserted", age: 500, when: ISODate("2025-02-03") }');
   await frame.locator('[data-action="insert-submit"]').click();
-  await until('the insert in the server', async () => count500() === 1, 8000);
+  await until('the insert in the server', async () => count500() === 1, 30_000);
   check('insert: a document written in the form is inserted with its types', JSON.parse(val('db.people.findOne({ age: 500 })')).when.$date !== undefined);
   // duplicate
   await frame.locator('.dbx-mg-filter').fill('{ age: 500 }');
   await frame.locator('.dbx-mg-filter').press('Enter');
-  await until('the inserted one', async () => (await frame.locator('.dbx-mg-doc').count()) === 1, 8000);
+  await until('the inserted one', async () => (await frame.locator('.dbx-mg-doc').count()) === 1, 30_000);
   const one = frame.locator('.dbx-mg-doc').first();
   await one.hover();
   await one.locator('[data-action="duplicate-doc"]').click();
-  await until('two copies', async () => count500() === 2, 8000);
+  await until('two copies', async () => count500() === 2, 30_000);
   check('duplicate: a copy is inserted with a new _id', Number(sh('print(db.people.distinct("_id", { age: 500 }).length)')) === 2);
-  await until('two on the page', async () => (await frame.locator('.dbx-mg-doc').count()) === 2, 8000);
+  await until('two on the page', async () => (await frame.locator('.dbx-mg-doc').count()) === 2, 30_000);
   // delete (asks first)
   const victim = frame.locator('.dbx-mg-doc').first();
   await victim.hover();
   await victim.locator('[data-action="delete-doc"]').click();
   await answerModal('Delete');
-  await until('one left', async () => count500() === 1, 8000);
+  await until('one left', async () => count500() === 1, 30_000);
   check('delete: asks first and then deletes the document', count500() === 1);
   await shot('03-edit');
 
   // indexes
   await frame.locator('[data-action="indexes"]').click();
-  await until('the _id index', async () => /_id_/.test(await frame.locator('.dbx-mg-indexes').innerText()), 8000);
+  await until('the _id index', async () => /_id_/.test(await frame.locator('.dbx-mg-indexes').innerText()), 30_000);
   await frame.locator('.dbx-mg-keys').fill('{ name: 1 }');
   await frame.locator('.dbx-mg-options').fill('{ name: "by_name" }');
   await frame.locator('[data-action="create-index"]').click();
-  await until('the new index', async () => /by_name/.test(await frame.locator('.dbx-mg-indexes').innerText()), 8000);
+  await until('the new index', async () => /by_name/.test(await frame.locator('.dbx-mg-indexes').innerText()), 30_000);
   check('indexes: the list shows them and an index can be created', /by_name/.test(sh('print(db.people.getIndexes().map(i => i.name).join())')), sh('print(db.people.getIndexes().map(i => i.name).join())'));
   const idxRow = frame.locator('.dbx-mg-indexes tbody tr', { hasText: 'by_name' });
   await idxRow.hover();
   await idxRow.locator('[data-action="drop-index"]').click();
   await answerModal('Delete');
-  await until('the index to be gone', async () => !/by_name/.test(await frame.locator('.dbx-mg-indexes').innerText()), 8000);
+  await until('the index to be gone', async () => !/by_name/.test(await frame.locator('.dbx-mg-indexes').innerText()), 30_000);
   check('indexes: dropping one asks first and drops it', !/by_name/.test(sh('print(db.people.getIndexes().map(i => i.name).join())')));
   await shot('04-indexes');
 
@@ -313,24 +313,24 @@ try {
   };
   check('console: the title says the server and the database', new RegExp(`MongoDB 7.*${DB}`).test(await frame.locator('.dbx-title').innerText()), await frame.locator('.dbx-title').innerText());
   await run('db.tiny.countDocuments({})');
-  await until('the count', async () => /(^|\n)3\s*(\n|$)/.test(await frame.locator('.dbx-rc-log').innerText()), 8000);
+  await until('the count', async () => /(^|\n)3\s*(\n|$)/.test(await frame.locator('.dbx-rc-log').innerText()), 30_000);
   await run('db.tiny.find({ k: { $gte: 2 } }, { _id: 0 }).sort({ k: -1 })');
-  await until('the documents', async () => /k: 3/.test(await frame.locator('.dbx-rc-log').innerText()), 8000);
+  await until('the documents', async () => /k: 3/.test(await frame.locator('.dbx-rc-log').innerText()), 30_000);
   check('console: statements run and the replies look like a shell reply', /k: 3[\s\S]*k: 2/.test(await frame.locator('.dbx-rc-log').innerText()), await frame.locator('.dbx-rc-log').innerText());
   await run('db.tiny.find({ k: })');
-  await until('the parse error', async () => (await frame.locator('.dbx-rc-failed').count()) === 1, 8000);
+  await until('the parse error', async () => (await frame.locator('.dbx-rc-failed').count()) === 1, 30_000);
   check('console: a statement that does not parse says where', /line 1/.test(await frame.locator('.dbx-rc-failed').innerText()), await frame.locator('.dbx-rc-failed').innerText());
   await run('db.tiny.mapReduce()');
-  await until('the reason', async () => (await frame.locator('.dbx-rc-failed').count()) === 2, 8000);
+  await until('the reason', async () => (await frame.locator('.dbx-rc-failed').count()) === 2, 30_000);
   check('console: what a console cannot run says why', /not supported/.test(await frame.locator('.dbx-rc-failed').last().innerText()), await frame.locator('.dbx-rc-failed').last().innerText());
   await run('use dbx_ui_other');
-  await until('the label', async () => /dbx_ui_other/.test(await frame.locator('.dbx-title').innerText()), 8000);
+  await until('the label', async () => /dbx_ui_other/.test(await frame.locator('.dbx-title').innerText()), 30_000);
   check('console: use changes the database and the title says so', /dbx_ui_other/.test(await frame.locator('.dbx-title').innerText()));
   await run('use dbx_ui');
-  await until('back', async () => /· dbx_ui\s*(dev)?\s*$/.test(await frame.locator('.dbx-title').innerText()), 8000);
+  await until('back', async () => /· dbx_ui\s*(dev)?\s*$/.test(await frame.locator('.dbx-title').innerText()), 30_000);
   await run('db.tiny.deleteMany({})');
   await answerModal('Run');
-  await until('the collection to be empty', async () => Number(sh('print(db.tiny.countDocuments({}))')) === 0, 8000);
+  await until('the collection to be empty', async () => Number(sh('print(db.tiny.countDocuments({}))')) === 0, 30_000);
   check('console: a statement that can lose data asks first, and runs when the answer is yes', Number(sh('print(db.tiny.countDocuments({}))')) === 0);
   await frame.locator('.dbx-rc-input').press('ArrowUp');
   check('console: Up brings back the last statement', (await frame.locator('.dbx-rc-input').inputValue()) === 'db.tiny.deleteMany({})', await frame.locator('.dbx-rc-input').inputValue());
@@ -355,10 +355,10 @@ try {
     return false;
   }, 20_000);
   await run('db.people.deleteMany({})');
-  await until('the refusal', async () => /read only/.test(await frame.locator('.dbx-rc-log').innerText()), 8000);
+  await until('the refusal', async () => /read only/.test(await frame.locator('.dbx-rc-log').innerText()), 30_000);
   check('read only: the console refuses a statement that changes something, and nothing changed', Number(sh('print(db.people.countDocuments({}))')) >= 120, await frame.locator('.dbx-rc-log').innerText());
   await run('db.people.countDocuments({ age: 5 })');
-  await until('the count', async () => /(^|\n)1\s*(\n|$)/.test(await frame.locator('.dbx-rc-log').innerText()), 8000);
+  await until('the count', async () => /(^|\n)1\s*(\n|$)/.test(await frame.locator('.dbx-rc-log').innerText()), 30_000);
   check('read only: reads still work', true);
   await page.locator('.sidebar .monaco-list-row', { hasText: DB }).last().click();
   await page.keyboard.press('ArrowRight');

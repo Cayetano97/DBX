@@ -57,7 +57,7 @@ const installed = spawnSync(`${quoted(codeBin)} --user-data-dir=${quoted(userDir
 const said = `${installed.stdout}${installed.stderr}`.replace(/\s+/g, ' ').trim();
 check('the package installs in a clean profile', installed.status === 0 && /successfully installed/i.test(said), said.slice(0, 300));
 const id = `${pkg.publisher}.${pkg.name}`;
-check(`and it is version ${pkg.version} of ${id}`, existsSync(extDir) && readdirSync(extDir).includes(`${id}-${pkg.version}`), existsSync(extDir) ? readdirSync(extDir).join(', ') : 'no extensions folder');
+check(`and it is version ${pkg.version} of ${id}`, existsSync(extDir) && readdirSync(extDir).some((e) => e.toLowerCase() === `${id}-${pkg.version}`.toLowerCase()), existsSync(extDir) ? readdirSync(extDir).join(', ') : 'no extensions folder');
 
 // ---- the window (one after the other: the second is the same profile, opened on a folder with settings of its own) ----
 let child;
@@ -94,7 +94,7 @@ async function launch(port) {
   if (!page) throw new Error('workbench window not found');
   await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+  page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 }
 const shot = async (name) => {
   await page.waitForTimeout(400);

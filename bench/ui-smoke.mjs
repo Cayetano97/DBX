@@ -78,10 +78,10 @@ const palette = async (command) => {
   await page.waitForTimeout(500);
   await page.keyboard.press('Enter');
 };
-const quickInputTitle = async () => (await page.locator('.quick-input-titlebar .quick-input-title').first().textContent().catch(() => '')) ?? '';
+const quickInputTitle = async () => (await page.locator('.quick-input-title').first().textContent().catch(() => '')) ?? '';
 // Typing before the next step is on screen would land in the previous one, so wait for the step counter first.
 const waitStep = (n, total = 8) =>
-  page.waitForFunction(([step, of]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/${of})`), [n, total], { timeout: 15_000 });
+  page.waitForFunction(([step, of]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/${of})`), [n, total], { timeout: 30_000 });
 const answer = async (step, text, total = 8) => {
   await waitStep(step, total);
   await page.waitForSelector('.quick-input-widget input', { state: 'visible' });

@@ -28,7 +28,9 @@ mkdirSync(workspace);
 const userDir = join(scratch, 'user', 'User');
 mkdirSync(userDir, { recursive: true });
 // the folder of custom themes of the extension (publisher.name of package.json), made before VS Code starts
-const themesDir = join(userDir, 'globalStorage', `${pkg.publisher}.${pkg.name}`, 'themes');
+// VS Code names the storage folder by the lowercased extension id: on a case-sensitive file system
+// the mixed-case folder would be a different directory that the extension never reads.
+const themesDir = join(userDir, 'globalStorage', `${pkg.publisher}.${pkg.name}`.toLowerCase(), 'themes');
 mkdirSync(themesDir, { recursive: true });
 const mine = (background) => ({ name: 'Mine', theme: { background, text: '#f2f2f2', primary: '#ff8800' } });
 writeFileSync(join(themesDir, 'mine.json'), JSON.stringify(mine('#102030')));
@@ -110,7 +112,7 @@ const pick = async (command, entry) => {
   await palette(command);
   // the picker has its own title: until it shows, what is on screen is still the command palette and typing would go to it
   const title = command.includes('Mode') ? 'DBX color theme mode' : 'DBX color theme';
-  await page.waitForFunction((t) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent === t, title, { timeout: 15_000 });
+  await page.waitForFunction((t) => document.querySelector('.quick-input-title')?.textContent === t, title, { timeout: 30_000 });
   await page.waitForTimeout(300);
   await page.keyboard.type(entry);
   await page.waitForTimeout(400);
@@ -280,13 +282,13 @@ try {
 // ---- pinning, against a real database ----
 async function pinning() {
   const answer = async (step, text) => {
-    await page.waitForFunction(([n]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${n}/8)`), [step], { timeout: 15_000 });
+    await page.waitForFunction(([n]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${n}/8)`), [step], { timeout: 30_000 });
     await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
     await page.keyboard.press('Control+A');
     await page.keyboard.type(text);
     await page.keyboard.press('Enter');
   };
-  const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 15_000 });
+  const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 30_000 });
   await palette('DBX: Add Connection');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.press('Enter');

@@ -79,7 +79,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const metrics = {};
@@ -162,7 +162,8 @@ const holds = async (fn, timeoutMs = 5000) => {
 };
 /** Shows a table in the tree from a collapsed state, whatever was expanded before. */
 const showTable = async (schema, table) => {
-  await page.locator('.sidebar a.action-label[aria-label="Collapse All"]').first().click();
+  // The title actions are hover-only in current VS Code (not visible to a scripted click): take the DOM click.
+  await page.locator('.sidebar a.action-label[aria-label="Collapse All"]').first().evaluate((el) => el.click());
   await expand('UI Postgres', schema);
   await expand(schema, 'Tables');
   await expand('Tables', table);

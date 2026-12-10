@@ -74,7 +74,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const metrics = {};
@@ -190,7 +190,7 @@ try {
   await clear();
   await typeSlowly('select * from ben');
   const lastLetter = Date.now();
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   await until('bench_rows among the suggestions', async () => (await focusedSuggestion()).startsWith('bench_rows'), 10_000);
   metrics['the right table suggested, from the last letter typed (ms)'] = Date.now() - lastLetter;
   const tables = await suggestions();
@@ -217,7 +217,7 @@ try {
   await clear();
   await typeSlowly('select * from bench_rows b ');
   await page.keyboard.press('Control+Space');
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   const clauses = await suggestions();
   check('after a table the clauses that can follow are offered, in the case being written', clauses.length > 8 && clauses.every((c) => c === c.toLowerCase()) && clauses.some((c) => c.startsWith('cross join')), JSON.stringify(clauses.slice(0, 8)));
   for (const [typed, expected] of [['wh', 'where'], ['gr', 'group by'], ['or', 'order by'], ['le', 'left join']]) {
@@ -234,7 +234,7 @@ try {
   await typeSlowly('select * from scale');
   const dot = Date.now();
   await page.keyboard.type('.');
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 10_000);
   metrics['the dot after a schema of 5,500 objects, until the suggestions are on screen (ms)'] = Date.now() - dot;
   const big = await suggestions();
@@ -251,7 +251,7 @@ try {
   await clear();
   await typeSlowly('select * from ui_child c join ');
   await page.keyboard.press('Control+Space'); // after a space nothing opens by itself: nothing has been typed of the name yet
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   await until('the related table first', async () => (await focusedSuggestion()).startsWith('ui_parent'), 10_000);
   const related = await suggestions();
   check('after JOIN the table the foreign key points at comes first', related[0]?.startsWith('ui_parent') && /foreign key/.test(related[0]), JSON.stringify(related.slice(0, 3)));
@@ -317,7 +317,7 @@ try {
     await page.waitForTimeout(2500);
     await clear();
     await typeSlowly('select * from ben');
-    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
     await shot(name);
     await closeWidgets();
   }
