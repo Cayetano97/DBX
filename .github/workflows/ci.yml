@@ -297,6 +297,7 @@ jobs:
       DBX_REDIS_PASSWORD: dbx-ci-redis
       DBX_MONGO_PASSWORD: dbx-ci-mongo
       DBX_VSCODE_VERSION: stable
+      DBX_BENCH_TIMEOUT_SCALE: '3' # shared runners are slower than a dev machine: UI waits scale up (see bench/ui-intellisense.mjs)
       ELECTRON_DISABLE_SANDBOX: '1'
     steps:
       - uses: actions/checkout@v7
