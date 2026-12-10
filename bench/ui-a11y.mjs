@@ -100,7 +100,7 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
@@ -172,6 +172,7 @@ const tabStops = async (selector, limit = 200) => {
         document.body.removeAttribute('tabindex');
       })
       .catch(() => {});
+  await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
   await focusBody();
   const stops = [];
   let count = 0;

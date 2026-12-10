@@ -75,13 +75,13 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 const quickInputTitle = async () => (await page.locator('.quick-input-title').first().textContent().catch(() => '')) ?? '';
 // Typing before the next step is on screen would land in the previous one, so wait for the step counter first.
 const waitStep = (n, total = 8) =>
-  page.waitForFunction(([step, of]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/${of})`), [n, total], { timeout: 30_000 });
+  page.waitForFunction(([step]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/`), [n], { timeout: 30_000 });
 const answer = async (step, text, total = 8) => {
   await waitStep(step, total);
   await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
@@ -121,6 +121,7 @@ try {
   await waitStep(8);
   await shot('06-wizard-name');
   await answer(8, 'UI Postgres');
+  await accept(9); // the advanced-options menu: Enter takes Done
   const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
   const expand = async (text, next) => {
     await row(text).click();
@@ -172,6 +173,7 @@ try {
   await shot('21-sql-security');
   await page.keyboard.press('Enter'); // encrypt, verify certificate
   await accept(8);
+  await accept(9); // advanced options: Done, then the connection test asks about the certificate
   const dialog = page.locator('.monaco-dialog-box');
   await dialog.waitFor({ timeout: 60_000 });
   await shot('22-test-failed-certificate');
@@ -197,6 +199,7 @@ try {
   await shot('26-edit-security-keeps-trust');
   await page.keyboard.press('Enter');
   await accept(7, 7);
+  await accept(8, 7); // advanced options: Done
   await row('(SQL Server)').click();
   await page.keyboard.press('ArrowRight');
   await row('dbo').waitFor({ timeout: 30_000 });

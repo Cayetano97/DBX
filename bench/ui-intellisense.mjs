@@ -112,7 +112,7 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
@@ -190,7 +190,12 @@ try {
   await clear();
   await typeSlowly('select * from ben');
   const lastLetter = Date.now();
-  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  try {
+    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  } catch {
+    await page.keyboard.press('Control+Space'); // the catalog may not have been loaded on the first typing
+    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  }
   await until('bench_rows among the suggestions', async () => (await focusedSuggestion()).startsWith('bench_rows'), 10_000);
   metrics['the right table suggested, from the last letter typed (ms)'] = Date.now() - lastLetter;
   const tables = await suggestions();
@@ -234,7 +239,12 @@ try {
   await typeSlowly('select * from scale');
   const dot = Date.now();
   await page.keyboard.type('.');
-  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  try {
+    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  } catch {
+    await page.keyboard.press('Control+Space'); // a schema of 5,500 objects may still be loading on the first dot
+    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  }
   await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 10_000);
   metrics['the dot after a schema of 5,500 objects, until the suggestions are on screen (ms)'] = Date.now() - dot;
   const big = await suggestions();

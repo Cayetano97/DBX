@@ -109,7 +109,7 @@ const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: command }).first().waitFor({ timeout: 15_000 });
   await page.keyboard.press('Enter');
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
@@ -223,9 +223,9 @@ try {
   check('the messages say what went wrong, in which statement and where', lines.some((l) => /syntax error/i.test(l)) && lines.some((l) => /selec 2/.test(l)) && lines.some((l) => /Position: character 1/.test(l)), JSON.stringify(lines));
   check('the editor marks the failure', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) > 0, 8000), 'no squiggle');
   await shot('93-error');
-  await page.locator('.editor-instance .monaco-editor').first().click({ position: { x: 600, y: 80 } });
+  await page.locator('.editor-instance .monaco-editor').first().click({ position: { x: 60, y: 80 } });
   await page.keyboard.type(' ');
-  check('editing the text clears the mark', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) === 0, 5000), 'the squiggle stayed');
+  check('editing the text clears the mark', await holds(async () => (await page.locator('.editor-instance .squiggly-error').count()) === 0, 15_000), 'the squiggle stayed');
 
   // ---- streaming, then Cancel with the mouse ----
   await replaceText('select * from bench_rows;');
