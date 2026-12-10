@@ -1,15 +1,31 @@
-# What a hosted Windows runner can check without databases: types, build, unit tests, the package and what is inside it
-# (`node bench/ci.mjs profile=fast`). The suites that need the dev containers and a window of VS Code run on the developer's
-# machine: `npm run ci`.
+# What checks the extension, in four jobs:
+#   check        Windows: types, production build, unit tests, SQLite driver, the package and what is inside it
+#                (`node bench/ci.mjs profile=fast`, everything that needs no database server).
+#   linux        Ubuntu: the unit tests again (with a coverage report) and the SQLite driver.
+#   db           Ubuntu: the engine suites (test/db) against real containers, one matrix job per engine group,
+#                seeded from dev/sql. A suite that runs no tests because its server is down fails the job:
+#                the suites skip themselves when a target is missing, so a green exit code alone proves nothing.
+#   integration  Ubuntu: the phase suites (src/test/phase*) inside a real VS Code under Xvfb, against seeded
+#                PostgreSQL and SQL Server (and MySQL/MariaDB for phase7), like `npm run ci` on a developer
+#                machine but on a clean runner. Phase7's Oracle section skips itself: no Oracle container here;
+#                the Oracle driver is covered by the db matrix.
+# The UI suites (bench/ui-*.mjs, Playwright over CDP) still run only locally through `npm run ci`: they are the
+# slowest and flakiest part, and their harness needs a downloaded VS Code pointed to by VSCODE_EXE in CI.
+# See docs/TESTING.md for the full map, the gaps that remain and why.
 name: CI
 
 on:
   push:
   pull_request:
+  schedule:
+    # Nightly, even when nothing changed: catches VS Code stable drift and dependency drift.
+    - cron: '17 4 * * *'
+  workflow_dispatch:
 
 jobs:
   check:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,8 +39,13 @@ jobs:
           name: dbx-vsix
           path: dist/dbx.vsix
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ci-logs-windows
+          path: bench/results/ci/
+          if-no-files-found: ignore
 
-  # The tests that need no database server, on Linux: the unit suite and the SQLite driver (node:sqlite, a file made from dev/sql).
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,5 +56,226 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run test:sqlite
+      - name: Unit tests with coverage report
+        run: |
+          set -o pipefail
+          node --experimental-test-coverage --test "test/*.test.ts" 2>&1 | tee "$RUNNER_TEMP/unit-coverage.txt"
+      - name: SQLite driver tests
+        run: npm run test:sqlite
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-coverage
+          path: ${{ runner.temp }}/unit-coverage.txt
+          if-no-files-found: ignore
+
+  db:
+    name: db (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: classic
+            timeout: 45
+            profiles: "--profile mssql"
+            healthy: "dbx-spike-pg"
+            ports: "55432 41433"
+            seed: true
+            files: >-
+              test/db/catalog.test.ts test/db/ddlAlter.test.ts test/db/ddlDefinitions.test.ts
+              test/db/ddlFuzz.test.ts test/db/ddlRoundTrip.test.ts test/db/engine.test.ts
+              test/db/er.test.ts test/db/explain.test.ts test/db/export.test.ts test/db/exportJob.test.ts
+              test/db/import.test.ts test/db/mcp.test.ts test/db/query.test.ts test/db/transactions.test.ts
+              test/db/tunnel.test.ts test/db/views.test.ts test/db/write.test.ts
+          - group: mysql
+            timeout: 30
+            profiles: "--profile mysql --profile mariadb"
+            healthy: "dbx-spike-mysql dbx-spike-mariadb"
+            ports: "43306 43307"
+            seed: false
+            files: "test/db/mysql-engine.test.ts test/db/mysql-more.test.ts test/db/mysql-views.test.ts"
+          - group: oracle
+            timeout: 60
+            profiles: "--profile oracle"
+            healthy: "dbx-spike-oracle"
+            ports: "41521"
+            seed: false
+            files: "test/db/oracle-all.test.ts"
+          - group: redis-mongo
+            timeout: 30
+            profiles: "--profile redis --profile mongodb"
+            healthy: "dbx-spike-redis dbx-spike-mongodb"
+            ports: "46379 47017"
+            seed: false
+            files: "test/db/redis.test.ts test/db/redisKeys.test.ts test/db/mongo.test.ts"
+    # Throwaway databases on a throwaway runner: fixed passwords are fine here and nowhere else.
+    env:
+      DBX_PG_PASSWORD: dbx-ci-pg
+      DBX_MSSQL_PASSWORD: DbxCi!Str0ng2024
+      DBX_MYSQL_PASSWORD: dbx-ci-mysql
+      DBX_ORACLE_PASSWORD: DbxCiStr0ng2024
+      DBX_REDIS_PASSWORD: dbx-ci-redis
+      DBX_MONGO_PASSWORD: dbx-ci-mongo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write dev/.env
+        run: |
+          cat > dev/.env <<EOF
+          DBX_PG_PASSWORD=$DBX_PG_PASSWORD
+          DBX_MSSQL_PASSWORD=$DBX_MSSQL_PASSWORD
+          DBX_MYSQL_PASSWORD=$DBX_MYSQL_PASSWORD
+          DBX_ORACLE_PASSWORD=$DBX_ORACLE_PASSWORD
+          DBX_ACCEPT_EULA=Y
+          DBX_REDIS_PASSWORD=$DBX_REDIS_PASSWORD
+          DBX_MONGO_PASSWORD=$DBX_MONGO_PASSWORD
+          EOF
+      - name: Start the ${{ matrix.group }} containers
+        run: docker compose -f dev/docker-compose.yml --env-file dev/.env ${{ matrix.profiles }} up -d
+      - name: Wait for them to answer
+        run: |
+          for c in ${{ matrix.healthy }}; do
+            s=starting
+            for i in $(seq 1 240); do
+              s=$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null || echo missing)
+              [ "$s" = healthy ] && break
+              sleep 5
+            done
+            echo "$c health: $s"
+            [ "$s" = healthy ] || { echo "::error::$c never became healthy"; exit 1; }
+          done
+          for p in ${{ matrix.ports }}; do
+            ok=0
+            for i in $(seq 1 90); do
+              if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then ok=1; break; fi
+              sleep 2
+            done
+            [ "$ok" = 1 ] || { echo "::error::port $p never answered"; exit 1; }
+          done
+      - name: Seed bench_rows (10M rows) and the edge schema
+        if: matrix.seed
+        run: |
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-edge-cases.sql
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -v rows=10000000 -f - < dev/sql/pg-seed.sql
+          docker cp dev/sql/mssql-edge-cases.sql dbx-spike-mssql:/tmp/edge.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/edge.sql
+          docker cp dev/sql/mssql-seed.sql dbx-spike-mssql:/tmp/seed.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -v rows=10000000 -i /tmp/seed.sql
+      - name: Run the ${{ matrix.group }} tests (a suite that ran nothing is a failure)
+        run: |
+          set -o pipefail
+          fail=0
+          log="$RUNNER_TEMP/db-${{ matrix.group }}.log"
+          : > "$log"
+          for f in ${{ matrix.files }}; do
+            echo "== $f"
+            if node --test --test-concurrency=1 "$f" 2>&1 | tee -a "$log"; then st=0; else st=$?; fi
+            pass=$(grep -E '^ℹ pass [0-9]+' "$log" | tail -1 | grep -oE '[0-9]+' | tail -1)
+            echo "$f: pass=$pass"
+            [ "${pass:-0}" -gt 0 ] || { echo "::error::$f ran no tests (target down, or dev/.env not read?)"; fail=1; }
+            [ "$st" -eq 0 ] || fail=1
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: db-log-${{ matrix.group }}
+          path: ${{ runner.temp }}/db-${{ matrix.group }}.log
+          if-no-files-found: ignore
+
+  integration:
+    name: vscode-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      DBX_PG_PASSWORD: dbx-ci-pg
+      DBX_MSSQL_PASSWORD: DbxCi!Str0ng2024
+      DBX_MYSQL_PASSWORD: dbx-ci-mysql
+      DBX_ORACLE_PASSWORD: DbxCiStr0ng2024
+      DBX_REDIS_PASSWORD: dbx-ci-redis
+      DBX_MONGO_PASSWORD: dbx-ci-mongo
+      # bench/run-vscode.mjs lets @vscode/test-electron download this build (no local VS Code on the runner).
+      DBX_VSCODE_VERSION: stable
+      ELECTRON_DISABLE_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write dev/.env
+        run: |
+          cat > dev/.env <<EOF
+          DBX_PG_PASSWORD=$DBX_PG_PASSWORD
+          DBX_MSSQL_PASSWORD=$DBX_MSSQL_PASSWORD
+          DBX_MYSQL_PASSWORD=$DBX_MYSQL_PASSWORD
+          DBX_ORACLE_PASSWORD=$DBX_ORACLE_PASSWORD
+          DBX_ACCEPT_EULA=Y
+          DBX_REDIS_PASSWORD=$DBX_REDIS_PASSWORD
+          DBX_MONGO_PASSWORD=$DBX_MONGO_PASSWORD
+          EOF
+      - name: Start the containers
+        run: docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile mysql --profile mariadb up -d
+      - name: Wait for them to answer
+        run: |
+          for c in dbx-spike-pg dbx-spike-mysql dbx-spike-mariadb; do
+            s=starting
+            for i in $(seq 1 240); do
+              s=$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null || echo missing)
+              [ "$s" = healthy ] && break
+              sleep 5
+            done
+            echo "$c health: $s"
+            [ "$s" = healthy ] || { echo "::error::$c never became healthy"; exit 1; }
+          done
+          for p in 55432 41433 43306 43307; do
+            ok=0
+            for i in $(seq 1 90); do
+              if (echo > /dev/tcp/127.0.0.1/$p) 2>/dev/null; then ok=1; break; fi
+              sleep 2
+            done
+            [ "$ok" = 1 ] || { echo "::error::port $p never answered"; exit 1; }
+          done
+      - name: Seed bench_rows (10M), the edge schema and the scale catalog
+        run: |
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-edge-cases.sql
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -v rows=10000000 -f - < dev/sql/pg-seed.sql
+          docker exec -i dbx-spike-pg psql -U dbx -d dbx -v ON_ERROR_STOP=1 -f - < dev/sql/pg-catalog-scale.sql
+          docker cp dev/sql/mssql-edge-cases.sql dbx-spike-mssql:/tmp/edge.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/edge.sql
+          docker cp dev/sql/mssql-seed.sql dbx-spike-mssql:/tmp/seed.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -v rows=10000000 -i /tmp/seed.sql
+          docker cp dev/sql/mssql-catalog-scale.sql dbx-spike-mssql:/tmp/scale.sql
+          docker exec -e SQLCMDPASSWORD="$DBX_MSSQL_PASSWORD" dbx-spike-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -i /tmp/scale.sql
+      - name: Build the extension (production)
+        run: npm run build -- --production
+      - name: Run the phase suites in a real VS Code under Xvfb
+        run: |
+          fail=0
+          for p in 1 2 2b 3 4 5 6 7 8; do
+            echo "===== phase$p ====="
+            rm -f "bench/results/phase$p.json"
+            if ! timeout 1500 xvfb-run -a node bench/run-vscode.mjs suite=phase$p out=phase$p.json; then
+              echo "::error::phase$p runner failed or timed out"
+              fail=1
+              continue
+            fi
+            python3 -c "import json,sys; d=json.load(open('bench/results/phase$p.json')); print('phase$p:', d.get('passed'), 'passed,', d.get('failed'), 'failed, fatal:', d.get('fatal')); sys.exit(0 if d.get('failed') == 0 and d.get('passed', 0) > 0 and not d.get('fatal') else 1)" || { echo "::error::phase$p checks failed"; fail=1; }
+          done
+          exit $fail
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile mysql --profile mariadb logs --tail=200 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-results
+          path: bench/results/
+          if-no-files-found: ignore
