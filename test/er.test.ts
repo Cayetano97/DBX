@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { layout } from '../src/er/layout.ts';
+import { xmlSafe } from '../src/webview/xml.ts';
 import { buildModel, labels, neighbourhood, subset, tableId, toMermaid, type ErModel } from '../src/er/model.ts';
 import type { ColumnInfo, ForeignKeyInfo } from '../src/worker/protocol.ts';
 
@@ -96,6 +97,16 @@ test('Mermaid names are made safe, and two names that come to the same one are t
   assert.match(text, /^  t_2024_data \{/m);
   const same = buildModel('pg', [{ schema: 'a', name: 't', columns: [col('x')] }, { schema: 'b', name: 't', columns: [col('x')] }], []);
   assert.match(toMermaid(same), /a_t \{[\s\S]*b_t \{/, 'two schemas: named with their schema');
+});
+
+test('the saved diagram cannot carry a table id\u2019s NUL separator into the SVG file (issue #2)', () => {
+  // A table id is `schema\\u0000name` (model.ts), and that id rides in the drawn edges\u2019 and tables\u2019 data-* attributes.
+  // The export leaves those attributes out and drops what XML 1.0 forbids; this pins the second half of that: a serialized
+  // fragment that still held the id must come out with no character left that an XML parser would refuse at sight.
+  const markup = `<g data-from="${id('orders')}" data-to="${id('customers')}"><text>${id('orders')}</text></g>`;
+  // eslint-disable-next-line no-control-regex
+  assert.equal(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/.test(xmlSafe(markup)), false);
+  assert.equal(xmlSafe(markup), '<g data-from="publicorders" data-to="publiccustomers"><text>publicorders</text></g>');
 });
 
 // ---- layout ----

@@ -9,6 +9,7 @@ import { toMermaid, type ErModel } from '../../er/model.ts';
 import type { ErInit, FromEr, ToEr } from '../../er/protocol.ts';
 import { el, fmt, icon, tool } from '../dom.ts';
 import { t as tr } from '../i18n.ts';
+import { xmlSafe } from '../xml.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -401,10 +402,16 @@ class ErPage {
       }
       copy.removeAttribute('class');
       copy.removeAttribute('tabindex');
+      // the page's working attributes do not belong in a file: data-* carry the table ids, whose NUL separator XML
+      // cannot carry at all, and role/aria-* only duplicate what is drawn
+      for (const attr of copy.getAttributeNames()) if (attr === 'role' || attr.startsWith('data-') || attr.startsWith('aria-')) copy.removeAttribute(attr);
     });
     clone.setAttribute('transform', `translate(${margin} ${margin})`);
     const background = getComputedStyle(this.stage).backgroundColor;
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${NS}" width="${p.width + margin * 2}" height="${p.height + margin * 2}" viewBox="0 0 ${p.width + margin * 2} ${p.height + margin * 2}"><rect width="100%" height="100%" fill="${background}"/>${clone.outerHTML}</svg>\n`;
+    // serialized as XML, with the characters XML 1.0 cannot carry dropped: a saved SVG is an XML file, and a strict
+    // parser refuses it whole at the first forbidden character (names and labels come from the database)
+    const body = new XMLSerializer().serializeToString(clone);
+    return xmlSafe(`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${NS}" width="${p.width + margin * 2}" height="${p.height + margin * 2}" viewBox="0 0 ${p.width + margin * 2} ${p.height + margin * 2}"><rect width="100%" height="100%" fill="${background}"/>${body}</svg>\n`);
   }
 }
 

@@ -1,4 +1,5 @@
-// XML laid out with one tag per line and two spaces per level, for the value panel. Tolerant: a value cut in the middle, or with
+// XML laid out with one tag per line and two spaces per level, for the value panel, and the characters XML 1.0 cannot
+// carry at all, dropped out of a string that is going into an XML file. Tolerant: a value cut in the middle, or with
 // stray markup, is indented as far as it reads; text that is not XML at all comes back as it was.
 
 const TOKEN = new RegExp(
@@ -29,6 +30,16 @@ function kindOf(token: string): Kind {
 
 /** Whether the text starts like markup (so there is a point in trying). */
 export const looksLikeXml = (text: string): boolean => /^\s*</.test(text);
+
+// Characters XML 1.0 cannot carry (the C0 controls except tab, line feed and carriage return, and the two non-characters):
+// a file written with one of them is not XML to a strict parser, which refuses it whole at that character. The same set
+// the .xlsx writer drops (src/sql/xlsx.ts) — the labels in a saved SVG come from the database and can hold anything, and
+// the ER page's table ids carry a NUL separator (src/er/model.ts).
+// eslint-disable-next-line no-control-regex
+const ILLEGAL_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
+/** The text with every character XML 1.0 forbids removed; escaping what remains is the serializer's job. */
+export const xmlSafe = (text: string): string => text.replace(ILLEGAL_XML, '');
 
 export function prettyXml(text: string): string {
   if (text.length > PRETTY_XML_LIMIT || !looksLikeXml(text)) return text;

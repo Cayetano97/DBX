@@ -6,6 +6,7 @@ import { formatTick, formatTime, logTicks, niceTicks, timeTicks } from '../../ch
 import './chart.css';
 import { el } from '../dom.ts';
 import { t } from '../i18n.ts';
+import { xmlSafe } from '../xml.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, className = ''): SVGElementTagNameMap[K] => {
@@ -582,7 +583,8 @@ export class ChartPanel {
     const background = getComputedStyle(this.stage).backgroundColor;
     clone.insertBefore(svg('rect', { width: '100%', height: '100%', fill: background }), clone.firstChild);
     clone.setAttribute('xmlns', NS);
-    return `<?xml version="1.0" encoding="UTF-8"?>\n${clone.outerHTML}\n`;
+    // serialized as XML, with the characters XML 1.0 cannot carry dropped: a category or series name can hold one
+    return xmlSafe(`<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}\n`);
   }
 
   private fileName(): string {

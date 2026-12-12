@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { byteCount, decodeBinary, hexBytes } from '../src/webview/binary.ts';
 import { peekContent } from '../src/webview/peek.ts';
 import { columnView, makeFormatter } from '../src/webview/table/format.ts';
-import { prettyXml } from '../src/webview/xml.ts';
+import { prettyXml, xmlSafe } from '../src/webview/xml.ts';
 import type { ColumnInfo } from '../src/worker/protocol.ts';
 
 const hex = (bytes: ArrayLike<number>, prefix = '0x'): string => prefix + [...Array.from(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -77,6 +77,13 @@ test('XML gets one tag per line, short elements stay on one line', () => {
   assert.equal(prettyXml('plain text'), 'plain text');
   assert.equal(prettyXml('<a> < b'), '<a> < b', 'text with a stray < comes back untouched');
   assert.equal(prettyXml('</a></b>'), '</a>\n</b>', 'closing tags never go below the left edge');
+});
+
+test('xmlSafe drops what XML 1.0 cannot carry, and leaves the rest alone', () => {
+  assert.equal(xmlSafe('a\u0000b\u0007c\u001Fd'), 'abcd', 'control characters would make the file unparseable');
+  assert.equal(xmlSafe('a\uFFFEb\uFFFFc'), 'abc', 'the two non-characters are not XML either');
+  assert.equal(xmlSafe('a\tb\nc\rd'), 'a\tb\nc\rd', 'tab, line feed and carriage return are legal XML');
+  assert.equal(xmlSafe('<g data-from="main\u0000orders">héllo</g>'), '<g data-from="mainorders">héllo</g>', 'markup and text pass through: escaping is the serializer\'s job');
 });
 
 test('the grid shows the text of binary columns on one line, hex where there is no text', () => {
