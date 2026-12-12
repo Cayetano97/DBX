@@ -64,6 +64,8 @@ export function editParts(engine: EngineKind): EditPart[] {
 export interface WizardOptions {
   /** Profile being edited; the engine cannot change and an empty password keeps the stored one. */
   existing?: ConnectionProfile;
+  /** Engine already picked by the caller (the type list of Add Connection); its question is not asked again. */
+  chosenEngine?: EngineKind;
   /** Ask only these questions (the rest of `existing` stays as it is). */
   only?: readonly StepKey[];
   /** Answers from an earlier pass, to continue from after a failed connection test. */
@@ -140,6 +142,7 @@ interface Question {
 export async function runConnectionWizard(prompter: Prompter, options: WizardOptions): Promise<WizardResult | undefined> {
   const { existing, draft } = options;
   const seed = draft?.profile ?? existing;
+  const fresh = options.chosenEngine ?? 'pg';
   const state: State = seed
     ? {
         engine: seed.engine,
@@ -154,7 +157,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
         suggestion: '',
         advanced: { ...advancedOf(seed), ...(draft?.sshSecret ? { sshSecret: draft.sshSecret } : {}) },
       }
-    : { engine: 'pg', host: 'localhost', port: String(DEFAULT_PORT.pg), database: DEFAULT_DATABASE.pg, user: DEFAULT_USER.pg, password: '', security: 'disable', securityChosen: false, name: '', suggestion: '', advanced: {} };
+    : { engine: fresh, host: 'localhost', port: String(DEFAULT_PORT[fresh]), database: DEFAULT_DATABASE[fresh], user: DEFAULT_USER[fresh], password: '', security: 'disable', securityChosen: false, name: '', suggestion: '', advanced: {} };
   const title = existing ? `Edit connection: ${existing.name}` : 'Add connection';
   const taken = new Set(options.takenNames);
 
@@ -171,7 +174,7 @@ export async function runConnectionWizard(prompter: Prompter, options: WizardOpt
   });
 
   const steps: Question[] = [];
-  if (!existing) {
+  if (!existing && !options.chosenEngine) {
     steps.push({
       key: 'engine',
       applies: always,

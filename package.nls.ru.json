@@ -6,7 +6,7 @@
   "view.connections.name": "Подключения",
   "view.queries.name": "Сохранённые запросы",
   "editor.table.displayName": "Просмотр таблиц DBX",
-  "welcome.connections": "Подключений пока нет.\n[Добавить подключение](command:dbx.connection.add)\n[Добавить из строки подключения](command:dbx.connection.addFromUrl)\n[Добавить подключение Redis](command:dbx.redis.add)\n[Добавить подключение MongoDB](command:dbx.mongo.add)\nПодключения хранятся в ваших пользовательских настройках (dbx.connections). Пароли попадают в системный брелок.",
+  "welcome.connections": "Подключений пока нет.\n[Добавить подключение](command:dbx.connection.add)\n[Добавить из строки подключения](command:dbx.connection.addFromUrl)\nПодключения хранятся в ваших пользовательских настройках (dbx.connections). Пароли попадают в системный брелок.",
   "welcome.queries": "Сохранённых запросов пока нет.\n[Сохранить запрос в редакторе](command:dbx.queries.save)\nЭто файлы .sql в папке, которую вы можете выбрать (dbx.savedQueries.folder), поэтому они могут лежать в репозитории.\n[Выбрать папку](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "Создать скрипт",
   "command.dbx.connection.add.title": "Добавить подключение",

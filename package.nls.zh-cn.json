@@ -6,7 +6,7 @@
   "view.connections.name": "连接",
   "view.queries.name": "已保存的查询",
   "editor.table.displayName": "DBX 表查看器",
-  "welcome.connections": "尚无连接。\n[添加连接](command:dbx.connection.add)\n[从连接字符串添加](command:dbx.connection.addFromUrl)\n[添加 Redis 连接](command:dbx.redis.add)\n[添加 MongoDB 连接](command:dbx.mongo.add)\n连接保存在用户设置中（dbx.connections）。密码存入系统钥匙串。",
+  "welcome.connections": "尚无连接。\n[添加连接](command:dbx.connection.add)\n[从连接字符串添加](command:dbx.connection.addFromUrl)\n连接保存在用户设置中（dbx.connections）。密码存入系统钥匙串。",
   "welcome.queries": "尚无已保存的查询。\n[在编辑器中保存查询](command:dbx.queries.save)\n它们是所选文件夹中的 .sql 文件（dbx.savedQueries.folder），因此可以放在代码仓库中。\n[选择文件夹](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "生成脚本",
   "command.dbx.connection.add.title": "添加连接",

@@ -39,6 +39,7 @@ export interface RedisHandlers {
   disconnect(node: Node | undefined): Promise<void>;
   edit(node: Node | undefined): Promise<void>;
   remove(node: Node | undefined): Promise<void>;
+  add(): Promise<void>;
   addFromUrl(url: string): Promise<void>;
 }
 
@@ -448,6 +449,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     disconnect,
     edit,
     remove,
+    add,
     addFromUrl,
   };
 

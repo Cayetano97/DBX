@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adding a connection now starts with a single list of every kind — PostgreSQL, SQL Server, MySQL / MariaDB, SQLite, Oracle, Redis and MongoDB — and each kind then asks its own questions. The empty view and the view menu no longer carry separate Redis and MongoDB entries ahead of the SQL ones. The `DBX: Add Redis Connection` and `DBX: Add MongoDB Connection` commands still exist in the palette.
+
 ### Fixed
 
 - Saving an ER diagram as SVG wrote a file no XML parser could open: the table ids the page draws with carry a NUL separator, and it went into the file verbatim. The internal attributes are left out of the saved diagram, the drawing is serialized as XML, and the characters XML 1.0 cannot carry are dropped (chart SVGs get the same treatment).

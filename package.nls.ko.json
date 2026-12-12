@@ -6,7 +6,7 @@
   "view.connections.name": "연결",
   "view.queries.name": "저장된 쿼리",
   "editor.table.displayName": "DBX 테이블 뷰어",
-  "welcome.connections": "아직 연결이 없습니다.\n[연결 추가](command:dbx.connection.add)\n[연결 문자열에서 추가](command:dbx.connection.addFromUrl)\n[Redis 연결 추가](command:dbx.redis.add)\n[MongoDB 연결 추가](command:dbx.mongo.add)\n연결은 사용자 설정(dbx.connections)에 저장됩니다. 비밀번호는 시스템 키체인에 저장됩니다.",
+  "welcome.connections": "아직 연결이 없습니다.\n[연결 추가](command:dbx.connection.add)\n[연결 문자열에서 추가](command:dbx.connection.addFromUrl)\n연결은 사용자 설정(dbx.connections)에 저장됩니다. 비밀번호는 시스템 키체인에 저장됩니다.",
   "welcome.queries": "아직 저장된 쿼리가 없습니다.\n[편집기의 쿼리 저장](command:dbx.queries.save)\n선택한 폴더(dbx.savedQueries.folder)의 .sql 파일이므로 저장소에 둘 수 있습니다.\n[폴더 선택](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "스크립트 생성",
   "command.dbx.connection.add.title": "연결 추가",

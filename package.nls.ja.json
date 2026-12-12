@@ -6,7 +6,7 @@
   "view.connections.name": "接続",
   "view.queries.name": "保存済みクエリ",
   "editor.table.displayName": "DBX テーブルビューアー",
-  "welcome.connections": "接続はまだありません。\n[接続を追加](command:dbx.connection.add)\n[接続文字列から追加](command:dbx.connection.addFromUrl)\n[Redis 接続を追加](command:dbx.redis.add)\n[MongoDB 接続を追加](command:dbx.mongo.add)\n接続はユーザー設定（dbx.connections）に保存されます。パスワードはシステムのキーチェーンに保存されます。",
+  "welcome.connections": "接続はまだありません。\n[接続を追加](command:dbx.connection.add)\n[接続文字列から追加](command:dbx.connection.addFromUrl)\n接続はユーザー設定（dbx.connections）に保存されます。パスワードはシステムのキーチェーンに保存されます。",
   "welcome.queries": "保存済みクエリはまだありません。\n[エディターのクエリを保存](command:dbx.queries.save)\n選択したフォルダー（dbx.savedQueries.folder）の .sql ファイルなので、リポジトリに置けます。\n[フォルダーを選択](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "スクリプトを生成",
   "command.dbx.connection.add.title": "接続を追加",

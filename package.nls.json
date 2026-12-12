@@ -6,7 +6,7 @@
   "view.connections.name": "Connections",
   "view.queries.name": "Saved Queries",
   "editor.table.displayName": "DBX Table Viewer",
-  "welcome.connections": "No connections yet.\n[Add Connection](command:dbx.connection.add)\n[Add from a Connection String](command:dbx.connection.addFromUrl)\n[Add Redis Connection](command:dbx.redis.add)\n[Add MongoDB Connection](command:dbx.mongo.add)\nConnections are saved in your user settings (dbx.connections). Passwords go to the system keychain.",
+  "welcome.connections": "No connections yet.\n[Add Connection](command:dbx.connection.add)\n[Add from a Connection String](command:dbx.connection.addFromUrl)\nConnections are saved in your user settings (dbx.connections). Passwords go to the system keychain.",
   "welcome.queries": "No saved queries yet.\n[Save the Query in the Editor](command:dbx.queries.save)\nThey are .sql files in a folder you can choose (dbx.savedQueries.folder), so they can live in a repository.\n[Choose Folder](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "Script as",
   "command.dbx.connection.add.title": "Add Connection",

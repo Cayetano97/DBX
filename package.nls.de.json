@@ -6,7 +6,7 @@
   "view.connections.name": "Verbindungen",
   "view.queries.name": "Gespeicherte Abfragen",
   "editor.table.displayName": "DBX Tabellenansicht",
-  "welcome.connections": "Noch keine Verbindungen.\n[Verbindung hinzufügen](command:dbx.connection.add)\n[Aus Verbindungszeichenfolge hinzufügen](command:dbx.connection.addFromUrl)\n[Redis-Verbindung hinzufügen](command:dbx.redis.add)\n[MongoDB-Verbindung hinzufügen](command:dbx.mongo.add)\nVerbindungen werden in Ihren Benutzereinstellungen gespeichert (dbx.connections). Passwörter landen im Schlüsselbund des Systems.",
+  "welcome.connections": "Noch keine Verbindungen.\n[Verbindung hinzufügen](command:dbx.connection.add)\n[Aus Verbindungszeichenfolge hinzufügen](command:dbx.connection.addFromUrl)\nVerbindungen werden in Ihren Benutzereinstellungen gespeichert (dbx.connections). Passwörter landen im Schlüsselbund des Systems.",
   "welcome.queries": "Noch keine gespeicherten Abfragen.\n[Abfrage im Editor speichern](command:dbx.queries.save)\nSie sind .sql-Dateien in einem Ordner Ihrer Wahl (dbx.savedQueries.folder), können also in einem Repository liegen.\n[Ordner wählen](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "Als Skript",
   "command.dbx.connection.add.title": "Verbindung hinzufügen",

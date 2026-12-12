@@ -8,7 +8,7 @@ import type { MetadataStore } from '../core/metadataStore.ts';
 import type { Pin, PinStore } from '../core/pinStore.ts';
 import { ENGINE_LABEL, SECURITY, sameTarget, uniqueName, type ConnectionProfile } from '../core/profiles.ts';
 import { WorkerError } from '../core/workerClient.ts';
-import type { ErrorKind } from '../worker/protocol.ts';
+import type { EngineKind, ErrorKind } from '../worker/protocol.ts';
 import { plain } from '../ui/plain.ts';
 import { QuickInputPrompter } from '../ui/quickInputPrompter.ts';
 import { editParts, runConnectionWizard } from '../ui/wizard.ts';
@@ -107,12 +107,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     return 'saved';
   }
 
-  async function addConnection(start?: { profile: ConnectionProfile; password: string }): Promise<void> {
+  async function addSqlConnection(start?: { profile: ConnectionProfile; password: string }, engine?: EngineKind): Promise<void> {
     const prompter = new QuickInputPrompter();
     try {
       let draft: { profile: ConnectionProfile; password: string; sshSecret?: SshSecret } | undefined = start;
       for (;;) {
-        const result = await runConnectionWizard(prompter, { draft, advanced: true, takenNames: store.list().map((p) => p.name) });
+        const result = await runConnectionWizard(prompter, { draft, advanced: true, ...(engine ? { chosenEngine: engine } : {}), takenNames: store.list().map((p) => p.name) });
         if (!result) return;
         prompter.dispose();
         const outcome = await testAndSave(result.profile, result.password, false, result.sshSecret);
@@ -122,6 +122,22 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     } finally {
       prompter.dispose();
     }
+  }
+
+  // The one way in: pick what kind of connection this is, and that kind's own wizard asks the rest.
+  // The wizards stay apart because their profiles do (a Redis database is a number, MongoDB has an auth database);
+  // only the entry point is shared, so no kind hides behind another one's button.
+  async function addConnection(): Promise<void> {
+    type AddChoice = { label: string; engine: EngineKind } | { label: string; redis: true } | { label: string; mongo: true };
+    const choice = await showPick<AddChoice>([
+      ...(Object.keys(ENGINE_LABEL) as EngineKind[]).map((engine): AddChoice => ({ label: ENGINE_LABEL[engine], engine })),
+      { label: 'Redis', redis: true },
+      { label: 'MongoDB', mongo: true },
+    ], { placeHolder: 'Database engine' });
+    if (!choice) return;
+    if ('redis' in choice) return redis.add();
+    if ('mongo' in choice) return mongo.add();
+    return addSqlConnection(undefined, choice.engine);
   }
 
   // A connection string (the one a hosting panel or a .env file gives) becomes the wizard's answers, to check and name before saving.
@@ -142,7 +158,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (/^mongodb(\+srv)?:\/\//i.test(url.trim())) return mongo.addFromUrl(url);
     const parsed = parseConnectionUrl(url);
     if (!parsed.ok) return void showError(parsed.error);
-    await addConnection({ profile: parsed.profile, password: parsed.password });
+    await addSqlConnection({ profile: parsed.profile, password: parsed.password });
   }
 
   async function openConnectionsJson(): Promise<void> {

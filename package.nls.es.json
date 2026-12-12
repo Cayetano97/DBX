@@ -6,7 +6,7 @@
   "view.connections.name": "Conexiones",
   "view.queries.name": "Consultas guardadas",
   "editor.table.displayName": "Visor de tablas de DBX",
-  "welcome.connections": "Todavía no hay conexiones.\n[Añadir conexión](command:dbx.connection.add)\n[Añadir desde una cadena de conexión](command:dbx.connection.addFromUrl)\n[Añadir conexión de Redis](command:dbx.redis.add)\n[Añadir conexión de MongoDB](command:dbx.mongo.add)\nLas conexiones se guardan en tu configuración de usuario (dbx.connections). Las contraseñas van al llavero del sistema.",
+  "welcome.connections": "Todavía no hay conexiones.\n[Añadir conexión](command:dbx.connection.add)\n[Añadir desde una cadena de conexión](command:dbx.connection.addFromUrl)\nLas conexiones se guardan en tu configuración de usuario (dbx.connections). Las contraseñas van al llavero del sistema.",
   "welcome.queries": "Todavía no hay consultas guardadas.\n[Guardar la consulta del editor](command:dbx.queries.save)\nSon archivos .sql en una carpeta que puedes elegir (dbx.savedQueries.folder), así que pueden vivir en un repositorio.\n[Elegir carpeta](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "Generar script como",
   "command.dbx.connection.add.title": "Añadir conexión",

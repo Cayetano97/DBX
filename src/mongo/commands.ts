@@ -40,6 +40,7 @@ export interface MongoHandlers {
   disconnect(node: Node | undefined): Promise<void>;
   edit(node: Node | undefined): Promise<void>;
   remove(node: Node | undefined): Promise<void>;
+  add(): Promise<void>;
   addFromUrl(url: string): Promise<void>;
 }
 
@@ -348,6 +349,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     disconnect,
     edit,
     remove,
+    add,
     addFromUrl,
   };
 

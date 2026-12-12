@@ -86,6 +86,34 @@ test('choosing SQL Server swaps the defaults for host, port, database, user and 
   assert.equal(result.profile.name, 'master @ localhost (SQL Server)');
 });
 
+test('a chosen engine skips its question and brings its own defaults', async () => {
+  const prompter = new ScriptedPrompter([ACCEPT, ACCEPT, ACCEPT, ACCEPT, '', 'encrypt-trust', ACCEPT]);
+  const result = await runConnectionWizard(prompter, { chosenEngine: 'mssql', takenNames: [] });
+  assert.ok(result);
+  assert.equal(result.profile.engine, 'mssql');
+  assert.equal(prompter.calls.length, 7);
+  assert.ok(prompter.calls.every((c) => c.prompt !== 'Database engine' && c.info.totalSteps === 7));
+  const byPrompt = (text: string) => prompter.calls.find((c) => c.prompt.startsWith(text))!;
+  assert.equal(byPrompt('Port').value, '1433');
+  assert.equal(byPrompt('Database name').value, 'master');
+  assert.equal(byPrompt('User name').value, 'sa');
+  assert.equal(result.profile.encrypt, true);
+  assert.equal(result.profile.trustServerCertificate, true);
+  assert.equal(result.profile.name, 'master @ localhost (SQL Server)');
+});
+
+test('a chosen SQLite asks only for the file path and the name', async () => {
+  const prompter = new ScriptedPrompter(['notes.db', ACCEPT]);
+  const result = await runConnectionWizard(prompter, { chosenEngine: 'sqlite', takenNames: [] });
+  assert.ok(result);
+  assert.deepEqual(prompter.calls.map((c) => c.prompt), ['Path of the database file', 'Name shown in the DBX view']);
+  assert.equal(result.profile.engine, 'sqlite');
+  assert.equal(result.profile.database, 'notes.db');
+  assert.equal(result.profile.host, '');
+  assert.equal(result.profile.port, 0);
+  assert.equal(result.profile.user, '');
+});
+
 test('Back revisits the previous question with the answer already given', async () => {
   const prompter = new ScriptedPrompter(['pg', 'wrong-host', { back: true }, 'right-host', ACCEPT, ACCEPT, ACCEPT, 'pw', ACCEPT, ACCEPT]);
   const result = await runConnectionWizard(prompter, { takenNames: [] });

@@ -6,7 +6,7 @@
   "view.connections.name": "Connexions",
   "view.queries.name": "Requêtes enregistrées",
   "editor.table.displayName": "Visionneuse de tables DBX",
-  "welcome.connections": "Aucune connexion.\n[Ajouter une connexion](command:dbx.connection.add)\n[Ajouter à partir d'une chaîne de connexion](command:dbx.connection.addFromUrl)\n[Ajouter une connexion Redis](command:dbx.redis.add)\n[Ajouter une connexion MongoDB](command:dbx.mongo.add)\nLes connexions sont enregistrées dans vos paramètres utilisateur (dbx.connections). Les mots de passe vont dans le trousseau du système.",
+  "welcome.connections": "Aucune connexion.\n[Ajouter une connexion](command:dbx.connection.add)\n[Ajouter à partir d'une chaîne de connexion](command:dbx.connection.addFromUrl)\nLes connexions sont enregistrées dans vos paramètres utilisateur (dbx.connections). Les mots de passe vont dans le trousseau du système.",
   "welcome.queries": "Aucune requête enregistrée.\n[Enregistrer la requête dans l'éditeur](command:dbx.queries.save)\nCe sont des fichiers .sql dans un dossier que vous pouvez choisir (dbx.savedQueries.folder), ils peuvent donc vivre dans un dépôt.\n[Choisir un dossier](command:dbx.queries.chooseFolder)",
   "submenu.scriptAs.label": "Générer un script",
   "command.dbx.connection.add.title": "Ajouter une connexion",

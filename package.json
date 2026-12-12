@@ -941,16 +941,6 @@
           "group": "1_folder@2"
         },
         {
-          "command": "dbx.redis.add",
-          "when": "view == dbx.connections",
-          "group": "1_add@1"
-        },
-        {
-          "command": "dbx.mongo.add",
-          "when": "view == dbx.connections",
-          "group": "1_add@2"
-        },
-        {
           "command": "dbx.log.show",
           "when": "view == dbx.connections",
           "group": "9_support@1"
