@@ -1,0 +1,50 @@
+name: Bug report
+description: Something isn't working
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected to happen, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: dbx-version
+    attributes:
+      label: DBX version
+      placeholder: e.g. 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options:
+        - PostgreSQL
+        - MySQL
+        - MariaDB
+        - SQL Server
+        - SQLite
+        - Redis
+        - MongoDB
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots-or-logs
+    attributes:
+      label: Screenshots or logs
+      description: Optional — paste a screenshot description or relevant log output.
+    validations:
+      required: false
