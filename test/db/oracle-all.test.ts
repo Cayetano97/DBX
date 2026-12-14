@@ -436,6 +436,9 @@ for (const target of targets) {
 
     test('PL/SQL: a block prints (DBMS_OUTPUT), a session variable lasts, a transaction stays open between runs', async () => {
       const s = await session();
+      // Manual transaction mode (what an editor in manual mode asks for): statements are not committed as they end,
+      // so the insert below is still the transaction's to undo. In the default mode each statement is its own.
+      s.setAutoCommit?.(false);
       const block = await run(s, ["begin dbms_output.put_line('hello'); dbms_output.put_line('42'); end;"]);
       assert.equal(block.summary.status, 'done');
       assert.deepEqual(messages(block), ['hello', '42', 'PL/SQL procedure successfully completed.']);

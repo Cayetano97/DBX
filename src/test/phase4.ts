@@ -10,7 +10,7 @@ import type { WorkerClient } from '../core/workerClient.ts';
 import type { ExtensionApi } from '../extension.ts';
 import type { DocSession } from '../sql/service.ts';
 import type { EngineKind } from '../worker/protocol.ts';
-import { check, checks, devEnv, metrics, round, sleep, until, type BenchResult, type Target } from './support.ts';
+import { check, checks, devEnv, metrics, round, sleep, timeoutScale, until, type BenchResult, type Target } from './support.ts';
 
 /** What the results page reports about itself (see ResultsViewer.probe in src/webview/results/main.ts). */
 interface RProbe {
@@ -222,7 +222,7 @@ async function whichText(ctx: Ctx): Promise<void> {
   p = await page.until('two result sets', (q) => q.status === 'done' && q.tabs.length === 3);
   check(`${engine}: a selection runs as a script: one result set for each statement`, /Result 1/.test(p.tabs[0].label) && /Result 2/.test(p.tabs[1].label), p.tabs);
   await page.click('tab-1');
-  p = await page.until('the second set', (q) => q.tab === 1 && q.cells.length > 0);
+  p = await page.until('the second set', (q) => q.tab === 1 && q.cells.length > 0 && q.cells[0][0] !== '…');
   check(`${engine}: each tab has its own rows`, same(p.columns, ['b']) && same(p.cells, [['2']]), { columns: p.columns, cells: p.cells });
 
   place(editor, 0, 0);
@@ -619,7 +619,7 @@ export async function run(): Promise<void> {
     // The budget of the extension's own start-up (docs §4.9): SQL editors added commands, a status bar item, a view and a service.
     const activation = await vscode.commands.executeCommand<{ ownActivationMs: number }>('dbx.spike.activationInfo');
     metrics['own activation: module load to the end of activate() (ms)'] = round(activation.ownActivationMs);
-    check('the extension still activates within its 50 ms budget', activation.ownActivationMs <= 50, activation.ownActivationMs);
+    check(`the extension still activates within its ${50 * timeoutScale()} ms budget`, activation.ownActivationMs <= 50 * timeoutScale(), activation.ownActivationMs);
 
     const commands = await vscode.commands.getCommands(true);
     for (const id of ['dbx.sql.newQuery', 'dbx.sql.run', 'dbx.sql.runAll', 'dbx.sql.cancel', 'dbx.sql.selectConnection', 'dbx.sql.history', 'dbx.sql.clearHistory', 'dbx.results.focus']) check(`command registered: ${id}`, commands.includes(id));

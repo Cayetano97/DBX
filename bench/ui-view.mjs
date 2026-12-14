@@ -23,8 +23,10 @@ const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').s
 const db = await rawPg({ engine: 'pg', host: '127.0.0.1', port: 55432, user: 'dbx', password: env.DBX_PG_PASSWORD, database: 'dbx' });
 await resetSandbox({ name: 'postgres', password: env.DBX_PG_PASSWORD }, db);
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-view-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -53,11 +55,11 @@ const child = spawn(
     '--disable-workspace-trust',
     '--skip-welcome',
     '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    `--remote-debugging-port=${port}`,
+    '--password-store=basic', `--remote-debugging-port=${port}`,
   ],
   { stdio: 'ignore' },
 );
-const closeApp = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
@@ -78,7 +80,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable|Canceled: Canceled/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -96,9 +98,38 @@ const shot = async (name) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {

@@ -13,8 +13,10 @@ const shots = args.out ?? join(root, 'bench', 'results', 'ui');
 mkdirSync(shots, { recursive: true });
 const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -35,13 +37,13 @@ const child = spawn(
     '--disable-workspace-trust',
     '--skip-welcome',
     '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    `--remote-debugging-port=${port}`,
+    '--password-store=basic', `--remote-debugging-port=${port}`,
   ],
   { stdio: 'ignore' },
 );
 const app = {
   close: async () => {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    killTree(child);
   },
 };
 let browser;
@@ -72,14 +74,43 @@ const shot = async (name) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
-const quickInputTitle = async () => (await page.locator('.quick-input-titlebar .quick-input-title').first().textContent().catch(() => '')) ?? '';
+const quickInputTitle = async () => (await page.locator('.quick-input-title').first().textContent().catch(() => '')) ?? '';
 // Typing before the next step is on screen would land in the previous one, so wait for the step counter first.
 const waitStep = (n, total = 8) =>
-  page.waitForFunction(([step, of]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/${of})`), [n, total], { timeout: 15_000 });
+  page.waitForFunction(([step]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/`), [n], { timeout: 30_000 });
 const answer = async (step, text, total = 8) => {
   await waitStep(step, total);
   await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
@@ -119,6 +150,7 @@ try {
   await waitStep(8);
   await shot('06-wizard-name');
   await answer(8, 'UI Postgres');
+  await accept(9); // the advanced-options menu: Enter takes Done
   const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
   const expand = async (text, next) => {
     await row(text).click();
@@ -170,6 +202,7 @@ try {
   await shot('21-sql-security');
   await page.keyboard.press('Enter'); // encrypt, verify certificate
   await accept(8);
+  await accept(9); // advanced options: Done, then the connection test asks about the certificate
   const dialog = page.locator('.monaco-dialog-box');
   await dialog.waitFor({ timeout: 60_000 });
   await shot('22-test-failed-certificate');
@@ -185,6 +218,8 @@ try {
   await row('(SQL Server)').click({ button: 'right' });
   await page.waitForTimeout(700); // VS Code ignores clicks on a context menu that opened a moment ago
   await page.getByRole('menuitem', { name: 'Edit Connection' }).click();
+  // Editing first asks what to change; Everything goes through every question.
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: 'Everything' }).first().click();
   await waitStep(1, 7);
   await shot('25-edit-prefilled');
   for (const step of [1, 2, 3, 4]) await accept(step, 7);
@@ -195,6 +230,7 @@ try {
   await shot('26-edit-security-keeps-trust');
   await page.keyboard.press('Enter');
   await accept(7, 7);
+  await accept(8, 7); // advanced options: Done
   await row('(SQL Server)').click();
   await page.keyboard.press('ArrowRight');
   await row('dbo').waitFor({ timeout: 30_000 });

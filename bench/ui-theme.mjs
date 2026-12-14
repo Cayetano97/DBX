@@ -18,15 +18,19 @@ const withPg = args.pg === '1';
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const env = withPg ? Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) : {};
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-theme-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
 const userDir = join(scratch, 'user', 'User');
 mkdirSync(userDir, { recursive: true });
 // the folder of custom themes of the extension (publisher.name of package.json), made before VS Code starts
-const themesDir = join(userDir, 'globalStorage', `${pkg.publisher}.${pkg.name}`, 'themes');
+// VS Code names the storage folder by the lowercased extension id: on a case-sensitive file system
+// the mixed-case folder would be a different directory that the extension never reads.
+const themesDir = join(userDir, 'globalStorage', `${pkg.publisher}.${pkg.name}`.toLowerCase(), 'themes');
 mkdirSync(themesDir, { recursive: true });
 const mine = (background) => ({ name: 'Mine', theme: { background, text: '#f2f2f2', primary: '#ff8800' } });
 writeFileSync(join(themesDir, 'mine.json'), JSON.stringify(mine('#102030')));
@@ -55,11 +59,11 @@ const child = spawn(
     '--disable-features=CalculateNativeWinOcclusion',
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
-    `--remote-debugging-port=${port}`,
+    '--password-store=basic', `--remote-debugging-port=${port}`,
   ],
   { stdio: 'ignore' },
 );
-const stop = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const stop = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
@@ -99,16 +103,45 @@ const palette = async (command) => {
     if (await page.waitForSelector('.quick-input-widget', { state: 'visible', timeout: 4000 }).then(() => true, () => false)) break;
   }
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
 /** Runs a DBX command that opens a picker, types what filters it to one entry, and takes it. */
 const pick = async (command, entry) => {
   await palette(command);
   // the picker has its own title: until it shows, what is on screen is still the command palette and typing would go to it
   const title = command.includes('Mode') ? 'DBX color theme mode' : 'DBX color theme';
-  await page.waitForFunction((t) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent === t, title, { timeout: 15_000 });
+  await page.waitForFunction((t) => document.querySelector('.quick-input-title')?.textContent === t, title, { timeout: 30_000 });
   await page.waitForTimeout(300);
   await page.keyboard.type(entry);
   await page.waitForTimeout(400);
@@ -278,13 +311,13 @@ try {
 // ---- pinning, against a real database ----
 async function pinning() {
   const answer = async (step, text) => {
-    await page.waitForFunction(([n]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${n}/8)`), [step], { timeout: 15_000 });
+    await page.waitForFunction(([n]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${n}/8)`), [step], { timeout: 30_000 });
     await page.waitForSelector('.quick-input-widget input', { state: 'visible' });
     await page.keyboard.press('Control+A');
     await page.keyboard.type(text);
     await page.keyboard.press('Enter');
   };
-  const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-titlebar .quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 15_000 });
+  const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 30_000 });
   await palette('DBX: Add Connection');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   await page.keyboard.press('Enter');

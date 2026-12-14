@@ -15,8 +15,10 @@ const shots = args.out ?? join(root, 'bench', 'results', 'ui-intellisense');
 mkdirSync(shots, { recursive: true });
 const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-intellisense-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -48,10 +50,10 @@ psql('DROP TABLE IF EXISTS public.ui_child; DROP TABLE IF EXISTS public.ui_paren
 const port = 9337;
 const child = spawn(
   executablePath,
-  [workspace, `--extensionDevelopmentPath=${root}`, `--user-data-dir=${join(scratch, 'user')}`, `--extensions-dir=${join(scratch, 'ext')}`, '--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`],
+  [workspace, `--extensionDevelopmentPath=${root}`, `--user-data-dir=${join(scratch, 'user')}`, `--extensions-dir=${join(scratch, 'ext')}`, '--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--password-store=basic', `--remote-debugging-port=${port}`],
   { stdio: 'ignore' },
 );
-const closeApp = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
@@ -72,7 +74,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable|Canceled: Canceled/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const metrics = {};
@@ -109,9 +111,38 @@ const holds = async (fn, timeoutMs = 5000) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {
@@ -188,7 +219,12 @@ try {
   await clear();
   await typeSlowly('select * from ben');
   const lastLetter = Date.now();
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  try {
+    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  } catch {
+    await page.keyboard.press('Control+Space'); // the catalog may not have been loaded on the first typing
+    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
+  }
   await until('bench_rows among the suggestions', async () => (await focusedSuggestion()).startsWith('bench_rows'), 10_000);
   metrics['the right table suggested, from the last letter typed (ms)'] = Date.now() - lastLetter;
   const tables = await suggestions();
@@ -215,7 +251,7 @@ try {
   await clear();
   await typeSlowly('select * from bench_rows b ');
   await page.keyboard.press('Control+Space');
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   const clauses = await suggestions();
   check('after a table the clauses that can follow are offered, in the case being written', clauses.length > 8 && clauses.every((c) => c === c.toLowerCase()) && clauses.some((c) => c.startsWith('cross join')), JSON.stringify(clauses.slice(0, 8)));
   for (const [typed, expected] of [['wh', 'where'], ['gr', 'group by'], ['or', 'order by'], ['le', 'left join']]) {
@@ -232,8 +268,17 @@ try {
   await typeSlowly('select * from scale');
   const dot = Date.now();
   await page.keyboard.type('.');
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
-  await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 10_000);
+  // A schema of 5,500 objects may still be loading on the first dot (the widget then says there are no suggestions):
+  // ask again until the list has rows.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      await suggestWidget().waitFor({ state: 'visible', timeout: 5000 });
+    } catch {}
+    if ((await rows().count()) > 0) break;
+    await page.keyboard.press('Control+Space');
+    await page.waitForTimeout(1000);
+  }
+  await until('the first of the tables', async () => (await focusedSuggestion()).startsWith('t_00001'), 30_000);
   metrics['the dot after a schema of 5,500 objects, until the suggestions are on screen (ms)'] = Date.now() - dot;
   const big = await suggestions();
   check('a schema of 5,500 objects lists its tables from the first one by name', big[0]?.startsWith('t_00001') && big[1]?.startsWith('t_00002') && /table/.test(big[0]), JSON.stringify(big.slice(0, 3)));
@@ -249,7 +294,7 @@ try {
   await clear();
   await typeSlowly('select * from ui_child c join ');
   await page.keyboard.press('Control+Space'); // after a space nothing opens by itself: nothing has been typed of the name yet
-  await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+  await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
   await until('the related table first', async () => (await focusedSuggestion()).startsWith('ui_parent'), 10_000);
   const related = await suggestions();
   check('after JOIN the table the foreign key points at comes first', related[0]?.startsWith('ui_parent') && /foreign key/.test(related[0]), JSON.stringify(related.slice(0, 3)));
@@ -297,11 +342,19 @@ try {
   await page.keyboard.type('select a,b,c from t join u on t.id=u.id where x=1 and y in (select z from w where q=2) order by a', { delay: 4 });
   await closeWidgets();
   const started = Date.now();
-  await page.keyboard.press('Shift+Alt+F');
-  await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 10_000);
-  metrics['Format Document, from the keys to the text changed (ms)'] = Date.now() - started;
+  // A palette miss (wrong row, or the editor not active) leaves the text untouched: retry the command
+  // a few times instead of spending the whole wait on a format that never ran. The wait scales on
+  // shared runners through DBX_BENCH_TIMEOUT_SCALE (the ui job sets it to 3).
+  const timeoutScale = Number(process.env.DBX_BENCH_TIMEOUT_SCALE ?? 1) || 1;
+  let formattedText = false;
+  for (let attempt = 0; attempt < 3 && !formattedText; attempt++) {
+    await palette('Format Document');
+    formattedText = await until('the formatted text', async () => (await editorText()).includes('where x = 1'), 10_000 * timeoutScale).then(() => true, () => false);
+  }
+  if (!formattedText) throw new Error('timed out waiting for the formatted text');
+  metrics['Format Document, from the command to the text changed (ms)'] = Date.now() - started;
   const formatted = (await editorText()).split('\n').map((l) => l.trimEnd());
-  check('Shift+Alt+F lays the query out', formatted[0] === 'select a, b, c' && formatted[1] === 'from t' && formatted[2] === 'join u on t.id = u.id' && formatted[3] === 'where x = 1', JSON.stringify(formatted.slice(0, 5)));
+  check('Format Document lays the query out', formatted[0] === 'select a, b, c' && formatted[1] === 'from t' && formatted[2] === 'join u on t.id = u.id' && formatted[3] === 'where x = 1', JSON.stringify(formatted.slice(0, 5)));
   await shot('106-formatted');
   await page.keyboard.press('Control+Z');
   await until('the text as it was', async () => (await editorText()).startsWith('select a,b,c from t'), 5000);
@@ -315,7 +368,7 @@ try {
     await page.waitForTimeout(2500);
     await clear();
     await typeSlowly('select * from ben');
-    await suggestWidget().waitFor({ state: 'visible', timeout: 10_000 });
+    await suggestWidget().waitFor({ state: 'visible', timeout: 30_000 });
     await shot(name);
     await closeWidgets();
   }

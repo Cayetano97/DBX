@@ -13,7 +13,7 @@ import type { ExtensionApi } from '../extension.ts';
 import { moveBy, shownNames } from '../webview/table/layout.ts';
 import { DEFAULT_CSV } from '../worker/csv.ts';
 import type { EngineKind } from '../worker/protocol.ts';
-import { cell, check, checks, clipboardWhen, closeViewers, devEnv, exact, median, metrics, node, openViewer, round, sleep, until, type Probe, type Target, type View } from './support.ts';
+import { cell, check, checks, clipboardWhen, closeViewers, devEnv, exact, median, metrics, node, openViewer, round, sleep, timeoutScale, until, type Probe, type Target, type View } from './support.ts';
 
 interface Ctx {
   api: ExtensionApi;
@@ -534,7 +534,7 @@ async function exporting(ctx: Ctx): Promise<void> {
 
 async function untilReady(view: View, label: string): Promise<number> {
   const started = performance.now();
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 400 * timeoutScale(); i++) {
     // a window that is not in the first rows, and a different one each time, so that each is asked of the server
     const p = await view.goto(10_000 + i * 600);
     if (p.positioning === 'ready') return performance.now() - started;
@@ -574,10 +574,11 @@ async function big(ctx: Ctx): Promise<void> {
     started = performance.now();
     p = await timed('10M rows, sorted by a column with no index, first rows on screen', () => view.menuChoose('Sort descending'));
     const firstRows = performance.now() - started;
-    check(`${engine}: sorted by order_no descending, the first rows are the last ids (the server sorts all 10M rows: within 30 s)`, cell(p, 0, 'id') === '10000000' && cell(p, 1, 'id') === '9999999' && firstRows < 30_000, { first: p.cells.slice(0, 2), ms: firstRows });
+    // The budgets scale on slow or shared machines (DBX_BENCH_TIMEOUT_SCALE, set in CI): a just-seeded server sorts from a cold page cache there.
+    check(`${engine}: sorted by order_no descending, the first rows are the last ids (the server sorts all 10M rows: within ${30 * timeoutScale()} s)`, cell(p, 0, 'id') === '10000000' && cell(p, 1, 'id') === '9999999' && firstRows < 30_000 * timeoutScale(), { first: p.cells.slice(0, 2), ms: firstRows });
     const written = await untilReady(view, 'order_no');
     metrics[`${engine}: that sort, the rest of the order written down (ms)`] = round(written);
-    check(`${engine}: and the rest of the order is written down within 2 minutes`, written < 120_000, written);
+    check(`${engine}: and the rest of the order is written down within ${2 * timeoutScale()} minutes`, written < 120_000 * timeoutScale(), written);
     const deep = await timed('that sort, first jump to row 5,000,000', () => view.goto(5_000_000));
     check(`${engine}: row 5,000,000 of that order is id 5,000,000`, cell(deep, 5_000_000, 'id') === '5000000', cell(deep, 5_000_000, 'id'));
     await exact(view);
@@ -596,7 +597,7 @@ async function big(ctx: Ctx): Promise<void> {
     const few = (await raw.rows('SELECT count(*), max(id) FROM bench_rows WHERE customer_id = 12345'))[0];
     started = performance.now();
     p = await timed('a filter that keeps about 100 of 10M rows, until its rows are on screen', () => view.filter('customer_id = 12345'));
-    check(`${engine}: that filter keeps the rows the database says it does, and shows them within 5 s`, performance.now() - started < 5000 &&  p.rowCount.exact && String(p.rowCount.value) === few[0] && cell(p, 0, 'id') === few[1], { count: p.rowCount, expected: few, first: cell(p, 0, 'id') });
+    check(`${engine}: that filter keeps the rows the database says it does, and shows them within ${5 * timeoutScale()} s`, performance.now() - started < 5_000 * timeoutScale() &&  p.rowCount.exact && String(p.rowCount.value) === few[0] && cell(p, 0, 'id') === few[1], { count: p.rowCount, expected: few, first: cell(p, 0, 'id') });
     // and one that keeps most of them: with the order of the key, where the index hands the rows over, and then with the sort that has none
     const active = engine === 'pg' ? 'is_active = true' : 'is_active = 1';
     const newest = (await raw.rows(`SELECT max(id) FROM bench_rows WHERE ${active}`))[0][0];

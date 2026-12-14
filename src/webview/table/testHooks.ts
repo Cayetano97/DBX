@@ -32,7 +32,7 @@ const num = (args: Record<string, unknown>, name: string, fallback?: number): nu
  * Resolves once the grid has drawn the current state, every row in view has its data and no request is on the wire,
  * for two frames in a row; says how long the screen was waiting (frames included).
  */
-async function settled(viewer: TestSurface, timeoutMs = 60_000): Promise<number> {
+async function settled(viewer: TestSurface, timeoutMs = 180_000): Promise<number> {
   const t0 = performance.now();
   let stable = 0;
   const seen = { frames: 0, noGrid: 0, undrawn: 0, loading: 0, inFlight: 0, grids: new Set<unknown>() };

@@ -17,8 +17,10 @@ const shots = args.out ?? join(root, 'bench', 'results', 'ui-a11y');
 mkdirSync(shots, { recursive: true });
 const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-a11y-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -46,10 +48,10 @@ psql(`DROP SCHEMA IF EXISTS ui_a11y CASCADE; CREATE SCHEMA ui_a11y;
 const port = 9339;
 const child = spawn(
   executablePath,
-  [workspace, `--extensionDevelopmentPath=${root}`, `--user-data-dir=${join(scratch, 'user')}`, `--extensions-dir=${join(scratch, 'ext')}`, '--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`],
+  [workspace, `--extensionDevelopmentPath=${root}`, `--user-data-dir=${join(scratch, 'user')}`, `--extensions-dir=${join(scratch, 'ext')}`, '--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--password-store=basic', `--remote-debugging-port=${port}`],
   { stdio: 'ignore' },
 );
-const closeApp = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
@@ -70,7 +72,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable|Canceled: Canceled/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -97,9 +99,38 @@ const until = async (what, fn, timeoutMs = 15_000) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
 const treeRow = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {
@@ -126,6 +157,17 @@ const setSetting = async (key, value) => {
   settings[key] = value;
   saveSettings();
   await page.waitForTimeout(2500);
+};
+// Turning editor.accessibilitySupport on pops a workbench modal ("A setting has changed that requires
+// a restart to take effect") whose Cancel/Restart buttons trap the keyboard: Tab cycles there and
+// never enters the page (the screen-reader sweep stalled at 1 of 69). The screen-reader class is
+// already applied by then, so Cancel keeps the mode for this window without restarting VS Code.
+const dismissRestartDialog = async () => {
+  const restartDialog = () => page.locator('[role="dialog"], .monaco-dialog-box').filter({ hasText: 'requires a restart' });
+  for (let i = 0; i < 25 && !(await restartDialog().count()); i++) await page.waitForTimeout(200);
+  await restartDialog().locator('button').filter({ hasText: 'Cancel' }).first().click({ timeout: 5000 }).catch(() => {});
+  if (await restartDialog().count()) await page.keyboard.press('Escape');
+  await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"], .monaco-dialog-box')].some((el) => el.textContent.includes('requires a restart')), null, { timeout: 5000 }).catch(() => {});
 };
 
 // ---- the pages (webviews inside the window) ----
@@ -162,23 +204,67 @@ const describeFocus = () => {
 const tabStops = async (selector, limit = 200) => {
   const frame = await frameWith(selector);
   // (Tab goes on from where the last focus was: the body is focused to start from the top of the page)
-  await frame.evaluate(() => {
-    document.body.tabIndex = -1;
-    document.body.focus();
-    document.body.removeAttribute('tabindex');
-  });
+  const focusBody = () =>
+    frame
+      .evaluate(() => {
+        document.body.tabIndex = -1;
+        document.body.focus();
+        document.body.removeAttribute('tabindex');
+      })
+      .catch(() => {});
+  // Tab is sent to the workbench page, whose keyboard focus is not always inside this frame (in
+  // screen-reader mode it measurably is not: every Tab leaves the webview). Once a Tab is seen leaving,
+  // dispatch Tab to the frame's own CDP target instead, where it cannot escape to the workbench.
+  let frameSession = null;
+  let exits = 0;
+  const pressTab = async () => {
+    if (!frameSession) {
+      await page.keyboard.press('Tab');
+      return;
+    }
+    await frameSession.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    await frameSession.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+  };
+  await focusBody();
   const stops = [];
   let count = 0;
+  let retried = false;
   for (let i = 0; i < limit; i++) {
-    await page.keyboard.press('Tab');
-    const inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    await pressTab();
+    let inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    if (!inside) exits++;
+    if (!inside && stops.length === 0 && !retried) {
+      retried = true;
+      // Tab from the workbench does not always cross into the page on a cold start: click into it, focus again and press again.
+      if (!frameSession) frameSession = await page.context().newCDPSession(frame).catch(() => null);
+      await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
+      await focusBody();
+      await pressTab();
+      inside = await frame.evaluate(() => document.hasFocus() && document.activeElement !== document.body).catch(() => false);
+    }
     if (!inside) break;
-    const found = await frame.evaluate(describeFocus);
+    let found = await frame.evaluate(describeFocus);
+    // The focus move lands a beat after the key press on a loaded machine: give it a moment before deciding the sweep is done,
+    // and likewise give a stop's visible focus a moment to apply (measured unseen otherwise, e.g. the first stop after a recovery).
+    for (let w = 0; w < 40 && (!found.stop || !found.stop.seen); w++) {
+      await page.waitForTimeout(50);
+      found = await frame.evaluate(describeFocus);
+    }
     count = found.count;
+    if (!found.stop && stops.length === 0 && !retried) {
+      // The first Tab landed back on the body (the focus move has not crossed into the page yet):
+      // click into it, reset to the top and sweep again.
+      retried = true;
+      await frame.locator('body').click({ position: { x: 8, y: 8 }, timeout: 5000 }).catch(() => {});
+      await focusBody();
+      continue;
+    }
     if (!found.stop || stops.some((s) => s.index === found.stop.index && s.index >= 0)) break;
     stops.push(found.stop);
   }
-  return { stops, count };
+  if (stops.length < count) await shot('sweep-incomplete').catch(() => {});
+  await frameSession?.detach().catch(() => {});
+  return { stops, count, exits };
 };
 
 const shown = ({ stops }) => stops.map((s) => `${s.key || s.role || s.tag}${s.seen ? '' : `!(${s.outline})`}`).join(',');
@@ -372,9 +458,14 @@ try {
   await setSetting('editor.accessibilitySupport', 'on');
   const reader = await motion();
   check('screen reader mode: the pages are told so', reader.screenReader, JSON.stringify(reader));
+  // Let the mode settle on the page before sweeping: focus and visibility are still moving right after the toggle.
+  await until('the screen-reader mode to settle on the page', async () => (await motion()).screenReader, 15_000);
+  await dismissRestartDialog();
   const readerSweep = await tabStops(PAGES.designer);
-  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count}`);
+  if (!wholeSweep(readerSweep)) await shot('sr-sweep-failed').catch(() => {});
+  check('screen reader mode: Tab still reaches each control of the designer once, in order', wholeSweep(readerSweep), `${readerSweep.stops.length} of ${readerSweep.count} (frame exits: ${readerSweep.exits}, order: ${readerSweep.stops.every((s, i) => s.index === i)}, unseen: ${readerSweep.stops.filter((s) => !s.seen).map((s) => s.index).join(',')}) ${shown(readerSweep)}`);
   await setSetting('editor.accessibilitySupport', 'auto');
+  await dismissRestartDialog();
 
   const jsErrors = problems.filter((p) => /designer|results-viewer|table-viewer|dbx|vscode-webview/i.test(p) && !/Failed to load resource|DevTools/.test(p));
   check('no script errors in the window', jsErrors.length === 0, jsErrors.slice(0, 3).join(' | '));

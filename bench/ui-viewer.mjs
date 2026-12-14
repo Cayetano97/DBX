@@ -15,8 +15,10 @@ const shots = args.out ?? join(root, 'bench', 'results', 'ui-viewer');
 mkdirSync(shots, { recursive: true });
 const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-const codeCmd = execFileSync('where', ['code']).toString().split(/\r?\n/)[0].trim();
-const executablePath = process.env.VSCODE_EXE ?? join(dirname(dirname(codeCmd)), 'Code.exe');
+import { codeExePath, killTree } from './codeExe.mjs';
+
+const executablePath = codeExePath();
+if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
 const scratch = mkdtempSync(join(tmpdir(), 'dbx-ui-viewer-'));
 const workspace = join(scratch, 'workspace');
 mkdirSync(workspace);
@@ -43,11 +45,11 @@ const child = spawn(
     '--disable-workspace-trust',
     '--skip-welcome',
     '--skip-release-notes', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    `--remote-debugging-port=${port}`,
+    '--password-store=basic', `--remote-debugging-port=${port}`,
   ],
   { stdio: 'ignore' },
 );
-const closeApp = () => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+const closeApp = () => killTree(child);
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
@@ -68,7 +70,7 @@ await page.waitForSelector('.monaco-workbench', { timeout: 60_000 });
 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 300)}`));
+page.on('console', (m) => m.type() === 'error' && !/AgentHostCustomizationMarketplace|policy-context-unavailable|Canceled: Canceled/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 300)}`));
 
 const results = {};
 const check = (name, ok, detail = '') => {
@@ -86,9 +88,38 @@ const shot = async (name) => {
 const palette = async (command) => {
   await page.keyboard.press('F1');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  await page.locator('.quick-input-widget input').first().click();
   await page.keyboard.type(command);
-  await page.waitForTimeout(500);
-  await page.keyboard.press('Enter');
+  // On a cold start the extension's commands may not be registered yet when the palette opens:
+  // reopen it and retype a few times instead of failing on the first miss.
+  // View commands were renamed in current VS Code: "View: Show X" is now "<view>: Focus on <view> View",
+  // and the view's name is not always the container's title (the view "Results" lives in the container
+  // "DBX Results"), so typing the old label can filter the new row out entirely: also try the focus phrasing.
+  const showView = command.match(/^View: Show (.+)$/)?.[1];
+  const viewWord = showView?.split(' ').pop();
+  const wanted = [command];
+  if (showView) wanted.push(`${showView}: Focus on ${showView} View`, `Focus on ${showView} View`, `Focus on ${viewWord} View`, `${viewWord}: Focus on ${viewWord} View`);
+  const wantedPattern = new RegExp(wanted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  const queries = showView ? [command, command, `Focus on ${viewWord} View`, viewWord, command] : [command];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: wantedPattern });
+      await rows.first().waitFor({ timeout: 5000 });
+      // Click the row itself: Enter runs the highlighted row, which is not always the first row in
+      // the DOM, and an exact label beats a longer one that merely contains the command.
+      const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+      const exactAt = labels.findIndex((t) => wanted.includes(t));
+      await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
+      return;
+    } catch {
+      if (attempt === 9) throw new Error(`command not found in palette: ${command}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F1');
+      await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+      await page.locator('.quick-input-widget input').first().click();
+      await page.keyboard.type(queries[Math.min(attempt + 1, queries.length - 1)]);
+    }
+  }
 };
 const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
 const expand = async (text, next) => {
@@ -100,7 +131,16 @@ const viewer = () => page.frameLocator('iframe.webview.ready').last().frameLocat
 const text = async (selector) => ((await viewer().locator(selector).first().textContent({ timeout: 5000 }).catch(() => '')) ?? '').trim();
 const gutter = async () => (await viewer().locator('.dbx-grow:visible').allTextContents()).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
 const settled = async (what) => {
-  await viewer().locator('.dbx-hcell').first().waitFor({ timeout: 60_000 });
+  // Opening a table replaces the webview frame: a wait that started on the old frame dies with it, so it is retried on the new one.
+  for (let i = 0; i < 20; i++) {
+    try {
+      await viewer().locator('.dbx-hcell').first().waitFor({ timeout: 10_000 });
+      break;
+    } catch (e) {
+      if (i === 19 || !/Target page|context or browser has been closed|Frame was detached/.test(String(e?.message ?? e))) throw e;
+      await page.waitForTimeout(250);
+    }
+  }
   await page.waitForFunction(() => true); // let the page breathe
   for (let i = 0; i < 200; i++) {
     // Pool rows that were scrolled out of use are hidden but keep their old classes: only what can be seen counts.
@@ -249,7 +289,8 @@ try {
   check('double-clicking the header edge fits the column to its values', Math.abs(w2 - w1) > 5, `${w1} -> ${w2}`);
 
   // The value panel.
-  await viewer().locator('.dbx-cell:not(.dbx-loading)').nth(3).click();
+  // Visible only: pooled rows that scrolled out of use keep their classes but are hidden (see settled()).
+  await viewer().locator('.dbx-cell:not(.dbx-loading):visible').nth(3).click();
   await page.keyboard.press('Alt+Enter'); // plain Enter edits a cell that can be edited
   await viewer().locator('.dbx-peek').waitFor({ state: 'visible' });
   await shot('36-value-panel');

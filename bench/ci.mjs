@@ -73,9 +73,9 @@ step('vsix', 'fast', async () => {
 
 // (`docker compose` is a plugin; a machine that only has the stand-alone `docker-compose` is served by that)
 const compose = sh('docker compose version').status === 0 ? 'docker compose' : 'docker-compose';
-const composeUp = compose + ' -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile mysql --profile mariadb --profile oracle';
+const composeUp = compose + ' -f dev/docker-compose.yml --env-file dev/.env --profile mssql --profile mysql --profile mariadb --profile oracle --profile redis --profile mongodb';
 /** The containers of the engines that came after PostgreSQL and SQL Server: they report their own health. */
-const MORE = ['dbx-spike-mysql', 'dbx-spike-mariadb', 'dbx-spike-oracle'];
+const MORE = ['dbx-spike-mysql', 'dbx-spike-mariadb', 'dbx-spike-oracle', 'dbx-spike-redis', 'dbx-spike-mongodb'];
 step('containers', 'full', async () => {
   const running = sh('docker ps --format {{.Names}}').output.split(/\r?\n/);
   const wanted = ['dbx-spike-pg', 'dbx-spike-mssql'];
@@ -113,7 +113,7 @@ step('db', 'full', async () => {
   const [pass, fail, skipped] = [counted(r.output, 'pass'), counted(r.output, 'fail'), counted(r.output, 'skipped')];
   return { ok: r.status === 0 && fail === 0 && pass > 0, detail: `${pass} passed${skipped ? `, ${skipped} skipped` : ''}${fail ? `, ${fail} failed` : ''}`, seconds: r.seconds };
 });
-for (const n of ['1', '2', '2b', '3', '4', '5', '6', '7']) {
+for (const n of ['1', '2', '2b', '3', '4', '5', '6', '7', '8']) {
   step(`phase${n}`, 'full', async () => {
     // (a suite that cannot start leaves the file of the last run, which would pass again: it is deleted first)
     const file = join(root, 'bench', 'results', `phase${n}.json`);
@@ -124,7 +124,7 @@ for (const n of ['1', '2', '2b', '3', '4', '5', '6', '7']) {
     return { ok: result.failed === 0 && result.passed > 0 && !result.fatal, detail: `${result.passed} checks${result.failed ? `, ${result.failed} failed (${result.failures?.[0]?.name ?? '?'})` : ''}${result.fatal ? `, fatal: ${String(result.fatal).slice(0, 120)}` : ''}`, seconds: r.seconds };
   }, true);
 }
-for (const name of ['ui-smoke', 'ui-viewer', 'ui-view', 'ui-edit', 'ui-sql', 'ui-intellisense', 'ui-designer', 'ui-a11y', 'ui-vsix']) {
+for (const name of ['ui-smoke', 'ui-viewer', 'ui-view', 'ui-edit', 'ui-sql', 'ui-intellisense', 'ui-designer', 'ui-a11y', 'ui-improvements', 'ui-theme', 'ui-redis', 'ui-mongo', 'ui-vsix']) {
   step(name, 'full', async () => {
     const r = sh(`node bench/${name}.mjs`, { step: name });
     const t = tally(r.output);
