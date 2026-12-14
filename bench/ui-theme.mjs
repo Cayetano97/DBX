@@ -320,17 +320,20 @@ async function pinning() {
   const waitStep = (n) => page.waitForFunction(([step]) => document.querySelector('.quick-input-title')?.textContent?.includes(`(${step}/8)`), [n], { timeout: 30_000 });
   await palette('DBX: Add Connection');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
+  // The engine pick carries no step counter: the questions after it are 1..8, advanced options last.
   await page.keyboard.press('Enter');
-  await answer(2, '127.0.0.1');
-  await answer(3, '55432');
+  await answer(1, '127.0.0.1');
+  await answer(2, '55432');
+  await answer(3, 'dbx');
   await answer(4, 'dbx');
-  await answer(5, 'dbx');
-  await waitStep(6);
+  await waitStep(5);
   await page.keyboard.type(env.DBX_PG_PASSWORD);
   await page.keyboard.press('Enter');
-  await waitStep(7);
+  await waitStep(6);
   await page.keyboard.press('Enter');
-  await answer(8, 'UI Postgres');
+  await answer(7, 'UI Postgres');
+  await waitStep(8);
+  await page.keyboard.press('Enter'); // advanced options: Done
   await row('UI Postgres').waitFor({ timeout: 30_000 });
   const expand = async (text, next) => {
     await row(text).click();

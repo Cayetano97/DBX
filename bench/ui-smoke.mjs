@@ -133,24 +133,25 @@ try {
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   console.log('wizard title:', await quickInputTitle());
   await shot('02-wizard-engine');
+  // The engine pick above carries no step counter (it is not a wizard question): the questions after it are 1..8.
   await page.keyboard.press('Enter'); // PostgreSQL
-  await answer(2, '127.0.0.1');
-  await waitStep(3);
+  await answer(1, '127.0.0.1');
+  await waitStep(2);
   await shot('03-wizard-port');
-  await answer(3, '55432');
+  await answer(2, '55432');
+  await answer(3, 'dbx');
   await answer(4, 'dbx');
-  await answer(5, 'dbx');
-  await waitStep(6);
+  await waitStep(5);
   await page.keyboard.type(env.DBX_PG_PASSWORD);
   await shot('04-wizard-password');
   await page.keyboard.press('Enter');
-  await waitStep(7);
+  await waitStep(6);
   await shot('05-wizard-security');
   await page.keyboard.press('Enter'); // No SSL
-  await waitStep(8);
+  await waitStep(7);
   await shot('06-wizard-name');
-  await answer(8, 'UI Postgres');
-  await accept(9); // the advanced-options menu: Enter takes Done
+  await answer(7, 'UI Postgres');
+  await accept(8); // the advanced-options menu: Enter takes Done
   const row = (text) => page.locator('.sidebar .monaco-list-row', { hasText: text }).first();
   const expand = async (text, next) => {
     await row(text).click();
@@ -179,30 +180,31 @@ try {
 
   // Scenario 2: SQL Server with the wrong password and a certificate nobody vouches for.
   await palette('DBX: Add Connection');
-  await waitStep(1);
+  // The engine pick has no step counter; wait for its rows instead (PostgreSQL is highlighted first).
+  await page.locator('.quick-input-widget .monaco-list-row').first().waitFor({ timeout: 30_000 });
   await page.keyboard.press('ArrowDown');
   await shot('20-sql-engine');
   await page.keyboard.press('Enter');
-  await answer(2, '127.0.0.1');
-  await waitStep(3);
+  await answer(1, '127.0.0.1');
+  await waitStep(2);
   const defaults = { port: await proposed() };
-  await answer(3, '41433');
-  await waitStep(4);
+  await answer(2, '41433');
+  await waitStep(3);
   defaults.database = await proposed();
-  await answer(4, 'dbx');
-  await waitStep(5);
+  await answer(3, 'dbx');
+  await waitStep(4);
   defaults.user = await proposed();
   console.log('SQL Server defaults offered:', JSON.stringify(defaults));
   if (defaults.port !== '1433' || defaults.database !== 'master' || defaults.user !== 'sa') throw new Error('engine defaults were not swapped');
   await page.keyboard.press('Enter');
-  await waitStep(6);
+  await waitStep(5);
   await page.keyboard.type('wrong-password');
   await page.keyboard.press('Enter');
-  await waitStep(7);
+  await waitStep(6);
   await shot('21-sql-security');
   await page.keyboard.press('Enter'); // encrypt, verify certificate
-  await accept(8);
-  await accept(9); // advanced options: Done, then the connection test asks about the certificate
+  await accept(7);
+  await accept(8); // advanced options: Done, then the connection test asks about the certificate
   const dialog = page.locator('.monaco-dialog-box');
   await dialog.waitFor({ timeout: 60_000 });
   await shot('22-test-failed-certificate');
@@ -220,17 +222,17 @@ try {
   await page.getByRole('menuitem', { name: 'Edit Connection' }).click();
   // Editing first asks what to change; Everything goes through every question.
   await page.locator('.quick-input-widget .monaco-list-row', { hasText: 'Everything' }).first().click();
-  await waitStep(1, 7);
+  await waitStep(1);
   await shot('25-edit-prefilled');
-  for (const step of [1, 2, 3, 4]) await accept(step, 7);
-  await waitStep(5, 7);
+  for (const step of [1, 2, 3, 4]) await accept(step);
+  await waitStep(5);
   await page.keyboard.type(env.DBX_MSSQL_PASSWORD);
   await page.keyboard.press('Enter');
-  await waitStep(6, 7);
+  await waitStep(6);
   await shot('26-edit-security-keeps-trust');
   await page.keyboard.press('Enter');
-  await accept(7, 7);
-  await accept(8, 7); // advanced options: Done
+  await accept(7);
+  await accept(8); // advanced options: Done
   await row('(SQL Server)').click();
   await page.keyboard.press('ArrowRight');
   await row('dbo').waitFor({ timeout: 30_000 });
