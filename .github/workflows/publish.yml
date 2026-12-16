@@ -1,9 +1,12 @@
-# Publishes the extension to the VS Code Marketplace when a GitHub release is published.
-# Authentication is Trusted Publishing (OIDC): no PAT or secret is stored in the repository.
-# The Marketplace publisher must have a Trusted Publishing policy for:
-#   repository owner Cayetano97, repository DBX, workflow publish.yml (environment: none).
-# The workflow file name and environment are part of that policy: renaming this file breaks publishing.
-name: Publish to Marketplace
+# Publishes the extension to the VS Code Marketplace and to Open VSX when a GitHub release is published.
+# Authentication is Trusted Publishing (OIDC) on both registries: no secret in the repository.
+# Both publishers need a trusted publisher registration for this repository and workflow:
+#   - VS Code Marketplace (publisher CayetanoLopez): owner Cayetano97, repository DBX, workflow publish.yml
+#   - Open VSX (extension CayetanoLopez.dbx, namespace verified, first version already published):
+#     owner Cayetano97, repository DBX, workflow publish.yml
+# Neither registration pins an environment (the job below declares none), so renaming this file or adding
+# an environment to the job breaks trusted publishing. See docs/RELEASING.md.
+name: Publish to Marketplace and Open VSX
 
 on:
   release:
@@ -21,7 +24,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write # lets the job request the OIDC token the Marketplace exchanges for a session token
+      id-token: write # lets the job request the OIDC tokens both registries exchange for session tokens
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,3 +53,10 @@ jobs:
 
       - name: Publish
         run: npx @vscode/vsce publish --oidc --skip-duplicate --packagePath dist/dbx.vsix
+
+      # Same VSIX, immediately after the Marketplace. ovsx exchanges the job's OIDC token
+      # (id-token: write above) for a short-lived token scoped to CayetanoLopez.dbx, so no secret is
+      # stored anywhere. --skip-duplicate makes a re-run pass when the version is already there (for
+      # example a retry after the Marketplace step above succeeded).
+      - name: Publish to Open VSX
+        run: npx ovsx publish dist/dbx.vsix --trusted-publishing --skip-duplicate
