@@ -258,6 +258,8 @@ const SPECS: Spec[] = [
       check(`${engine}: dragging it up raises it`, raised.peek.height > lowered.peek.height, { height: raised.peek.height });
       const keyed = await view.peekResize({ key: 'ArrowUp' });
       check(`${engine}: the arrow keys resize the panel when its edge has focus`, keyed.peek.height === raised.peek.height + 24, { before: raised.peek.height, after: keyed.peek.height });
+      const escaped = await view.peekResize({ key: 'Escape' });
+      check(`${engine}: Escape closes the value panel when its edge has focus`, !escaped.peek.open, { open: escaped.peek.open });
       await view.peek(false);
       await view.peek(true);
       const kept = await view.until('the value panel at the chosen height', (q) => q.peek.open && q.peek.height === keyed.peek.height, 10_000);

@@ -1500,6 +1500,14 @@ class Viewer implements TestSurface {
     });
     ui.gotoInput.addEventListener('blur', () => window.setTimeout(() => !ui.gotoBox.contains(document.activeElement) && this.closeGoto(false), 100));
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.peekOpen && !e.defaultPrevented) {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target?.closest('input, textarea, select, [contenteditable="true"]')) {
+          e.preventDefault();
+          this.closePeek();
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'g') {
         e.preventDefault();
         this.openGoto();

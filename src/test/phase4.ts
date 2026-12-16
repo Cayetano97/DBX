@@ -183,6 +183,8 @@ async function basics(ctx: Ctx): Promise<void> {
   check(`${engine}: dragging the value panel's top edge down lowers it`, panelLower.peek.height < panelStart, { panelStart, height: panelLower.peek.height });
   const panelHigher = (await page.op('peekResize', { dy: -60 })) as RProbe;
   check(`${engine}: dragging it up raises it again`, panelHigher.peek.height > panelLower.peek.height, { height: panelHigher.peek.height });
+  const panelClosed = (await page.op('peekResize', { key: 'Escape' })) as RProbe;
+  check(`${engine}: Escape closes the value panel from its edge`, !panelClosed.peek.open, { open: panelClosed.peek.open });
   await page.op('peek', { open: false });
   await vscode.env.clipboard.writeText('');
   await page.op('key', { key: 'c', ctrl: true });

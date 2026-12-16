@@ -1137,6 +1137,13 @@ class ResultsViewer implements TestSurface {
       this.picked = true;
       this.selectTab(next, false);
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !this.peekOpen || e.defaultPrevented) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      this.closePeek();
+    });
     window.addEventListener('error', (e) => {
       if (!/^ResizeObserver loop/.test(e.message)) post({ type: 'log', message: `Unhandled error: ${e.message}` });
     });

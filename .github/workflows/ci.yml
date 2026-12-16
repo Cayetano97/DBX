@@ -11,6 +11,8 @@
 #                the Oracle driver is covered by the db matrix.
 #   ui           Ubuntu: the UI suites (bench/ui-*.mjs, Playwright over CDP) under Xvfb against a downloaded
 #                VS Code (VSCODE_EXE) and the seeded containers; screenshots and logs upload as an artifact.
+#                Push and pull_request run the critical four (ui-smoke, ui-viewer, ui-a11y, ui-vsix); the nightly
+#                schedule and manual dispatch run all thirteen.
 # See docs/TESTING.md for the full map, the gaps that remain and why.
 name: CI
 
@@ -362,14 +364,26 @@ jobs:
           echo "VSCODE_EXE=$exe" >> "$GITHUB_ENV"
       - name: Build and package the extension
         run: npm run package
+      - name: Choose the UI suites
+        id: suites
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            suites="ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix"
+          else
+            suites="ui-smoke ui-viewer ui-a11y ui-vsix"
+          fi
+          echo "Running: $suites"
+          echo "list=$suites" >> "$GITHUB_OUTPUT"
       - name: Run the UI suites under Xvfb
+        env:
+          UI_SUITES: ${{ steps.suites.outputs.list }}
         run: |
           fail=0
           mkdir -p bench/results/ui-logs
           # A suite fails when it exits non-zero, prints FAILED, or its tally reports failures (bench/ci.mjs judges the same way, locally).
           tally_failed() { grep -qE '^FAILED' "$1" && return 0; python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'(\d+) passed, (\d+) failed', t); sys.exit(0 if m and int(m.group(2)) > 0 else 1)" "$1"; }
           run_ui() { timeout 1500 xvfb-run -a node "bench/$1.mjs" > "$2" 2>&1 || return 1; ! tally_failed "$2"; }
-          for s in ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix; do
+          for s in $UI_SUITES; do
             echo "===== $s ====="
             log="bench/results/ui-logs/$s.log"
             if ! run_ui "$s" "$log"; then
