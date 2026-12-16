@@ -9,6 +9,8 @@
 [![CI](https://github.com/Cayetano97/DBX/actions/workflows/ci.yml/badge.svg)](https://github.com/Cayetano97/DBX/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](https://github.com/Cayetano97/DBX/blob/main/LICENSE)
 [![VS Code 1.105+](https://img.shields.io/badge/VS%20Code-1.105%2B-007ACC?logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
+[![VS Code Marketplace downloads](https://vsmarketplacebadges.dev/downloads-short/CayetanoLopez.dbx.svg?label=VS%20Code%20Marketplace%20downloads&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIzLjE1IDIuNTg3TDE4LjIxLjIxYTEuNDk0IDEuNDk0IDAgMCAwLTEuNzA1LjI5bC05LjQ2IDguNjMtNC4xMi0zLjEyOGEuOTk5Ljk5OSAwIDAgMC0xLjI3Ni4wNTdMLjMyNyA3LjI2MUExIDEgMCAwIDAgLjMyNiA4Ljc0TDMuODk5IDEyIC4zMjYgMTUuMjZhMSAxIDAgMCAwIC4wMDEgMS40NzlMMS42NSAxNy45NGEuOTk5Ljk5OSAwIDAgMCAxLjI3Ni4wNTdsNC4xMi0zLjEyOCA5LjQ2IDguNjNhMS40OTIgMS40OTIgMCAwIDAgMS43MDQuMjlsNC45NDItMi4zNzdBMS41IDEuNSAwIDAgMCAyNCAyMC4wNlYzLjkzOWExLjUgMS41IDAgMCAwLS44NS0xLjM1MnptLTUuMTQ2IDE0Ljg2MUwxMC44MjYgMTJsNy4xNzgtNS40NDh2MTAuODk2eiIvPjwvc3ZnPg%3D%3D&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=CayetanoLopez.dbx)
+[![Open VSX downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fopen-vsx.org%2Fapi%2FCayetanoLopez%2Fdbx&query=%24.downloadCount&label=Open%20VSX%20downloads&logo=eclipseide&logoColor=white&color=007ACC)](https://open-vsx.org/extension/CayetanoLopez/dbx)
 
 
 ![The table viewer: rows read in windows, edited in place](docs/screenshots/table.png)
