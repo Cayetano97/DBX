@@ -180,6 +180,42 @@ body {
   border-top: 1px solid var(--vscode-panel-border);
   background: var(--vscode-editor-background);
 }
+/* the top edge of the value panel: drag it up or down to raise or lower the panel */
+.dbx-peek-resize {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 9px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.dbx-peek-resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 36px;
+  height: 2px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  background: var(--vscode-panel-border);
+}
+.dbx-peek-resize:hover::after,
+.dbx-peek-resize.dbx-resizing::after,
+.dbx-peek-resize:focus-visible::after {
+  background: var(--vscode-focusBorder);
+}
+.dbx-peek-resize:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+body.dbx-peek-dragging,
+body.dbx-peek-dragging * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
 .dbx-peek-head {
   flex: none;
   display: flex;

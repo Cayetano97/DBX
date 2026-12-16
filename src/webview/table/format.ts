@@ -76,6 +76,13 @@ export function columnView(info: ColumnInfo, cap: number): ColumnView {
 }
 
 /**
+ * Whether a cell is shown as the text a binary value holds, which is not what inline editing would be given (its
+ * hexadecimal): activating it opens the value panel below instead of turning the cell into hex.
+ */
+export const shownAsText = (view: ColumnView, raw: string | null | undefined): boolean =>
+  view.binaryMode === 'text' && typeof raw === 'string' && decodeBinary(raw) !== undefined;
+
+/**
  * Column widths that fit the header and the rows already loaded. `measure` gives the pixel width of a string in the
  * grid's font (a canvas in the browser, a stub in tests); the key icon and padding are accounted for here. `hint` may
  * name a text the column must also be able to show: the first rows of a table say little about its last ones (an id

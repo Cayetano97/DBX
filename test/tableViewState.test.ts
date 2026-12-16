@@ -22,6 +22,7 @@ test('what the page sends is cleaned: unknown fields, wrong types and absurd val
     filterOpen: true,
     binary: { data: 'hex', other: 'weird' },
     frozen: 2,
+    peekHeight: 260.4,
     extra: 'ignored',
   });
   assert.deepEqual(state, {
@@ -31,7 +32,11 @@ test('what the page sends is cleaned: unknown fields, wrong types and absurd val
     filterOpen: true,
     binary: { data: 'hex' },
     frozen: 2,
+    peekHeight: 260,
   });
+  assert.equal(cleanState({ peekHeight: 10 }).peekHeight, undefined, 'a height too small to be the value panel is dropped');
+  assert.equal(cleanState({ peekHeight: 99_999 }).peekHeight, undefined, 'as is an absurd one');
+  assert.equal(cleanState({ peekHeight: '260' }).peekHeight, undefined, 'and one that is not a number');
 });
 
 test('a plain view, nothing frozen and nothing else leave an empty state', () => {

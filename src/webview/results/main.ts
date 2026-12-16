@@ -9,6 +9,7 @@ import type { QueryEvent, RunSummary, SortKey } from '../../worker/protocol.ts';
 import { describe, el, fmt, icon, makeMeasure, tool } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { peekContent } from '../peek.ts';
+import { PeekResizer } from '../peekResize.ts';
 import { Grid, type GridColumn } from '../grid/grid.ts';
 import { MAX_COPY_ROWS, toTsv } from '../table/copy.ts';
 import { autosizeWidths, columnView, isTruncated, type BinaryMode, type ColumnView } from '../table/format.ts';
@@ -26,7 +27,6 @@ const post = (message: FromResults): void => vscode.postMessage(message);
 
 const ROW_HEIGHT = 22;
 const HEADER_HEIGHT = 26;
-const PEEK_HEIGHT = 190;
 const AUTOSIZE_ROWS = 100;
 const MESSAGE_MS = 4000;
 const SAVE_DELAY_MS = 250;
@@ -65,6 +65,8 @@ interface Saved {
   charts?: Record<string, ChartConfig>;
   /** The results that are sorted or filtered, by `<editor>|<run>|<result>`. */
   shapes?: Record<string, Shape>;
+  /** The height the value panel was dragged to, when the person changed it. */
+  peekHeight?: number;
 }
 
 interface Ui {
@@ -84,6 +86,7 @@ interface Ui {
   messages: HTMLElement;
   empty: HTMLElement;
   peek: HTMLElement;
+  peekResize: HTMLElement;
   peekTitle: HTMLElement;
   peekNote: HTMLElement;
   peekBody: HTMLElement;
@@ -147,6 +150,12 @@ function buildUi(root: HTMLElement): Ui {
   peekMode.hidden = true;
   const peekClose = tool('close', '', 'Close (Escape)', 'peek-close');
   peekClose.setAttribute('aria-label', t('Close the value panel'));
+  const peekResize = el('div', 'dbx-peek-resize');
+  peekResize.setAttribute('role', 'separator');
+  peekResize.setAttribute('aria-orientation', 'horizontal');
+  peekResize.setAttribute('aria-label', t('Resize value panel'));
+  peekResize.title = t('Drag to resize the value panel; double-click to reset');
+  peekResize.tabIndex = 0;
   const peekHead = el('div', 'dbx-peek-head');
   peekHead.append(peekTitle, peekNote, peekMode, peekCopy, peekClose);
   const peekBody = el('pre', 'dbx-peek-body');
@@ -154,7 +163,7 @@ function buildUi(root: HTMLElement): Ui {
   peekBody.setAttribute('aria-label', t('Cell value'));
   const peek = el('div', 'dbx-peek');
   peek.hidden = true;
-  peek.append(peekHead, peekBody);
+  peek.append(peekResize, peekHead, peekBody);
 
   const body = el('div', 'dbx-body');
   body.append(gridHost, messages, empty, peek);
@@ -169,7 +178,7 @@ function buildUi(root: HTMLElement): Ui {
   footer.append(footerRows, footerPos, footerNote, message);
 
   root.append(bar, tabs, banner, body, footer);
-  return { status, statusIcon, cancel, copy, exportButton, chartButton, peekButton, find, title, tabs, banner, body, gridHost, messages, empty, peek, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerPos, footerNote, message };
+  return { status, statusIcon, cancel, copy, exportButton, chartButton, peekButton, find, title, tabs, banner, body, gridHost, messages, empty, peek, peekResize, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerPos, footerNote, message };
 }
 
 const STATUS_ICON = { running: 'loading codicon-modifier-spin', done: 'check', failed: 'error', cancelled: 'circle-slash' } as const;
@@ -208,10 +217,18 @@ class ResultsViewer implements TestSurface {
   /** How many times the host has sent a whole state: tests wait for a reload by watching it. */
   private states = 0;
   private readonly chart: ChartPanel;
+  private readonly peekResizer: PeekResizer;
 
   constructor(root: HTMLElement) {
     this.ui = buildUi(root);
     this.saved = (vscode.getState() as Saved | undefined) ?? {};
+    this.peekResizer = new PeekResizer(this.ui.body, this.ui.peekResize, {
+      height: () => this.saved.peekHeight,
+      remember: (height) => {
+        this.saved.peekHeight = height;
+        this.persist();
+      },
+    });
     this.chart = new ChartPanel(this.ui.body, {
       rows: async (start, count) => {
         const run = this.run;
@@ -960,7 +977,7 @@ class ResultsViewer implements TestSurface {
     if (!this.grid) return;
     this.peekOpen = true;
     this.ui.peek.hidden = false;
-    this.ui.body.style.setProperty('--dbx-peek', `${PEEK_HEIGHT}px`);
+    this.peekResizer.show();
     this.ui.peekButton.setAttribute('aria-pressed', 'true');
     void this.refreshPeek();
   }
@@ -970,7 +987,7 @@ class ResultsViewer implements TestSurface {
     this.peekOpen = false;
     this.peekToken++;
     this.ui.peek.hidden = true;
-    this.ui.body.style.removeProperty('--dbx-peek');
+    this.peekResizer.hide();
     this.ui.peekButton.setAttribute('aria-pressed', 'false');
     if (refocus) this.grid?.focus();
   }
@@ -1199,7 +1216,7 @@ class ResultsViewer implements TestSurface {
       emptyText: ui.empty.hidden ? null : ui.empty.textContent,
       shape: { sort: this.currentSet() ? (this.shapeOf(this.currentSet()!.id)?.sort ?? []) : [], find: ui.find.value, rows: this.viewRows ?? null, findShown: !ui.find.hidden, findEnabled: !ui.find.disabled },
       footer: { rows: ui.footerRows.textContent, position: ui.footerPos.textContent, note: ui.footerNote.textContent, message: ui.message.textContent },
-      peek: { open: this.peekOpen, title: ui.peekTitle.textContent, note: ui.peekNote.textContent, body: ui.peekBody.textContent },
+      peek: { open: this.peekOpen, title: ui.peekTitle.textContent, note: ui.peekNote.textContent, body: ui.peekBody.textContent, height: ui.peek.hidden ? 0 : Math.round(ui.peek.getBoundingClientRect().height) },
       nodes: document.getElementsByTagName('*').length,
       domCells: document.querySelectorAll('.dbx-cell').length,
       heapMB: heap === undefined ? null : Math.round(heap / 1e5) / 10,

@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "Crittografia e verifica dei certificati",
   "Label and color, guards, tunnel, certificates and limits": "Etichetta e colore, protezioni, tunnel, certificati e limiti",
   "Go through every question": "Percorri tutte le domande",
-  "current": "corrente"
+  "current": "corrente",
+  "Resize value panel": "Ridimensiona il pannello del valore",
+  "Drag to resize the value panel; double-click to reset": "Trascina per ridimensionare il pannello del valore; fai doppio clic per ripristinare"
 }

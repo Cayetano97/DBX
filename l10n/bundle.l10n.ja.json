@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "暗号化と証明書の検証",
   "Label and color, guards, tunnel, certificates and limits": "ラベルと色、保護、トンネル、証明書、制限",
   "Go through every question": "すべての質問を順に進む",
-  "current": "現在"
+  "current": "現在",
+  "Resize value panel": "値パネルのサイズを変更",
+  "Drag to resize the value panel; double-click to reset": "ドラッグして値パネルのサイズを変更します。ダブルクリックでリセット"
 }

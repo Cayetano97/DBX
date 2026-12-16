@@ -1,6 +1,7 @@
 // What the viewer remembers of a table after its tab is closed: the sort and filter, the columns shown and their widths, how binary
 // columns read, and how many columns are frozen. It is kept per table (connection, schema and name) for the most recently used ones.
 // What comes back from the page is checked here: the page is ours, but what is stored should not depend on that. Pure.
+import { PEEK_MAX_SAVED, PEEK_MIN } from '../shared/peekSize.ts';
 import { MAX_FILTER_CHARS, MAX_SORT_COLUMNS, isPlain } from '../shared/view.ts';
 import type { ViewSpec } from '../worker/protocol.ts';
 
@@ -13,6 +14,8 @@ export interface TableState {
   binary?: Record<string, 'text' | 'hex'>;
   /** The first this many shown columns stay in view when the table is scrolled sideways. */
   frozen?: number;
+  /** The height the value panel was dragged to, when the person changed it. */
+  peekHeight?: number;
 }
 
 /** How many tables are remembered; the least recently used one is forgotten first. */
@@ -55,6 +58,9 @@ export function cleanState(raw: unknown): TableState {
     if (Object.keys(binary).length > 0) out.binary = binary;
   }
   if (typeof raw.frozen === 'number' && Number.isInteger(raw.frozen) && raw.frozen > 0 && raw.frozen <= MAX_COLUMNS) out.frozen = raw.frozen;
+  if (typeof raw.peekHeight === 'number' && Number.isFinite(raw.peekHeight) && raw.peekHeight >= PEEK_MIN && raw.peekHeight <= PEEK_MAX_SAVED) {
+    out.peekHeight = Math.round(raw.peekHeight);
+  }
   return out;
 }
 

@@ -295,6 +295,31 @@ try {
   await viewer().locator('.dbx-peek').waitFor({ state: 'visible' });
   await shot('36-value-panel');
   check('Alt+Enter opens the value panel', (await text('.dbx-peek-title')).includes(' · row '), await text('.dbx-peek-title'));
+
+  // The value panel's top edge resizes it: dragging up raises it, dragging down lowers it, double-clicking resets it.
+  const panelHeight = async () => Math.round((await viewer().locator('.dbx-peek').boundingBox()).height);
+  const panelEdge = viewer().locator('.dbx-peek-resize');
+  const ph0 = await panelHeight();
+  let edge = await panelEdge.boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 - 100, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const ph1 = await panelHeight();
+  check('dragging the top edge of the value panel up makes it taller', ph1 > ph0 + 60, `${ph0} -> ${ph1}`);
+  edge = await panelEdge.boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 50, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const ph2 = await panelHeight();
+  check('dragging it down lowers the value panel', ph2 < ph1 - 30, `${ph1} -> ${ph2}`);
+  edge = await panelEdge.boundingBox();
+  await page.mouse.dblclick(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.waitForTimeout(150);
+  check('double-clicking the edge resets the value panel', Math.abs((await panelHeight()) - 190) <= 2, await panelHeight());
   await page.keyboard.press('Escape');
   check('Escape closes it', !(await viewer().locator('.dbx-peek').isVisible()));
 

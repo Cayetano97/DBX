@@ -58,7 +58,7 @@ export interface Probe {
   /** What the last window that arrived said about random access: `ready`, `building` or `unavailable`. */
   positioning: string;
   /** What the page keeps for itself between visits (its saved state). */
-  saved: { view?: unknown; layout?: { order: string[]; hidden: string[] }; filterOpen?: boolean; binary?: Record<string, string> };
+  saved: { view?: unknown; layout?: { order: string[]; hidden: string[] }; filterOpen?: boolean; binary?: Record<string, string>; peekHeight?: number };
   layout: { order: string[]; hidden: string[] };
   /** The headers as drawn, left to right: `sort` is their aria-sort, `mark` the arrow and rank text. */
   headers: { name: string; sort: string | null; mark: string; index: string | null }[];
@@ -94,7 +94,7 @@ export interface Probe {
   overlayText: string | null;
   banner: string | null;
   title: string;
-  peek: { open: boolean; title: string; note: string; body: string };
+  peek: { open: boolean; title: string; note: string; body: string; height: number };
   goto: { open: boolean; invalid: boolean };
   a11y: { grids: number; headers: number; gridcells: number; rowcount: string | null; colcount: string | null; activedescendant: string | null };
   countDisabled: boolean;
@@ -172,6 +172,7 @@ export class View {
   key = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean } = {}) => this.run('key', { key, ...mods });
   click = (target: string) => this.run('click', { target });
   peek = (open = true) => this.run('peek', { open });
+  peekResize = (args: { dy?: number; key?: string }) => this.run('peekResize', args);
   count = () => this.run('count', undefined, 180_000);
   gotoSubmit = (text: string) => this.run<Timed>('gotoSubmit', { text });
   resize = (col: number, width: number) => this.run('resize', { col, width });

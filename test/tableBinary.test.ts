@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byteCount, decodeBinary, hexBytes } from '../src/webview/binary.ts';
 import { peekContent } from '../src/webview/peek.ts';
-import { columnView, makeFormatter } from '../src/webview/table/format.ts';
+import { columnView, makeFormatter, shownAsText } from '../src/webview/table/format.ts';
 import { prettyXml, xmlSafe } from '../src/webview/xml.ts';
 import type { ColumnInfo } from '../src/worker/protocol.ts';
 
@@ -115,6 +115,18 @@ test('a binary column starts as text and switches to hex and back; other columns
   other.setBinaryMode('hex');
   assert.equal(other.binaryMode, undefined);
   assert.equal(other.plain('0x41'), '0x41');
+});
+
+test('binary text is shown as text, not as the hex inline editing would be given', () => {
+  const view = columnView(info(), 4096);
+  const raw = hex(utf8('<order><line/></order>'));
+  assert.equal(shownAsText(view, raw), true);
+  assert.equal(shownAsText(view, null), false, 'NULL is edited as an empty cell');
+  assert.equal(shownAsText(view, '0xDEADBEEF'), false, 'bytes that hold no text already read as hex');
+  view.setBinaryMode('hex');
+  assert.equal(shownAsText(view, raw), false, 'hexadecimal is what editing shows');
+  view.setBinaryMode('text');
+  assert.equal(shownAsText(columnView(info({ kind: 'text', type: 'varchar(20)' }), 4096), raw), false);
 });
 
 test('the value panel shows indented XML read from the bytes, and says what it read', () => {

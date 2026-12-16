@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "加密和证书校验",
   "Label and color, guards, tunnel, certificates and limits": "标签和颜色、防护、隧道、证书和限制",
   "Go through every question": "逐一回答所有问题",
-  "current": "当前"
+  "current": "当前",
+  "Resize value panel": "调整值面板大小",
+  "Drag to resize the value panel; double-click to reset": "拖动以调整值面板大小；双击可重置"
 }

@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "Encryption and certificate checks",
   "Label and color, guards, tunnel, certificates and limits": "Label and color, guards, tunnel, certificates and limits",
   "Go through every question": "Go through every question",
-  "current": "current"
+  "current": "current",
+  "Resize value panel": "Resize value panel",
+  "Drag to resize the value panel; double-click to reset": "Drag to resize the value panel; double-click to reset"
 }

@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "Шифрование и проверка сертификатов",
   "Label and color, guards, tunnel, certificates and limits": "Метка и цвет, защита, туннель, сертификаты и лимиты",
   "Go through every question": "Пройти все вопросы",
-  "current": "текущая"
+  "current": "текущая",
+  "Resize value panel": "Изменить размер панели значения",
+  "Drag to resize the value panel; double-click to reset": "Перетащите, чтобы изменить размер панели значения; двойной щелчок сбрасывает размер"
 }

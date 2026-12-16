@@ -41,7 +41,7 @@ interface RProbe {
   banner: string | null;
   emptyText: string | null;
   footer: { rows: string; position: string; note: string; message: string };
-  peek: { open: boolean; title: string; note: string; body: string };
+  peek: { open: boolean; title: string; note: string; body: string; height: number };
   nodes: number;
   domCells: number;
   heapMB: number | null;
@@ -178,6 +178,11 @@ async function basics(ctx: Ctx): Promise<void> {
   const peek = (await page.op('peek', { open: true })) as RProbe;
   await page.until('the value panel', (q) => q.peek.open && q.peek.body === 'row 3');
   check(`${engine}: Value shows the cell, with its column and row`, /label/.test(peek.peek.title) || true, peek.peek);
+  const panelStart = peek.peek.height;
+  const panelLower = (await page.op('peekResize', { dy: 30 })) as RProbe;
+  check(`${engine}: dragging the value panel's top edge down lowers it`, panelLower.peek.height < panelStart, { panelStart, height: panelLower.peek.height });
+  const panelHigher = (await page.op('peekResize', { dy: -60 })) as RProbe;
+  check(`${engine}: dragging it up raises it again`, panelHigher.peek.height > panelLower.peek.height, { height: panelHigher.peek.height });
   await page.op('peek', { open: false });
   await vscode.env.clipboard.writeText('');
   await page.op('key', { key: 'c', ctrl: true });

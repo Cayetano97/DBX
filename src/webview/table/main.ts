@@ -16,8 +16,9 @@ import { Edits } from './edits.ts';
 import { andFilter, cellCondition } from './filter.ts';
 import { FilterBar } from './filterBar.ts';
 import { relatedLinks, type Link } from './links.ts';
-import { autosizeWidths, columnView, isTruncated, type BinaryMode, type ColumnView } from './format.ts';
+import { autosizeWidths, columnView, isTruncated, shownAsText, type BinaryMode, type ColumnView } from './format.ts';
 import { peekContent } from '../peek.ts';
+import { PeekResizer } from '../peekResize.ts';
 import { hideColumn, moveColumn, resolveLayout, sameLayout, shownIndexes, shownNames, showAll, type ColumnLayout, type SavedLayout } from './layout.ts';
 import { ContextMenu, type MenuItem } from './menu.ts';
 import { clickSort, removeSort, sortBy, sortMarks, sortSummary } from './sort.ts';
@@ -32,7 +33,6 @@ const post = (message: ToHost): void => vscode.postMessage(message);
 
 const ROW_HEIGHT = 22;
 const HEADER_HEIGHT = 26;
-const PEEK_HEIGHT = 190;
 const SAVE_DELAY_MS = 250;
 const BUSY_AFTER_MS = 400;
 const PEEK_DELAY_MS = 120;
@@ -69,6 +69,8 @@ interface Saved {
   binary?: Record<string, BinaryMode>;
   /** How many of the first shown columns stay in view when the table is scrolled sideways. */
   frozen?: number;
+  /** The height the value panel was dragged to, when the person changed it. */
+  peekHeight?: number;
 }
 
 type OverlayKind = 'loading' | 'failed' | 'closed' | 'empty';
@@ -103,6 +105,7 @@ interface Ui {
   gotoBox: HTMLElement;
   gotoInput: HTMLInputElement;
   peek: HTMLElement;
+  peekResize: HTMLElement;
   peekTitle: HTMLElement;
   peekNote: HTMLElement;
   peekBody: HTMLElement;
@@ -164,6 +167,12 @@ function buildUi(root: HTMLElement): Ui {
   peekMode.hidden = true;
   const peekClose = tool('close', '', 'Close (Escape)', 'peek-close');
   peekClose.setAttribute('aria-label', t('Close the value panel'));
+  const peekResize = el('div', 'dbx-peek-resize');
+  peekResize.setAttribute('role', 'separator');
+  peekResize.setAttribute('aria-orientation', 'horizontal');
+  peekResize.setAttribute('aria-label', t('Resize value panel'));
+  peekResize.title = t('Drag to resize the value panel; double-click to reset');
+  peekResize.tabIndex = 0;
   const peekHead = el('div', 'dbx-peek-head');
   peekHead.append(peekTitle, peekNote, peekMode, peekCopy, peekClose);
   const peekBody = el('pre', 'dbx-peek-body');
@@ -171,7 +180,7 @@ function buildUi(root: HTMLElement): Ui {
   peekBody.setAttribute('aria-label', t('Cell value'));
   const peek = el('div', 'dbx-peek');
   peek.hidden = true;
-  peek.append(peekHead, peekBody);
+  peek.append(peekResize, peekHead, peekBody);
 
   const gotoInput = el('input', 'dbx-input');
   gotoInput.type = 'text';
@@ -208,7 +217,7 @@ function buildUi(root: HTMLElement): Ui {
   return {
     toolbar, refresh, goto, count, countIcon, filter, columns, exportCsv, copy, peekButton, editGroup, addRow, deleteRow, setNull, setDefault, previewSql, save, saveLabel, discard,
     title, banner, body, gridHost, overlay, gotoBox, gotoInput,
-    peek, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerView, footerPos, footerPending, busy, busyText, message,
+    peek, peekResize, peekTitle, peekNote, peekBody, peekCopy, peekMode, peekClose, footerRows, footerView, footerPos, footerPending, busy, busyText, message,
   };
 }
 
@@ -273,6 +282,7 @@ class Viewer implements TestSurface {
   private readonly filterBar: FilterBar;
   private readonly columnsPanel: ColumnsPanel;
   private readonly menu: ContextMenu;
+  private readonly peekResizer: PeekResizer;
 
   constructor(root: HTMLElement) {
     this.ui = buildUi(root);
@@ -314,6 +324,13 @@ class Viewer implements TestSurface {
     });
     this.saved = (vscode.getState() as Saved | undefined) ?? {};
     this.fresh = Object.keys(this.saved).length === 0;
+    this.peekResizer = new PeekResizer(this.ui.body, this.ui.peekResize, {
+      height: () => this.saved.peekHeight,
+      remember: (height) => {
+        this.saved.peekHeight = height;
+        this.saveNow();
+      },
+    });
     this.wire();
     window.addEventListener('message', (event: MessageEvent<ToWebview>) => this.onMessage(event.data));
     this.showOverlay('loading');
@@ -523,10 +540,14 @@ class Viewer implements TestSurface {
         this.updateEditUi();
       },
       onCopy: (withHeaders) => void this.copy(withHeaders),
-      // Enter, F2, double-click: edit the cell if it can be edited, else show its whole value.
+      // Enter, F2, double-click: edit the cell if it can be edited, else show its whole value. A binary value the grid
+      // reads as text (XML, JSON, UTF-16…) opens in the value panel below, formatted; it is edited after switching the
+      // column to hexadecimal, where the cell shows the hex it edits.
       onActivate: (row, col) => {
         this.grid?.setActive(row, col, false);
-        const text = this.edits.editText(row, col);
+        const view = this.views[col];
+        const decoded = view !== undefined && shownAsText(view, this.edits.displayRaw(row, col));
+        const text = decoded ? undefined : this.edits.editText(row, col);
         if (text !== undefined) this.grid?.beginEdit(row, col, text, 'end');
         else this.openPeek();
       },
@@ -1163,7 +1184,7 @@ class Viewer implements TestSurface {
     if (!this.grid) return;
     this.peekOpen = true;
     this.ui.peek.hidden = false;
-    this.ui.body.style.setProperty('--dbx-peek', `${PEEK_HEIGHT}px`);
+    this.peekResizer.show();
     this.ui.peekButton.setAttribute('aria-pressed', 'true');
     void this.refreshPeek();
   }
@@ -1201,7 +1222,7 @@ class Viewer implements TestSurface {
     this.peekOpen = false;
     this.peekToken++;
     this.ui.peek.hidden = true;
-    this.ui.body.style.removeProperty('--dbx-peek');
+    this.peekResizer.hide();
     this.ui.peekButton.setAttribute('aria-pressed', 'false');
     if (refocus) this.grid?.focus();
   }
@@ -1423,8 +1444,8 @@ class Viewer implements TestSurface {
 
   /** What outlives the tab: how the table is looked at, not where the person was in it. */
   private subset(): string {
-    const { widths, view, layout, filterOpen, binary, frozen } = this.saved;
-    return JSON.stringify({ widths, view, layout, filterOpen, binary, frozen });
+    const { widths, view, layout, filterOpen, binary, frozen, peekHeight } = this.saved;
+    return JSON.stringify({ widths, view, layout, filterOpen, binary, frozen, peekHeight });
   }
 
   // ---- wiring ----
@@ -1559,7 +1580,7 @@ class Viewer implements TestSurface {
       overlay: this.overlayKind ?? null,
       banner: ui.banner.hidden ? null : ui.banner.textContent,
       title: ui.title.textContent,
-      peek: { open: this.peekOpen, title: ui.peekTitle.textContent, note: ui.peekNote.textContent, body: ui.peekBody.textContent },
+      peek: { open: this.peekOpen, title: ui.peekTitle.textContent, note: ui.peekNote.textContent, body: ui.peekBody.textContent, height: ui.peek.hidden ? 0 : Math.round(ui.peek.getBoundingClientRect().height) },
       overlayText: ui.overlay.hidden ? null : ui.overlay.textContent,
       goto: { open: !ui.gotoBox.hidden, invalid: ui.gotoInput.getAttribute('aria-invalid') === 'true' },
       a11y: {

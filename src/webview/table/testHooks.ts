@@ -300,6 +300,25 @@ export async function runTest(viewer: TestSurface, op: string, args: Record<stri
       viewer.togglePeek(args.open !== false);
       await frame();
       return viewer.probe();
+    case 'peekResize': {
+      // Drags the value panel's top edge by `dy` pixels (negative is up), or presses `key` on it.
+      const handle = document.querySelector<HTMLElement>('.dbx-peek-resize');
+      if (!handle || handle.closest('[hidden]')) throw new Error('the value panel is not open');
+      if (typeof args.key === 'string') {
+        handle.focus();
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: args.key, bubbles: true, cancelable: true }));
+      } else {
+        const rect = handle.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const dy = num(args, 'dy');
+        handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+        window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: x, clientY: y + dy }));
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: x, clientY: y + dy }));
+      }
+      await frame();
+      return viewer.probe();
+    }
     case 'count':
       await viewer.countRows();
       return viewer.probe();

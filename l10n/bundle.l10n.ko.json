@@ -971,5 +971,7 @@
   "Encryption and certificate checks": "암호화 및 인증서 검사",
   "Label and color, guards, tunnel, certificates and limits": "레이블과 색상, 보호 장치, 터널, 인증서 및 제한",
   "Go through every question": "모든 질문을 차례로 진행",
-  "current": "현재"
+  "current": "현재",
+  "Resize value panel": "값 패널 크기 조정",
+  "Drag to resize the value panel; double-click to reset": "드래그하여 값 패널의 크기를 조정하고, 두 번 클릭하여 초기화하세요"
 }
