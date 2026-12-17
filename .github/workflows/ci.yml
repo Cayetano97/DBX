@@ -13,11 +13,18 @@
 #                VS Code (VSCODE_EXE) and the seeded containers; screenshots and logs upload as an artifact.
 #                Push and pull_request run the critical four (ui-smoke, ui-viewer, ui-a11y, ui-vsix); the nightly
 #                schedule and manual dispatch run all thirteen.
+# Tag pushes (v*) are ignored: a release already runs its checks in publish.yml (profile=fast), and
+# running this workflow again on the tag would only duplicate the CI run for the same commit.
 # See docs/TESTING.md for the full map, the gaps that remain and why.
 name: CI
 
 on:
   push:
+    # Defining branches is required: without it, tags-ignore alone would stop branch pushes too.
+    branches:
+      - '**'
+    tags-ignore:
+      - 'v*'
   pull_request:
   schedule:
     # Nightly, even when nothing changed: catches VS Code stable drift and dependency drift.
