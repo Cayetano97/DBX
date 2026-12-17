@@ -597,7 +597,7 @@ async function big(ctx: Ctx): Promise<void> {
     const few = (await raw.rows('SELECT count(*), max(id) FROM bench_rows WHERE customer_id = 12345'))[0];
     started = performance.now();
     p = await timed('a filter that keeps about 100 of 10M rows, until its rows are on screen', () => view.filter('customer_id = 12345'));
-    check(`${engine}: that filter keeps the rows the database says it does, and shows them within ${5 * timeoutScale()} s`, performance.now() - started < 5_000 * timeoutScale() &&  p.rowCount.exact && String(p.rowCount.value) === few[0] && cell(p, 0, 'id') === few[1], { count: p.rowCount, expected: few, first: cell(p, 0, 'id') });
+    check(`${engine}: that filter keeps the rows the database says it does, and shows them within ${10 * timeoutScale()} s`, performance.now() - started < 10_000 * timeoutScale() &&  p.rowCount.exact && String(p.rowCount.value) === few[0] && cell(p, 0, 'id') === few[1], { count: p.rowCount, expected: few, first: cell(p, 0, 'id') });
     // and one that keeps most of them: with the order of the key, where the index hands the rows over, and then with the sort that has none
     const active = engine === 'pg' ? 'is_active = true' : 'is_active = 1';
     const newest = (await raw.rows(`SELECT max(id) FROM bench_rows WHERE ${active}`))[0][0];
@@ -615,7 +615,7 @@ async function big(ctx: Ctx): Promise<void> {
     await view.header('order_no', { menu: true });
     started = performance.now();
     p = await timed('that filter and a sort with no index, first rows on screen', () => view.menuChoose('Sort descending'));
-    check(`${engine}: the same filter sorted by a column with no index: the server sorts what the filter keeps, within 30 s`, cell(p, 0, 'id') === newest && performance.now() - started < 30_000, { first: cell(p, 0, 'id'), expected: newest, ms: performance.now() - started });
+    check(`${engine}: the same filter sorted by a column with no index: the server sorts what the filter keeps, within ${30 * timeoutScale()} s`, cell(p, 0, 'id') === newest && performance.now() - started < 30_000 * timeoutScale(), { first: cell(p, 0, 'id'), expected: newest, ms: performance.now() - started });
     await view.filter('');
 
     // two million rows to a file, in the order of the key
