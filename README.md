@@ -58,7 +58,7 @@
 ## Getting started
 
 1. Open the **DBX** view in the activity bar.
-2. Choose **Add Connection** (`+`) and fill in the form: engine, host, user, password and database. Redis and MongoDB have wizards of their own.
+2. Choose **Add Connection** (`+`), pick the kind of database (PostgreSQL, SQL Server, MySQL / MariaDB, SQLite, Oracle, Redis or MongoDB) and answer the questions that follow: host, user, password and database.
 3. Expand the connection: schemas and objects load as you open them.
 4. Click a table to preview its rows; double-click the tab (or use **Open Table Data**) to keep it open.
 

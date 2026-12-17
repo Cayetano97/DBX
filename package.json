@@ -2,7 +2,7 @@
   "name": "dbx",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "CayetanoLopez",
   "license": "GPL-3.0-only",
   "repository": {
