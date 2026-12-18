@@ -22,6 +22,8 @@ const env = Object.fromEntries(readFileSync(join(root, 'dev', '.env'), 'utf8').s
 
 const db = await rawPg({ engine: 'pg', host: '127.0.0.1', port: 55432, user: 'dbx', password: env.DBX_PG_PASSWORD, database: 'dbx' });
 await resetSandbox({ name: 'postgres', password: env.DBX_PG_PASSWORD }, db);
+// A second kid, so following a foreign key after going back updates the already open (hidden) items tab to another row.
+await db.run('INSERT INTO sandbox.kids VALUES (2, 2)');
 
 import { codeExePath, killTree } from './codeExe.mjs';
 
@@ -357,6 +359,10 @@ try {
   await settled('kids');
   const kidCols = await headerNames();
   const fk = kidCols.indexOf('item_id');
+  const idCol = kidCols.indexOf('id');
+  const fkIcon = cellOf(0, fk).locator('.dbx-cell-link:visible');
+  check('a foreign key cell shows a link icon that names the referenced table', (await fkIcon.count()) === 1 && /Open the referenced row in items/.test((await fkIcon.getAttribute('title')) ?? ''), await fkIcon.getAttribute('title').catch(() => null));
+  check('a cell that is not a foreign key has no link icon', (await cellOf(0, idCol).locator('.dbx-cell-link:visible').count()) === 0);
   await cellOf(0, fk).click({ button: 'right' });
   await viewer().locator('.dbx-menu:visible').waitFor({ timeout: 5000 });
   const cellMenu = await menuLabelsInPage();
@@ -375,6 +381,19 @@ try {
   const back = await menuLabelsInPage();
   check('from the referenced row, the rows that refer to it can be listed', back.some((l) => /Rows of kids that refer to this row/.test(l)), back);
   await page.keyboard.press('Escape');
+
+  // clicking the link icon of the cell follows the key too, and updates the items tab that was left hidden (now another row)
+  await treeRow('kids').click();
+  await settled('kids again');
+  const kidIcon = cellOf(1, fk).locator('.dbx-cell-link:visible');
+  check('the foreign key cell has a link icon to follow', (await kidIcon.count()) === 1, await cellOf(1, fk).innerHTML().catch(() => ''));
+  await kidIcon.first().click();
+  await until('the items tab, filtered by the link icon', async () => /items/.test(await text('.dbx-title')) && (await cellsOfColumn('name')).filter(Boolean).join() === 'beta', 30_000).catch(() => undefined);
+  await settled('items filtered by the link icon');
+  check('clicking the link icon opens the referenced row in items', (await text('.dbx-title')).includes('items') && (await cellsOfColumn('name')).filter(Boolean).join() === 'beta', `${await text('.dbx-title')} ${(await cellsOfColumn('name')).join()}`);
+  const filterAgain = await viewer().locator('.dbx-filter-input').inputValue().catch(() => '');
+  check('the hidden items tab takes the new filter when it is shown again', /"?id"?\s*=\s*2/.test(filterAgain), filterAgain);
+  await shot('21b-fk-link');
 
   // frozen columns
   const names = await headerNames();

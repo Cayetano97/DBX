@@ -60,6 +60,10 @@ export interface GridOptions {
   onHeaderMenu?(col: number, at: { x: number; y: number }): void;
   /** A right click on a cell, or the context menu key (Shift+F10) on the active one. */
   onCellMenu?(row: number, col: number, at: { x: number; y: number }): void;
+  /** The tooltip of a cell's link icon (a foreign key that can be followed), or undefined when it has none. */
+  linkAt?(row: number, col: number): string | undefined;
+  /** A click on a cell's link icon, or Ctrl/Cmd+click on a cell that has one; `at` is where it was clicked. */
+  onLink?(row: number, col: number, at: { x: number; y: number }): void;
   /** A header was dragged to a new place: `col` goes to display position `to` (counted without it). */
   onColumnMoved?(col: number, to: number): void;
 }
@@ -81,6 +85,8 @@ const MAX_COLUMN = 1200;
 interface CellEl {
   el: HTMLDivElement;
   text: Text;
+  /** The link icon of a foreign key cell, made when the cell first needs one. */
+  link?: HTMLSpanElement;
   col: number;
   cls: string;
   /** What is said about the cell besides its text (an edit that is not saved yet), as the accessible description. */
@@ -204,6 +210,7 @@ export class Grid {
     this.scroller.addEventListener('scroll', this.onScroll, { passive: true });
     this.scroller.addEventListener('wheel', this.onWheel, { passive: false });
     this.layer.addEventListener('mousedown', this.onMouseDown);
+    this.layer.addEventListener('click', this.onCellClick);
     this.layer.addEventListener('dblclick', this.onDoubleClick);
     this.rowsEl.addEventListener('mouseover', this.onMouseOver);
     this.layer.addEventListener('contextmenu', this.onCellContextMenu);
@@ -876,6 +883,7 @@ export class Grid {
       }
       const edited = overlay?.cells?.get(c);
       const value = edited ? edited.text : this.opts.getCell(r, c);
+      const linkTitle = this.opts.linkAt?.(r, c);
       let cls = this.baseCls[c];
       let text = '';
       if (edited) cls += edited.kind === 'default' ? ' dbx-edited dbx-default' : ' dbx-edited';
@@ -889,13 +897,28 @@ export class Grid {
         const shown = this.columns[c].format && edited?.kind !== 'default' ? this.columns[c].format!(value) : value;
         text = shown.length > MAX_CELL_CHARS ? `${shown.slice(0, MAX_CELL_CHARS)}…` : shown;
       }
+      if (linkTitle) {
+        cls += ' dbx-link-cell';
+        let link = cell.link;
+        if (!link) {
+          link = document.createElement('span');
+          link.className = 'codicon codicon-link-external dbx-cell-link';
+          link.setAttribute('aria-hidden', 'true');
+          cell.el.append(link);
+          cell.link = link;
+        }
+        if (link.title !== linkTitle) link.title = linkTitle;
+        link.hidden = false;
+      } else if (cell.link) {
+        cell.link.hidden = true;
+      }
       if (place < this.frozenNow) cls += place === this.frozenNow - 1 ? ' dbx-frozen dbx-frozen-edge' : ' dbx-frozen';
       if (active !== null && active.row === r && active.col === c) cls += ' dbx-active';
       if (cell.cls !== cls) {
         cell.el.className = cls;
         cell.cls = cls;
       }
-      const cellNote = edited ? (edited.kind === 'default' ? t('Set to its default, not saved yet') : t('Edited, not saved yet')) : '';
+      const cellNote = [edited ? (edited.kind === 'default' ? t('Set to its default, not saved yet') : t('Edited, not saved yet')) : '', linkTitle ?? ''].filter(Boolean).join('. ');
       if (cell.note !== cellNote) {
         if (cellNote) cell.el.setAttribute('aria-description', cellNote);
         else cell.el.removeAttribute('aria-description');
@@ -1027,11 +1050,27 @@ export class Grid {
     window.removeEventListener('mouseup', this.onDragEnd);
   };
 
-  // Title tooltips only for the cells whose text is cut off, and only when the pointer gets there.
+  // Title tooltips only for the cells whose text is cut off (or that can be followed), and only when the pointer gets there.
   private onMouseOver = (e: MouseEvent): void => {
     const el = (e.target as HTMLElement).closest<HTMLDivElement>('.dbx-cell');
     if (!el) return;
-    el.title = el.scrollWidth > el.clientWidth ? (el.textContent ?? '') : '';
+    const link = el.querySelector<HTMLElement>('.dbx-cell-link');
+    el.title = el.scrollWidth > el.clientWidth ? (el.textContent ?? '') : link && !link.hidden ? (link.title ?? '') : '';
+  };
+
+  /** A click on the link icon of a foreign key cell, or Ctrl/Cmd+click on such a cell, follows the key. */
+  private onCellClick = (e: MouseEvent): void => {
+    if (!this.opts.onLink || !this.opts.linkAt || e.button !== 0 || this.opts.rowCount === 0 || this.columns.length === 0) return;
+    if (e.clientX - this.layer.getBoundingClientRect().left < this.gutterWidth) return;
+    const target = e.target as HTMLElement;
+    const icon = target.closest('.dbx-cell-link') !== null;
+    if (!icon && !e.ctrlKey && !e.metaKey) return;
+    const row = this.rowAt(e.clientY);
+    const col = this.colAt(e.clientX);
+    if (this.opts.linkAt(row, col) === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.opts.onLink(row, col, { x: e.clientX, y: e.clientY });
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -1087,6 +1126,7 @@ export class Grid {
 
   private onDoubleClick = (e: MouseEvent): void => {
     if (e.clientX - this.layer.getBoundingClientRect().left < this.gutterWidth) return;
+    if ((e.target as HTMLElement).closest('.dbx-cell-link')) return;
     if (this.opts.rowCount === 0 || this.columns.length === 0) return;
     this.opts.onActivate?.(this.rowAt(e.clientY), this.colAt(e.clientX));
   };

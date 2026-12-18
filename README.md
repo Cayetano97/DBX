@@ -31,7 +31,7 @@
 - **Table viewer and editor.** Rows are read in small windows, so a 10-million-row table opens as fast as a small one.
   Sort, filter, hide, reorder and freeze columns, jump to a row, and edit cells in place: changes stay pending until you save them
   in one transaction that refuses to overwrite rows changed by someone else. A table comes back as you left it (widths, columns, sort, filter),
-  and a cell that holds a foreign key opens the row it refers to, or the rows that refer to it.
+  and a cell that holds a foreign key shows a link icon that opens the referenced row (or Ctrl+click the cell, or right-click for both directions).
 - **SQL editor.** Run a selection, the statement at the cursor or the whole script, with streaming results, a connection per editor, query history, `:name` parameters and automatic or manual transactions.
   Sort and filter inside a result, set a query timeout, and get a notification when a long query ends while the window is not in focus.
 - **IntelliSense and formatting.** Completion for tables, columns, functions and keywords, join suggestions from foreign keys, hover information, parameter help and a SQL formatter.
@@ -126,6 +126,7 @@ The most used ones (every setting is described in **Settings → DBX**):
 | `Ctrl+S` | Table viewer, designer | Save changes |
 | `Ctrl+C` / `Ctrl+Shift+C` | Table viewer, results | Copy with or without column names |
 | `Alt+Enter` | Table viewer | Show the full value of a cell |
+| `Ctrl+Click` | Table viewer | Open the row a foreign key cell refers to (or click its link icon) |
 | `F2` | DBX view | Rename the connection or group |
 
 ## Known limitations

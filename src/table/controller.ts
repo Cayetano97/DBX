@@ -122,7 +122,15 @@ export class TableController implements vscode.Disposable {
   }
 
   /** Shows only the rows that meet a condition (a foreign key was followed to this table, which was already open). */
-  applyFilter(text: string): void {
+  async applyFilter(text: string): Promise<void> {
+    const view: ViewSpec = { sort: [], filter: text };
+    // A hidden page has no webview to tell: apply the view here, and the page gets it when it is shown again and asks for init.
+    if (!this.panel.visible) {
+      const session = this.session;
+      if (session === undefined) this.view = view;
+      else await this.setView(session, view);
+      return;
+    }
     this.post({ type: 'applyFilter', text });
   }
 

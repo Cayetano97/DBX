@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ForeignKeyInfo } from '../src/worker/protocol.ts';
-import { relatedLinks, type LinkInput } from '../src/webview/table/links.ts';
+import { outgoingKeys, outgoingLinks, relatedLinks, type LinkInput } from '../src/webview/table/links.ts';
 
 const orderCustomer: ForeignKeyInfo = { name: 'fk_cust', schema: 'public', table: 'orders', columns: ['customer_id'], refSchema: 'public', refTable: 'customers', refColumns: ['id'] };
 const itemOrder: ForeignKeyInfo = { name: 'fk_order', schema: 'public', table: 'items', columns: ['order_id', 'region'], refSchema: 'public', refTable: 'orders', refColumns: ['id', 'region'] };
@@ -53,6 +53,21 @@ test('nothing is offered where there is no key, and keys that end elsewhere are 
   assert.deepEqual(relatedLinks(input({ id: '1' }, 'customers', []), 'id'), []);
   const links = relatedLinks(input({ id: '1', customer_id: '5' }, 'customers'), 'id');
   assert.deepEqual(links.map((l) => [l.direction, l.name]), [['in', 'fk_cust']], 'orders refers to customers; customers has no key of its own');
+});
+
+test('only the columns of keys that start in this table are marked as links', () => {
+  const byColumn = outgoingKeys([orderCustomer, itemOrder, parent], 'public', 'orders');
+  assert.deepEqual([...byColumn.keys()].sort(), ['customer_id', 'parent_id']);
+  assert.deepEqual(byColumn.get('parent_id')?.map((k) => k.name), ['fk_parent']);
+  assert.equal(outgoingKeys([orderCustomer], 'public', 'customers').size, 0, 'a table on the referenced side has no outgoing column');
+});
+
+test('a link from a cell is offered only for the column of its key', () => {
+  const fromCustomer = outgoingLinks(input({ id: '7', customer_id: '42' }), 'customer_id');
+  assert.deepEqual(fromCustomer.map((l) => [l.direction, l.table, l.columns, l.filter]), [['out', 'customers', ['id'], '"id" = 42']]);
+  const fromId = outgoingLinks(input({ id: '7', customer_id: '42' }), 'id');
+  assert.equal(fromId.some((l) => l.direction === 'out'), false, 'the primary key itself does not start a key here');
+  assert.deepEqual(outgoingLinks(input({ id: '7', region: 'x' }), 'region').map((l) => l.direction), [], 'region is not in the column that starts fk_parent');
 });
 
 test('the value is written the way the engine needs it', () => {

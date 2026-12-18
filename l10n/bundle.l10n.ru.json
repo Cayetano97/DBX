@@ -932,6 +932,7 @@
   "These columns are frozen already": "Эти столбцы уже закреплены",
   "No column is frozen": "Ни один столбец не закреплён",
   "Go to the referenced row in {0}": "Перейти к связанной строке в {0}",
+  "Open the referenced row in {0}": "Открыть связанную строку в {0}",
   "Rows of {0} that refer to this row": "Строки {0}, ссылающиеся на эту строку",
   "Rows of {0} that refer to this row ({1})": "Строки {0}, ссылающиеся на эту строку ({1})",
   "The value is NULL: it refers to no row.": "Значение NULL: оно не ссылается ни на одну строку.",

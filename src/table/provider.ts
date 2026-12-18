@@ -126,7 +126,7 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   async openFiltered(target: TableTarget, filter: string): Promise<void> {
     const uri = tableUri(target);
     const open = [...this.controllers].find((controller) => controller.matches(target));
-    if (open) open.applyFilter(filter);
+    if (open) await open.applyFilter(filter);
     else this.openingWith.set(uri.toString(), filter);
     try {
       await vscode.commands.executeCommand('vscode.openWith', uri, VIEWER_TYPE, { preview: false });

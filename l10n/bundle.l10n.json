@@ -932,6 +932,7 @@
   "These columns are frozen already": "These columns are frozen already",
   "No column is frozen": "No column is frozen",
   "Go to the referenced row in {0}": "Go to the referenced row in {0}",
+  "Open the referenced row in {0}": "Open the referenced row in {0}",
   "Rows of {0} that refer to this row": "Rows of {0} that refer to this row",
   "Rows of {0} that refer to this row ({1})": "Rows of {0} that refer to this row ({1})",
   "The value is NULL: it refers to no row.": "The value is NULL: it refers to no row.",

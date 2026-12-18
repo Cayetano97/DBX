@@ -232,6 +232,36 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* A cell whose value is a foreign key: its text leaves room for the link icon that opens the referenced row. */
+.dbx-cell.dbx-link-cell {
+  padding-right: 26px;
+}
+.dbx-cell-link {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  font-size: 12px;
+  color: var(--vscode-textLink-foreground);
+  opacity: 0.8;
+  cursor: pointer;
+}
+.dbx-cell-link:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+.dbx-cell-link[hidden] {
+  display: none;
+}
+body.vscode-high-contrast .dbx-cell-link {
+  color: var(--vscode-contrastActiveBorder, currentColor);
+}
 .dbx-null {
   font-style: italic;
   color: var(--dbx-muted);

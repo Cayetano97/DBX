@@ -932,6 +932,7 @@
   "These columns are frozen already": "これらの列は既に固定されています",
   "No column is frozen": "固定されている列はありません",
   "Go to the referenced row in {0}": "{0} の参照先の行へ移動",
+  "Open the referenced row in {0}": "{0} で参照されている行を開く",
   "Rows of {0} that refer to this row": "この行を参照している {0} の行",
   "Rows of {0} that refer to this row ({1})": "この行を参照している {0} の行（{1}）",
   "The value is NULL: it refers to no row.": "値が NULL のため、参照する行がありません。",

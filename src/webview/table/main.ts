@@ -2,7 +2,7 @@
 import './table.css';
 import { followTheme } from '../theme.ts';
 import { checkFilter, isPlain, isSortable, NO_VIEW, sameView } from '../../shared/view.ts';
-import type { ErrorKind, ObjectKind, SortKey, ViewSpec } from '../../worker/protocol.ts';
+import type { ErrorKind, ForeignKeyInfo, ObjectKind, SortKey, ViewSpec } from '../../worker/protocol.ts';
 import type { CallMessage, TableInfo, ToHost, ToWebview, ViewerCallName, ViewerCalls, ViewerSettings } from '../../table/protocol.ts';
 import type { Entry } from '../../table/changes.ts';
 import type { Problem } from '../../table/validate.ts';
@@ -15,7 +15,7 @@ import { RowCounter, type CountRequest } from './counter.ts';
 import { Edits } from './edits.ts';
 import { andFilter, cellCondition } from './filter.ts';
 import { FilterBar } from './filterBar.ts';
-import { relatedLinks, type Link } from './links.ts';
+import { outgoingKeys, outgoingLinks, relatedLinks, type Link, type LinkInput } from './links.ts';
 import { autosizeWidths, columnView, isTruncated, shownAsText, type BinaryMode, type ColumnView } from './format.ts';
 import { peekContent } from '../peek.ts';
 import { PeekResizer } from '../peekResize.ts';
@@ -279,6 +279,10 @@ class Viewer implements TestSurface {
   /** Bumps whenever the rows the count is about change (a filter): a count asked for before is about other rows. */
   private epoch = 0;
   private layout: ColumnLayout = { order: [], hidden: [] };
+  /** Foreign keys that start in this table, by the name of each column of the key. */
+  private outgoing = new Map<string, ForeignKeyInfo[]>();
+  /** Where each column is, by name (foreign keys name their columns). */
+  private columnByName = new Map<string, number>();
   private readonly filterBar: FilterBar;
   private readonly columnsPanel: ColumnsPanel;
   private readonly menu: ContextMenu;
@@ -431,6 +435,8 @@ class Viewer implements TestSurface {
     this.settings = settings;
     this.edits.reset(table, entries, problems);
     this.views = table.columns.map((column) => columnView(column, settings.maxCellChars));
+    this.columnByName = new Map(this.views.map((view, i) => [view.name, i]));
+    this.outgoing = table.foreignKeys ? outgoingKeys(table.foreignKeys, table.schema, table.name) : new Map();
     this.fixedWidth.clear();
     this.views.forEach((v, i) => {
       const width = this.saved.widths?.[v.name];
@@ -492,6 +498,8 @@ class Viewer implements TestSurface {
     this.grid?.destroy();
     this.store = undefined;
     this.grid = undefined;
+    this.outgoing = new Map();
+    this.columnByName = new Map();
     this.session++; // from here on, whatever is still in flight belongs to a table that is gone
     this.epoch++;
     for (const entry of this.pending.values()) entry.reject(new HostError(t('The table was reopened'), 'other'));
@@ -580,6 +588,8 @@ class Viewer implements TestSurface {
       onHeaderClick: (col, e) => this.changeSort(col, (sort, name) => clickSort(sort, name, e.shiftKey)),
       onHeaderMenu: (col, at) => this.openHeaderMenu(col, at),
       onCellMenu: (row, col, at) => this.openCellMenu(row, col, at),
+      linkAt: (row, col) => this.linkTitle(row, col),
+      onLink: (row, col, at) => this.followLink(row, col, at),
       onColumnMoved: (col, to) => this.setLayout(moveColumn(this.layout, this.views[col].name, to)),
     });
     grid.setLayout(shownIndexes(this.names(), this.layout));
@@ -1087,26 +1097,73 @@ class Viewer implements TestSurface {
     this.menu.open(items, at, `Cell in ${view.name}, row ${fmt(row + 1)}`, () => this.grid?.focus());
   }
 
+  /** A cell's value as the foreign keys see it: what is pending to be saved wins over what was loaded. */
+  private cellValue(row: number, col: number): string | null | undefined {
+    const pending = this.edits.rowOverlay(row)?.cells?.get(col);
+    if (pending) return pending.kind === 'default' ? undefined : pending.text;
+    return this.store?.getCell(row, col);
+  }
+
+  /** What is needed to turn a row into the tables and conditions its foreign keys lead to. */
+  private linkInput(row: number): LinkInput | undefined {
+    const { table, store } = this;
+    if (!table || !store || !table.foreignKeys || table.foreignKeys.length === 0) return undefined;
+    const stored = row < this.counter.state.value; // (a row that is not saved yet is not in the database to be referred to)
+    return {
+      dialect: table.engine,
+      schema: table.schema,
+      table: table.name,
+      foreignKeys: table.foreignKeys,
+      columns: this.views,
+      value: (name) => {
+        const at = this.columnByName.get(name);
+        return at === undefined || !stored ? undefined : this.cellValue(row, at);
+      },
+      cut: (raw) => isTruncated(raw, this.settings.maxCellChars),
+    };
+  }
+
+  /** Tooltip of the link icon of a foreign key cell: only when the value leads to one row. */
+  private linkTitle(row: number, col: number): string | undefined {
+    const view = this.views[col];
+    if (!view || !this.outgoing.has(view.name)) return undefined;
+    const input = this.linkInput(row);
+    if (!input) return undefined;
+    const link = outgoingLinks(input, view.name).find((l) => l.filter !== undefined);
+    if (!link || !this.table) return undefined;
+    const name = link.schema === this.table.schema ? link.table : `${link.schema}.${link.table}`;
+    return t('Open the referenced row in {0}', name);
+  }
+
+  /** Follows the key from a cell (its link icon, or Ctrl/Cmd+click): one target opens at once, several offer a menu. */
+  private followLink(row: number, col: number, at: { x: number; y: number }): void {
+    const view = this.views[col];
+    const input = this.linkInput(row);
+    if (!view || !input) return;
+    const ready = outgoingLinks(input, view.name).filter((l): l is Link & { filter: string } => l.filter !== undefined);
+    if (ready.length === 0) return;
+    if (ready.length === 1) {
+      const [link] = ready;
+      post({ type: 'openRelated', schema: link.schema, table: link.table, filter: link.filter });
+      return;
+    }
+    const table = this.table;
+    if (!table) return;
+    const name = (link: Link): string => (link.schema === table.schema ? link.table : `${link.schema}.${link.table}`);
+    const items: MenuItem[] = ready.map((link) => ({
+      label: t('Go to the referenced row in {0}', name(link)),
+      run: () => post({ type: 'openRelated', schema: link.schema, table: link.table, filter: link.filter }),
+    }));
+    this.menu.open(items, at, `Foreign keys of ${view.name}`, () => this.grid?.focus());
+  }
+
   /** Following a foreign key: to the row this one refers to (from a cell of the key), and to the rows that refer to this one. */
   private linkItems(row: number, col: number): MenuItem[] {
-    const { table, store } = this;
-    if (!table || !store || !table.foreignKeys || table.foreignKeys.length === 0) return [];
-    const stored = row < this.counter.state.value; // (a row that is not saved yet is not in the database to be referred to)
-    const links = relatedLinks(
-      {
-        dialect: table.engine,
-        schema: table.schema,
-        table: table.name,
-        foreignKeys: table.foreignKeys,
-        columns: this.views,
-        value: (name) => {
-          const at = this.views.findIndex((v) => v.name === name);
-          return at < 0 || !stored ? undefined : store.getCell(row, at);
-        },
-        cut: (raw) => isTruncated(raw, this.settings.maxCellChars),
-      },
-      this.views[col]?.name,
-    );
+    const { table } = this;
+    const view = this.views[col];
+    const input = this.linkInput(row);
+    if (!table || !view || !input) return [];
+    const links = relatedLinks(input, view.name);
     if (links.length === 0) return [];
     const name = (link: Link): string => (link.schema === table.schema ? link.table : `${link.schema}.${link.table}`);
     const toTable = links.filter((l) => l.direction === 'in').reduce((counts, l) => counts.set(name(l), (counts.get(name(l)) ?? 0) + 1), new Map<string, number>());

@@ -932,6 +932,7 @@
   "These columns are frozen already": "이 열은 이미 고정되어 있습니다",
   "No column is frozen": "고정된 열이 없습니다",
   "Go to the referenced row in {0}": "{0}의 참조된 행으로 이동",
+  "Open the referenced row in {0}": "{0}에서 참조된 행 열기",
   "Rows of {0} that refer to this row": "이 행을 참조하는 {0}의 행",
   "Rows of {0} that refer to this row ({1})": "이 행을 참조하는 {0}의 행({1})",
   "The value is NULL: it refers to no row.": "값이 NULL이므로 참조하는 행이 없습니다.",

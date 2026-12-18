@@ -62,12 +62,32 @@ function link(input: LinkInput, direction: 'out' | 'in', fk: ForeignKeyInfo): Li
   return { ...result, filter: conditions.join(' AND ') };
 }
 
+/** The columns of this table that start a foreign key, with the keys each one belongs to. */
+export function outgoingKeys(foreignKeys: readonly ForeignKeyInfo[], schema: string, table: string): Map<string, ForeignKeyInfo[]> {
+  const byColumn = new Map<string, ForeignKeyInfo[]>();
+  for (const fk of foreignKeys) {
+    if (!same(fk, schema, table)) continue;
+    for (const column of fk.columns) {
+      const keys = byColumn.get(column);
+      if (keys) keys.push(fk);
+      else byColumn.set(column, [fk]);
+    }
+  }
+  return byColumn;
+}
+
+/** The rows a cell in this column refers to, through the foreign keys that start in the column. */
+export function outgoingLinks(input: LinkInput, column: string | undefined): Link[] {
+  if (column === undefined) return [];
+  return input.foreignKeys.filter((fk) => same(fk, input.schema, input.table) && fk.columns.includes(column)).map((fk) => link(input, 'out', fk));
+}
+
 /**
  * What can be followed from a row: the keys that start from the column (`column`, when it is part of one), then the keys that end in
  * the table, for any cell. A table that refers to itself appears on both sides.
  */
 export function relatedLinks(input: LinkInput, column: string | undefined): Link[] {
-  const out = input.foreignKeys.filter((fk) => same({ schema: fk.schema, table: fk.table }, input.schema, input.table) && column !== undefined && fk.columns.includes(column)).map((fk) => link(input, 'out', fk));
+  const out = outgoingLinks(input, column);
   const into = input.foreignKeys.filter((fk) => same({ schema: fk.refSchema, table: fk.refTable }, input.schema, input.table)).map((fk) => link(input, 'in', fk));
   return [...out, ...into];
 }

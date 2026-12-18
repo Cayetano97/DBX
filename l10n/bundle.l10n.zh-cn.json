@@ -932,6 +932,7 @@
   "These columns are frozen already": "这些列已被冻结",
   "No column is frozen": "没有冻结的列",
   "Go to the referenced row in {0}": "转到 {0} 中被引用的行",
+  "Open the referenced row in {0}": "打开 {0} 中引用的行",
   "Rows of {0} that refer to this row": "{0} 中引用此行的行",
   "Rows of {0} that refer to this row ({1})": "{0} 中引用此行的行（{1}）",
   "The value is NULL: it refers to no row.": "值为 NULL：它不引用任何行。",

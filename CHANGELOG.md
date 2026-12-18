@@ -5,6 +5,16 @@ All notable changes to DBX are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Foreign key cells in the table viewer show a link icon and open the referenced row with a click on it (or Ctrl+Click anywhere in the cell); the right-click menu still lists the keys in both directions.
+
+### Fixed
+
+- Following a foreign key to a table that is already open in another tab applies the new filter when that tab is shown again.
+
 ## [0.2.1] - 2026-12-17
 
 ### Added

@@ -932,6 +932,7 @@
   "These columns are frozen already": "Ces colonnes sont déjà figées",
   "No column is frozen": "Aucune colonne n'est figée",
   "Go to the referenced row in {0}": "Aller à la ligne référencée dans {0}",
+  "Open the referenced row in {0}": "Ouvrir la ligne référencée dans {0}",
   "Rows of {0} that refer to this row": "Lignes de {0} qui référencent cette ligne",
   "Rows of {0} that refer to this row ({1})": "Lignes de {0} qui référencent cette ligne ({1})",
   "The value is NULL: it refers to no row.": "La valeur est NULL : elle ne référence aucune ligne.",
