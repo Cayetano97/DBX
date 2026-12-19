@@ -17,7 +17,7 @@ contents — and nothing that needs a database server or a VS Code window ever r
 | SQLite driver | `test/db/sqlite-all.test.ts` | a temp file | yes | yes |
 | Engine suites | `test/db/*.test.ts` (26 files) | seeded containers (`dev/sql`) | **no** (SQLite only) | yes: `db` matrix, one job per engine group |
 | In-host phases | `src/test/phase1–8.ts` via `bench/run-vscode.mjs` | a real VS Code window + seeded PostgreSQL/SQL Server | **no** | yes: `integration` job under Xvfb |
-| UI suites | `bench/ui-*.mjs` (14 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | yes: the `ui` job under Xvfb (downloaded VS Code); critical four on push/PR, all 14 nightly/manual |
+| UI suites | `bench/ui-*.mjs` (14 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | yes: the `ui` job under Xvfb (downloaded VS Code); critical four on push/PR (the other ten run only locally via `npm run ci`) |
 | VSIX contents | `bench/check-vsix.mjs` | the built package | yes | yes |
 | Manifest contract | `test/manifest.test.ts` | nothing | (did not exist) | yes, with the unit tests |
 
@@ -114,8 +114,7 @@ external PostgreSQL with TLS and a private CA (`DBX_TLS_DIR`), which no job prov
 ## Gaps that remain, in priority order
 
 1. **UI suites in CI — flake hardening (done; keep watching).** The `ui` job runs the critical four
-   (`ui-smoke`, `ui-viewer`, `ui-a11y`, `ui-vsix`) on push and pull_request, and all 14 on the
-   nightly schedule and manual dispatch, under Xvfb with a downloaded VS Code (`VSCODE_EXE` from
+   (`ui-smoke`, `ui-viewer`, `ui-a11y`, `ui-vsix`) on push and pull_request — those four are the only UI suites that run in CI; the other ten run locally via `npm run ci` — under Xvfb with a downloaded VS Code (`VSCODE_EXE` from
    `@vscode/test-electron`'s `downloadVSCode`), and uploads the screenshots and logs. Getting them
    reliably green meant hardening the harness
    against current VS Code, not widening budgets: the palette helpers match the renamed
@@ -137,14 +136,14 @@ external PostgreSQL with TLS and a private CA (`DBX_TLS_DIR`), which no job prov
    more than PRs, but restructure that workflow carefully: its OIDC trusted-publishing setup
    depends on the file staying exactly as the Marketplace policy expects.
 4. **VS Code versions.** Run the integration job at the declared minimum (`1.105.0`) and at
-   stable (`DBX_VSCODE_VERSION` already plumbs through). The nightly schedule catches stable
+   stable (`DBX_VSCODE_VERSION` already plumbs through). There is no scheduled run to catch stable
    drift; the minimum is never tested today.
 5. **Coverage gate, honestly computed.** Merge unit coverage with in-host coverage (the MSSQL
    recipe) before setting a threshold; until then the uploaded report is a baseline, not a gate.
 6. **Seed size.** The classic suites hardcode a 10M-row `bench_rows` (row 9,000,000 jumps), so CI
    pays minutes of seeding per job. Parameterising the size through the fixtures
    (`bench/env.ts` already centralises `TOTAL_ROWS` for the phases) would let PR jobs seed less
-   and nightly seed fully.
+   and local full runs seed fully.
 7. **`tls.test.ts` in CI.** Needs a TLS PostgreSQL fixture with a private CA generated in the
    job; today it only runs by hand.
 

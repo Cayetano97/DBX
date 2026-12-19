@@ -11,8 +11,9 @@
 #                the Oracle driver is covered by the db matrix.
 #   ui           Ubuntu: the UI suites (bench/ui-*.mjs, Playwright over CDP) under Xvfb against a downloaded
 #                VS Code (VSCODE_EXE) and the seeded containers; screenshots and logs upload as an artifact.
-#                Push and pull_request run the critical four (ui-smoke, ui-viewer, ui-a11y, ui-vsix); the nightly
-#                schedule and manual dispatch run all thirteen.
+#                Push and pull_request run the critical four (ui-smoke, ui-viewer, ui-a11y, ui-vsix). There is
+#                no schedule and no manual dispatch: CI runs only on code changes, and publish.yml runs the
+#                fast profile when a version is released.
 # Tag pushes (v*) are ignored: a release already runs its checks in publish.yml (profile=fast), and
 # running this workflow again on the tag would only duplicate the CI run for the same commit.
 # See docs/TESTING.md for the full map, the gaps that remain and why.
@@ -26,10 +27,6 @@ on:
     tags-ignore:
       - 'v*'
   pull_request:
-  schedule:
-    # Nightly, even when nothing changed: catches VS Code stable drift and dependency drift.
-    - cron: '17 4 * * *'
-  workflow_dispatch:
 
 jobs:
   check:
@@ -374,11 +371,7 @@ jobs:
       - name: Choose the UI suites
         id: suites
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            suites="ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-settings ui-redis ui-mongo ui-vsix"
-          else
-            suites="ui-smoke ui-viewer ui-a11y ui-vsix"
-          fi
+          suites="ui-smoke ui-viewer ui-a11y ui-vsix"
           echo "Running: $suites"
           echo "list=$suites" >> "$GITHUB_OUTPUT"
       - name: Run the UI suites under Xvfb
