@@ -124,7 +124,7 @@ for (const n of ['1', '2', '2b', '3', '4', '5', '6', '7', '8']) {
     return { ok: result.failed === 0 && result.passed > 0 && !result.fatal, detail: `${result.passed} checks${result.failed ? `, ${result.failed} failed (${result.failures?.[0]?.name ?? '?'})` : ''}${result.fatal ? `, fatal: ${String(result.fatal).slice(0, 120)}` : ''}`, seconds: r.seconds };
   }, true);
 }
-for (const name of ['ui-smoke', 'ui-viewer', 'ui-view', 'ui-edit', 'ui-sql', 'ui-intellisense', 'ui-designer', 'ui-a11y', 'ui-improvements', 'ui-theme', 'ui-redis', 'ui-mongo', 'ui-vsix']) {
+for (const name of ['ui-smoke', 'ui-viewer', 'ui-view', 'ui-edit', 'ui-sql', 'ui-intellisense', 'ui-designer', 'ui-a11y', 'ui-improvements', 'ui-theme', 'ui-settings', 'ui-redis', 'ui-mongo', 'ui-vsix']) {
   step(name, 'full', async () => {
     const r = sh(`node bench/${name}.mjs`, { step: name });
     const t = tally(r.output);

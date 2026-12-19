@@ -375,7 +375,7 @@ jobs:
         id: suites
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            suites="ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-redis ui-mongo ui-vsix"
+            suites="ui-smoke ui-viewer ui-view ui-edit ui-sql ui-intellisense ui-designer ui-a11y ui-improvements ui-theme ui-settings ui-redis ui-mongo ui-vsix"
           else
             suites="ui-smoke ui-viewer ui-a11y ui-vsix"
           fi

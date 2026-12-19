@@ -72,6 +72,7 @@ const configs = [
       'redis-key': 'src/webview/redis/key.ts',
       'redis-console': 'src/webview/redis/console.ts',
       'mongo-coll': 'src/webview/mongo/coll.ts',
+      settings: 'src/webview/settings/main.ts',
     },
   },
 ];

@@ -31,6 +31,9 @@ class McpService implements vscode.Disposable {
   /** The port the server wanted but another process (another window of the editor, usually) already holds. */
   private busy: number | undefined;
   private readonly item: vscode.StatusBarItem;
+  private readonly changed = new vscode.EventEmitter<void>();
+  /** Fired whenever the status bar changes: who shows the server (the settings hub) follows it. */
+  readonly onDidChange = this.changed.event;
 
   constructor(deps: McpDeps) {
     this.deps = deps;
@@ -50,6 +53,17 @@ class McpService implements vscode.Disposable {
 
   get running(): number | undefined {
     return this.server?.port;
+  }
+
+  /** What a settings page needs to show the server: on or off, where, and for whom. Never the token. */
+  status(): McpStatus {
+    return {
+      enabled: enabled(),
+      port: port(),
+      ...(this.server ? { running: this.server.port } : {}),
+      ...(this.busy !== undefined ? { busy: this.busy } : {}),
+      shared: this.allowed().map((c) => ({ id: c.id, name: c.name })),
+    };
   }
 
   async token(): Promise<string> {
@@ -117,9 +131,15 @@ class McpService implements vscode.Disposable {
       this.item.text = '$(warning) MCP · port in use';
       this.item.tooltip = new vscode.MarkdownString(`The MCP server could not start: port ${this.busy} is held by another program, most likely another window of this editor that is already serving it. A client can use that one; or choose another port in \`dbx.mcp.port\`.`);
       this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-      return this.item.show();
+      this.item.show();
+      this.changed.fire();
+      return;
     }
-    if (!this.server) return void this.item.hide();
+    if (!this.server) {
+      this.item.hide();
+      this.changed.fire();
+      return;
+    }
     const n = this.allowed().length;
     this.item.text = `$(plug) MCP${n === 0 ? ' (no connections)' : ` · ${n}`}`;
     this.item.tooltip = new vscode.MarkdownString(
@@ -129,12 +149,22 @@ class McpService implements vscode.Disposable {
     );
     this.item.backgroundColor = n === 0 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     this.item.show();
+    this.changed.fire();
   }
 
   dispose(): void {
     void this.server?.close();
     this.item.dispose();
+    this.changed.dispose();
   }
+}
+
+export interface McpStatus {
+  enabled: boolean;
+  port: number;
+  running?: number;
+  busy?: number;
+  shared: readonly { id: string; name: string }[];
 }
 
 /** Exposed to the integration tests; not a public API. */
@@ -142,6 +172,10 @@ export interface McpApi {
   /** The port the server listens on, or nothing when it is off. */
   running(): number | undefined;
   token(): Promise<string>;
+  /** The server's state for a settings page, without the token. */
+  state(): McpStatus;
+  /** Fired when the state changes (started, stopped, port busy, shared list changed). */
+  onDidChange: vscode.Event<void>;
 }
 
 export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.Disposable[] } {
@@ -252,5 +286,5 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
     deps.store.onDidChange(() => void migrate().then(() => service.refresh())),
     ...commands.map(([id, run]) => vscode.commands.registerCommand(id, run)),
   ];
-  return { api: { running: () => service.running, token: () => service.token() }, disposables };
+  return { api: { running: () => service.running, token: () => service.token(), state: () => service.status(), onDidChange: service.onDidChange }, disposables };
 }

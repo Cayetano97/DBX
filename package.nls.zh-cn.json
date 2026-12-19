@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "选择颜色主题…",
   "command.dbx.theme.mode.title": "选择颜色主题模式…",
   "command.dbx.theme.openFolder.title": "打开自定义主题文件夹",
+  "command.dbx.settings.open.title": "打开设置",
   "command.dbx.table.open.title": "打开表数据",
   "command.dbx.table.goToRow.title": "转到行…",
   "command.dbx.table.filter.title": "筛选行…",

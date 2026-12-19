@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "Выбрать цветовую тему…",
   "command.dbx.theme.mode.title": "Выбрать режим цветовой темы…",
   "command.dbx.theme.openFolder.title": "Открыть папку пользовательских тем",
+  "command.dbx.settings.open.title": "Открыть настройки",
   "command.dbx.table.open.title": "Открыть данные таблицы",
   "command.dbx.table.goToRow.title": "Перейти к строке…",
   "command.dbx.table.filter.title": "Фильтровать строки…",

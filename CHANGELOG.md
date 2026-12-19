@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Foreign key cells in the table viewer show a link icon and open the referenced row with a click on it (or Ctrl+Click anywhere in the cell); the right-click menu still lists the keys in both directions.
+- A settings hub: **DBX: Open Settings** (or the gear in the DBX view heading) opens one page with every setting and the actions that belong with it — connection cards with their safeguards, the theme gallery, the SQL editor, tables, export, the explorer, saved queries, the MCP server's live state and support — searchable, with a User/Workspace switch, immediate saves, and a note wherever a connection overrides a global value. It writes the same dbx.* keys as the native Settings editor. The DBX view heading keeps only Add, Refresh and Settings; the theme, log and diagnostics commands remain in the palette. It adapts from a full-width editor down to a narrow split panel (stacked fields, a horizontal section strip, no sideways scrolling), to short panels and to touch pointers.
 
 ### Fixed
 

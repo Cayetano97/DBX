@@ -33,7 +33,7 @@ test('palette match set escapes regex metacharacters in commands', () => {
 
 test('every UI suite carries the palette matching logic (no stale focusLabel copy)', () => {
   const suites = readdirSync(join(root, 'bench')).filter((n) => /^ui-.*\.mjs$/.test(n));
-  assert.equal(suites.length, 13);
+  assert.equal(suites.length, 14);
   for (const name of suites) {
     const src = read(name);
     assert.ok(src.includes('const wantedPattern'), `${name} is missing the palette match set`);

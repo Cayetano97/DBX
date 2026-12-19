@@ -258,44 +258,11 @@ LIMIT 12;`, { delay: 2 });
   }
   await shot('er');
 
-  // ---- 4. the settings ---------------------------------------------------------------------------------------------------------
-  await palette('Preferences: Open Settings (UI)');
-  await page.waitForTimeout(2500);
-  await page.keyboard.type('@ext:CayetanoLopez.dbx', { delay: 10 });
-  await page.waitForTimeout(2000);
-  await page.locator('.settings-editor .setting-item').first().click({ position: { x: 20, y: 12 } });
-  let landed = false;
-  for (let i = 0; i < 15 && !landed; i++) {
-    const row = page.locator('.settings-editor .setting-item', { hasText: 'Theme Mode' }).first();
-    const box = (await row.count()) ? await row.boundingBox() : null;
-    if (box && box.y > 80 && box.y < 780) { landed = true; break; }
-    await page.keyboard.press('PageDown');
-    await page.waitForTimeout(500);
-  }
-  console.log('THEME VISIBLE:', landed);
+  // ---- 4. the settings hub -------------------------------------------------------------------------------------------------
+  await palette('DBX: Open Settings');
+  const settingsFrame = await frameWith('.st-title');
+  await settingsFrame.locator('.st-nav-item').first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1200);
-  console.log('SETTINGS:', (await page.locator('.settings-editor').innerText()).replace(/\s+/g, ' ').slice(0, 900));
-  await page.locator('.settings-editor').click({ position: { x: 700, y: 60 } });
-  await page.keyboard.press('Control+Shift+P');
-  await page.waitForSelector('.quick-input-widget', { state: 'visible', timeout: 3000 }).catch(() => {});
-  if (!(await page.locator('.quick-input-widget').isVisible().catch(() => false))) {
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+Shift+P');
-    await page.waitForSelector('.quick-input-widget', { state: 'visible' });
-  }
-  await page.keyboard.type('DBX: Select Color Theme');
-  await page.waitForTimeout(800);
-  console.log('PALETTE MATCHES:', JSON.stringify((await page.locator('.quick-input-list .monaco-list-row').allInnerTexts()).slice(0, 5)));
-  for (let i = 0; i < 5; i++) {
-    const focused = await page.locator('.quick-input-list .monaco-list-row.focused').innerText();
-    if (/Select Color Theme/.test(focused) && !/Mode/.test(focused)) break;
-    await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(200);
-  }
-  console.log('CHOSEN:', await page.locator('.quick-input-list .monaco-list-row.focused').innerText());
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(1800);
-  console.log('THEME PICKER:', JSON.stringify(await page.locator('.quick-input-list .monaco-list-row').allInnerTexts()));
   await shot('settings');
 } finally {
   if (!args.keep) closeApp(); else console.log('keep=1: window left open');

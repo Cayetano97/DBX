@@ -17,7 +17,7 @@ contents — and nothing that needs a database server or a VS Code window ever r
 | SQLite driver | `test/db/sqlite-all.test.ts` | a temp file | yes | yes |
 | Engine suites | `test/db/*.test.ts` (26 files) | seeded containers (`dev/sql`) | **no** (SQLite only) | yes: `db` matrix, one job per engine group |
 | In-host phases | `src/test/phase1–8.ts` via `bench/run-vscode.mjs` | a real VS Code window + seeded PostgreSQL/SQL Server | **no** | yes: `integration` job under Xvfb |
-| UI suites | `bench/ui-*.mjs` (13 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | yes: the `ui` job under Xvfb (downloaded VS Code); critical four on push/PR, all 13 nightly/manual |
+| UI suites | `bench/ui-*.mjs` (14 scripts, Playwright over CDP) | a real VS Code window, containers | no, and 4 of them not even in local `ci` | yes: the `ui` job under Xvfb (downloaded VS Code); critical four on push/PR, all 14 nightly/manual |
 | VSIX contents | `bench/check-vsix.mjs` | the built package | yes | yes |
 | Manifest contract | `test/manifest.test.ts` | nothing | (did not exist) | yes, with the unit tests |
 
@@ -114,7 +114,7 @@ external PostgreSQL with TLS and a private CA (`DBX_TLS_DIR`), which no job prov
 ## Gaps that remain, in priority order
 
 1. **UI suites in CI — flake hardening (done; keep watching).** The `ui` job runs the critical four
-   (`ui-smoke`, `ui-viewer`, `ui-a11y`, `ui-vsix`) on push and pull_request, and all 13 on the
+   (`ui-smoke`, `ui-viewer`, `ui-a11y`, `ui-vsix`) on push and pull_request, and all 14 on the
    nightly schedule and manual dispatch, under Xvfb with a downloaded VS Code (`VSCODE_EXE` from
    `@vscode/test-electron`'s `downloadVSCode`), and uploads the screenshots and logs. Getting them
    reliably green meant hardening the harness

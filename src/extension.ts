@@ -29,6 +29,7 @@ import { registerSpike } from './spike/register.ts';
 import { registerSql, type SqlApi } from './sql/index.ts';
 import { registerTableViewer, type TableEditorProvider } from './table/provider.ts';
 import { registerThemeCommands } from './theme/commands.ts';
+import { registerSettingsPanel } from './settings/panel.ts';
 import { ThemeService } from './theme/service.ts';
 
 /** Exposed to the integration tests; not a public API. */
@@ -93,6 +94,20 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   mark('export');
   const mcp = registerMcp({ context, store, manager, log });
   mark('mcp');
+  const settings = registerSettingsPanel({
+    extensionUri: context.extensionUri,
+    store,
+    themes,
+    manager,
+    redisManager,
+    mongoManager,
+    mcp: mcp.api,
+    log,
+    state: context.globalState,
+    globalStorageUri: context.globalStorageUri,
+    version: String((context.extension.packageJSON as { version?: string }).version ?? '0'),
+  });
+  mark('settings');
   const redis = registerRedis({
     store,
     redis: redisManager,
@@ -156,6 +171,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
     ...ddl.disposables,
     ...exporter.disposables,
     ...mcp.disposables,
+    ...settings,
     ...redis.disposables,
     ...mongo.disposables,
     ...registerImport({ manager, store, sql: sql.api, log, schemaChanged }),

@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "Farbdesign auswählen…",
   "command.dbx.theme.mode.title": "Modus des Farbdesigns auswählen…",
   "command.dbx.theme.openFolder.title": "Ordner für benutzerdefinierte Designs öffnen",
+  "command.dbx.settings.open.title": "Einstellungen öffnen",
   "command.dbx.table.open.title": "Tabellendaten öffnen",
   "command.dbx.table.goToRow.title": "Zu Zeile springen…",
   "command.dbx.table.filter.title": "Zeilen filtern…",

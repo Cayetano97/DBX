@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "Sélectionner le thème de couleurs…",
   "command.dbx.theme.mode.title": "Sélectionner le mode du thème de couleurs…",
   "command.dbx.theme.openFolder.title": "Ouvrir le dossier des thèmes personnalisés",
+  "command.dbx.settings.open.title": "Ouvrir les paramètres",
   "command.dbx.table.open.title": "Ouvrir les données de la table",
   "command.dbx.table.goToRow.title": "Aller à la ligne…",
   "command.dbx.table.filter.title": "Filtrer les lignes…",

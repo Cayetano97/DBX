@@ -19,7 +19,7 @@
 
 ![The ER diagram: tables, keys and relations](docs/screenshots/er.png)
 
-![The settings: every DBX option, with the theme picker open](docs/screenshots/settings.png)
+![DBX Settings: connections, appearance, the SQL editor, tables, export, the explorer, saved queries, the MCP server and support in one page](docs/screenshots/settings.png)
 
 ## Features
 
@@ -97,7 +97,7 @@ The wizard's last step, and the settings file, accept these per connection:
 
 ## Settings
 
-The most used ones (every setting is described in **Settings → DBX**):
+Open them all from the gear in the DBX view heading, or with **DBX: Open Settings**: one page with the connections, appearance (with the theme gallery), the SQL editor, tables, export, the explorer, saved queries, the MCP server and support — searchable, with a User/Workspace switch, and a note wherever a connection replaces a global value for itself. The most used ones (every setting is also described in **Settings → DBX**):
 
 | Setting | Default | Purpose |
 |---|---|---|

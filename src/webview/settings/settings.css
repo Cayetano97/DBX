@@ -1,0 +1,711 @@
+/* The settings page: a header (search + scope), a section nav, and one readable column of fields.
+   It sits on the viewer's base styles (../table/table.css) and takes every color from the editor
+   theme (or the DBX theme that is on), so it recolors with everything else. */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* every control's minimum block size: 24px with a mouse (WCAG 2.5.8), finger-sized on touch */
+  --st-target: 24px;
+}
+@media (pointer: coarse) {
+  #app {
+    --st-target: 44px;
+  }
+  .st-switch input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+}
+.st-head {
+  flex: none;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-editor-background);
+}
+.st-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.st-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.3em;
+  font-weight: 600;
+}
+.st-title .codicon {
+  font-size: 1.05em;
+  color: var(--vscode-descriptionForeground);
+}
+.st-scopes {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  overflow: hidden;
+}
+.st-scope {
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 0.92em;
+  padding: 4px 12px;
+  min-block-size: var(--st-target);
+  cursor: pointer;
+}
+.st-scope[aria-checked='true'] {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.st-scope:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.st-scope:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.st-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.st-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 260px;
+  max-width: 460px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  padding: 0 8px;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+}
+.st-search .codicon {
+  color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
+  flex: none;
+}
+.st-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 5px 0;
+  outline: none;
+}
+.st-search:focus-within {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
+.st-status {
+  color: var(--vscode-descriptionForeground);
+  min-height: 16px;
+}
+.st-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+}
+.st-nav {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  min-width: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--vscode-panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.st-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  min-block-size: var(--st-target);
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.st-nav-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.st-nav-item.st-on {
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-toolbar-activeBackground));
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+}
+.st-nav-item:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.st-nav-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-nav-count {
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  border-radius: 8px;
+  padding: 0 6px;
+  flex: none;
+}
+.st-main {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: 8px;
+  /* the content column is the container: fields and cards adapt to the space they actually get
+     (a split editor, a narrow window), not to the whole window */
+  container-type: inline-size;
+  container-name: st-main;
+  min-width: 0;
+  padding: 6px 20px 40px;
+}
+.st-section {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px 0 8px;
+  scroll-margin-top: 8px;
+}
+.st-section-head {
+  margin-bottom: 12px;
+}
+.st-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.st-section-blurb {
+  margin: 3px 0 0;
+  color: var(--vscode-descriptionForeground);
+  max-width: 68ch;
+}
+.st-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+  gap: 8px 20px;
+  padding: 10px 0;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.st-field:first-of-type {
+  border-top: 0;
+}
+.st-field-text {
+  min-width: 0;
+}
+.st-label {
+  font-weight: 600;
+}
+.st-help {
+  margin: 2px 0 0;
+  color: var(--vscode-descriptionForeground);
+  max-width: 62ch;
+  overflow-wrap: break-word;
+}
+.st-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.st-key {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  /* full foreground: descriptionForeground on this background misses 4.5:1 at 11px on some themes */
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+.st-modified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+}
+.st-dot-mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vscode-charts-blue, var(--vscode-button-background));
+  flex: none;
+}
+.st-note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+  /* notes carry paths: let them wrap instead of running past the edge */
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.st-control {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.st-input,
+.st-select {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  font: inherit;
+  padding: 4px 8px;
+  min-height: var(--st-target);
+  min-width: 0;
+  max-width: 100%;
+}
+.st-input:focus-visible,
+.st-select:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
+.st-input:disabled,
+.st-select:disabled {
+  opacity: 0.5;
+}
+.st-input[type='text'] {
+  width: min(240px, 100%);
+}
+.st-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-num {
+  width: min(110px, 100%);
+  text-align: right;
+}
+.st-unit {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+.st-switch {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--st-target);
+  gap: 8px;
+  cursor: pointer;
+  padding: 3px 0;
+}
+.st-switch input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--vscode-button-background);
+  cursor: pointer;
+}
+.st-switch input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+.st-switch input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.st-segments {
+  display: inline-flex;
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  overflow: hidden;
+}
+.st-seg {
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 0.92em;
+  padding: 4px 12px;
+  min-block-size: var(--st-target);
+  min-width: 0;
+  cursor: pointer;
+}
+.st-seg.st-on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.st-seg:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.st-seg:focus-visible,
+.st-input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.st-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--vscode-button-secondaryBorder, transparent);
+  background: var(--vscode-button-secondaryBackground, transparent);
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  font: inherit;
+  font-size: 0.92em;
+  padding: 4px 10px;
+  min-height: var(--st-target);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.st-btn:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground, var(--vscode-list-hoverBackground));
+}
+.st-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.st-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.st-btn.st-primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: transparent;
+}
+.st-btn.st-primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.st-btn.st-danger {
+  /* the label stays in the foreground color (error red fails contrast on some themes); the border and the trash icon carry the warning */
+  border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-panel-border));
+}
+.st-btn.st-danger:hover:not(:disabled) {
+  background: var(--vscode-list-hoverBackground);
+}
+.st-btn.st-reset {
+  padding: 4px 8px;
+}
+.st-reset .codicon {
+  font-size: 13px;
+}
+.st-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--vscode-errorForeground);
+}
+.st-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85em;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 10px;
+  padding: 1px 8px;
+  color: var(--vscode-foreground);
+  background: transparent;
+}
+button.st-chip-link {
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85em;
+  min-block-size: var(--st-target);
+}
+button.st-chip-link:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.st-actions-top {
+  margin-top: 0;
+}
+.st-extra {
+  margin-top: 12px;
+}
+.st-note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.st-note-row.st-stack {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.st-banner {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+.st-banner.st-warn {
+  border-color: var(--vscode-inputValidation-warningBorder, var(--vscode-panel-border));
+}
+.st-banner .codicon {
+  flex: none;
+  margin-top: 1px;
+}
+.st-cards {
+  display: grid;
+  /* min(330px, 100%): a track never wider than the column it sits in, however narrow the panel */
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+.st-card {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  background: var(--vscode-editorWidget-background, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vscode-descriptionForeground);
+  flex: none;
+}
+.st-card-name {
+  margin: 0;
+  font-size: 1.08em;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.st-status-badge {
+  font-size: 0.85em;
+  flex: none;
+  color: var(--vscode-descriptionForeground);
+}
+.st-status-badge.st-connected {
+  color: var(--vscode-charts-green, var(--vscode-testing-iconPassed));
+}
+.st-status-badge.st-connecting {
+  color: var(--vscode-descriptionForeground);
+}
+.st-status-badge.st-error {
+  color: var(--vscode-errorForeground);
+}
+.st-card-meta {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.st-card-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.st-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85em;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 10px;
+  padding: 1px 8px;
+  color: var(--vscode-descriptionForeground);
+}
+.st-badge-on {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: transparent;
+}
+.st-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.st-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.st-theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, transparent);
+  color: var(--vscode-foreground);
+  font: inherit;
+  padding: 12px;
+  cursor: pointer;
+  min-height: 72px;
+}
+.st-theme-card:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.st-theme-card.st-on {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+}
+.st-theme-card:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.st-theme-name {
+  font-weight: 600;
+  font-size: 1em;
+}
+.st-theme-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+.st-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+}
+.st-empty .codicon {
+  font-size: 28px;
+}
+.st-empty-text {
+  color: var(--vscode-descriptionForeground);
+  margin: 4px 0 12px;
+}
+.st-loading {
+  padding: 24px;
+  color: var(--vscode-descriptionForeground);
+}
+@media (max-width: 760px) {
+  .st-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .st-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    /* no visible scrollbar: the fade at the edge says there is more, and every item is a tab stop */
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 94%, transparent);
+    mask-image: linear-gradient(to right, #000 94%, transparent);
+    border-right: 0;
+    border-bottom: 1px solid var(--vscode-panel-border);
+    padding: 6px 8px;
+  }
+  .st-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .st-nav-item {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .st-nav-count {
+    display: none;
+  }
+  .st-field {
+    grid-template-columns: 1fr;
+  }
+  .st-control {
+    justify-content: flex-start;
+  }
+  .st-main {
+    padding: 4px 12px 32px;
+  }
+}
+
+/* Narrow content column (a split editor, a squeezed window): fields stack under their help text
+   instead of squeezing both sides. The media query above is the fallback for engines without
+   container queries; this one follows the column the fields actually live in. */
+@container st-main (max-width: 640px) {
+  .st-field {
+    grid-template-columns: 1fr;
+  }
+  .st-control {
+    justify-content: flex-start;
+  }
+  .st-input[type='text'] {
+    width: 100%;
+  }
+  .st-section {
+    padding-top: 14px;
+  }
+}
+
+/* A short panel spends less height on the header and section titles. */
+@media (max-height: 480px) {
+  .st-head {
+    padding: 8px 12px 6px;
+  }
+  .st-title {
+    font-size: 1.15em;
+  }
+  .st-search-row {
+    margin-top: 6px;
+  }
+  .st-section {
+    padding-top: 12px;
+  }
+}
+
+/* Very wide panels: a little more air, the same readable measure. */
+@media (min-width: 1600px) {
+  .st-main {
+    padding-inline: 32px;
+  }
+  .st-section {
+    max-width: 920px;
+  }
+}

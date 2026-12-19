@@ -218,6 +218,12 @@
         "category": "DBX"
       },
       {
+        "command": "dbx.settings.open",
+        "title": "%command.dbx.settings.open.title%",
+        "category": "DBX",
+        "icon": "$(gear)"
+      },
+      {
         "command": "dbx.table.open",
         "title": "%command.dbx.table.open.title%",
         "category": "DBX",
@@ -891,29 +897,9 @@
           "group": "navigation@2"
         },
         {
-          "command": "dbx.theme.select",
+          "command": "dbx.settings.open",
           "when": "view == dbx.connections",
-          "group": "9_theme@1"
-        },
-        {
-          "command": "dbx.theme.mode",
-          "when": "view == dbx.connections",
-          "group": "9_theme@2"
-        },
-        {
-          "command": "dbx.theme.openFolder",
-          "when": "view == dbx.connections",
-          "group": "9_theme@3"
-        },
-        {
-          "command": "dbx.connection.addFromUrl",
-          "when": "view == dbx.connections",
-          "group": "1_connection@1"
-        },
-        {
-          "command": "dbx.connection.editJson",
-          "when": "view == dbx.connections",
-          "group": "1_connection@2"
+          "group": "navigation@3"
         },
         {
           "command": "dbx.queries.save",
@@ -939,16 +925,6 @@
           "command": "dbx.queries.reveal",
           "when": "view == dbx.queries",
           "group": "1_folder@2"
-        },
-        {
-          "command": "dbx.log.show",
-          "when": "view == dbx.connections",
-          "group": "9_support@1"
-        },
-        {
-          "command": "dbx.diagnostics.copy",
-          "when": "view == dbx.connections",
-          "group": "9_support@2"
         }
       ],
       "view/item/context": [

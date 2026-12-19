@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "配色テーマを選択…",
   "command.dbx.theme.mode.title": "配色テーマのモードを選択…",
   "command.dbx.theme.openFolder.title": "カスタムテーマのフォルダーを開く",
+  "command.dbx.settings.open.title": "設定を開く",
   "command.dbx.table.open.title": "テーブルデータを開く",
   "command.dbx.table.goToRow.title": "行へ移動…",
   "command.dbx.table.filter.title": "行をフィルター…",

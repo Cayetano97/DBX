@@ -27,6 +27,7 @@
   "command.dbx.theme.select.title": "색 테마 선택…",
   "command.dbx.theme.mode.title": "색 테마 모드 선택…",
   "command.dbx.theme.openFolder.title": "사용자 지정 테마 폴더 열기",
+  "command.dbx.settings.open.title": "설정 열기",
   "command.dbx.table.open.title": "테이블 데이터 열기",
   "command.dbx.table.goToRow.title": "행으로 이동…",
   "command.dbx.table.filter.title": "행 필터…",
