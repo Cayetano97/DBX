@@ -23,25 +23,17 @@
 
 ## Features
 
-- **Connections.** Add, edit and remove connections from the DBX view, or paste a connection string. Passwords go to the system keychain, never to settings.
-  Rename with `F2`, duplicate, change a single field without going through every step again, and keep them in groups (folders, which can be nested).
-  Mark a server as Production (or Production, read only), Staging or Development in one step: its label, color and guards go together, and the label shows in the table viewer, the designer and the SQL editor.
-  A connection that fails offers Retry, Re-enter password, Edit and Show Log, and **DBX: Copy Diagnostics** gathers what a bug report needs (with no passwords).
-- **Object explorer.** Schemas, tables, views, functions, procedures and triggers load on demand, with a metadata cache that keeps repeat expansions instant. Pin the tables you use most.
-- **Table viewer and editor.** Rows are read in small windows, so a 10-million-row table opens as fast as a small one.
-  Sort, filter, hide, reorder and freeze columns, jump to a row, and edit cells in place: changes stay pending until you save them
-  in one transaction that refuses to overwrite rows changed by someone else. A table comes back as you left it (widths, columns, sort, filter),
-  and a cell that holds a foreign key shows a link icon that opens the referenced row (or Ctrl+click the cell, or right-click for both directions).
-- **SQL editor.** Run a selection, the statement at the cursor or the whole script, with streaming results, a connection per editor, query history, `:name` parameters and automatic or manual transactions.
-  Sort and filter inside a result, set a query timeout, and get a notification when a long query ends while the window is not in focus.
-- **IntelliSense and formatting.** Completion for tables, columns, functions and keywords, join suggestions from foreign keys, hover information, parameter help and a SQL formatter.
-- **Query plans and charts.** Explain a statement as a costed tree (or run it with Explain Analyze and see real rows and times), and draw any result as bars, lines, area, scatter or pie.
-- **Table designer and DDL.** Script as (CREATE, DROP, SELECT, INSERT, UPDATE, DELETE, EXECUTE), Open Definition with Apply, and a designer that shows the SQL for every change before it runs.
-- **Import and export.** Load CSV, TSV, JSON or JSON Lines into a table (or into a new one), and export data, structure or both as CSV, TSV, JSON, JSON Lines or SQL, from a column to a whole database.
-- **ER diagrams.** Draw the tables of a schema with their keys and the foreign keys between them; save as SVG or copy as Mermaid.
-- **Redis and MongoDB.** Browse keys and collections, view and edit values and documents, and use a console that reads commands as data, with read-only and ask-before-changing guards.
-- **MCP server for AI clients.** Off by default (turn it on with `dbx.mcp.enabled`, and off again to remove it altogether): it lets Claude Code or another MCP client read the catalog and run read-only SELECTs on the connections you choose, behind a token and on 127.0.0.1 only. The connections it may use are remembered by id, so renaming one does not take its access away.
-
+- **Connections.** Add, edit and remove connections, or paste a connection string. Passwords are stored in the system keychain. Connections can be grouped and labeled by environment (Production, Staging, Development).
+- **Object explorer.** Browse schemas, tables, views, functions, procedures and triggers on demand, and pin favorites.
+- **Table viewer and editor.** Open large tables fast, sort, filter and freeze columns, and edit cells in place — changes are saved in one transaction.
+- **SQL editor.** Run selections or whole scripts with streaming results, history, `:name` parameters and transactions.
+- **IntelliSense and formatting.** Completions, hover information and a SQL formatter.
+- **Query plans and charts.** Explain queries and visualize results as charts.
+- **Table designer and DDL.** Design tables visually and preview the SQL before applying it.
+- **Import and export.** Load data from CSV, TSV or JSON, and export data or structure as CSV, TSV, JSON or SQL.
+- **ER diagrams.** Visualize tables, keys and relationships; export as SVG or Mermaid.
+- **Redis and MongoDB.** Browse and edit keys, collections and documents, with a command console.
+- **MCP server for AI clients.** Optional and off by default: lets MCP clients run read-only queries on selected connections.
 
 ## Supported databases
 
