@@ -551,11 +551,6 @@ button.st-chip-link:hover {
   padding: 1px 8px;
   color: var(--vscode-descriptionForeground);
 }
-.st-badge-on {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border-color: transparent;
-}
 .st-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -565,14 +560,13 @@ button.st-chip-link:hover {
 }
 .st-themes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
   margin-bottom: 14px;
 }
 .st-theme-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   text-align: left;
   border: 1px solid var(--vscode-panel-border);
@@ -580,9 +574,9 @@ button.st-chip-link:hover {
   background: var(--vscode-editorWidget-background, transparent);
   color: var(--vscode-foreground);
   font: inherit;
-  padding: 12px;
+  padding: 6px 10px;
   cursor: pointer;
-  min-height: 72px;
+  min-block-size: var(--st-target);
 }
 .st-theme-card:hover {
   background: var(--vscode-list-hoverBackground);
@@ -596,16 +590,18 @@ button.st-chip-link:hover {
   outline-offset: 1px;
 }
 .st-theme-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   font-size: 1em;
 }
-.st-theme-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.85em;
+.st-theme-check {
+  flex: none;
+  display: inline-flex;
+  color: var(--vscode-focusBorder);
 }
 .st-empty {
   display: flex;

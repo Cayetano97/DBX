@@ -519,20 +519,22 @@ class SettingsPage {
       warn.append(icon('warning'), el('span', '', t('A high-contrast editor theme is on, so it wins over every DBX theme. Your choice is kept for the other themes.')));
       host.append(warn);
     }
-    const modesText = (modes: readonly string[]): string => (modes.length >= 2 ? t('Follows the editor theme') : '');
-    const card = (id: string, name: string, sub: string, custom: boolean): HTMLButtonElement => {
+    const card = (id: string, name: string, custom: boolean): HTMLButtonElement => {
       const current = snap.currentTheme === id;
       const b = el('button', `st-theme-card${current ? ' st-on' : ''}`);
       b.type = 'button';
       b.dataset.theme = id;
       b.dataset.focusKey = `theme:${id}`;
       b.setAttribute('aria-pressed', String(current));
-      b.append(el('span', 'st-theme-name', name));
-      const meta = el('span', 'st-theme-meta');
-      meta.append(el('span', '', sub));
-      if (custom) meta.append(el('span', 'st-badge', t('Yours')));
-      if (current) meta.append(el('span', 'st-badge st-badge-on', t('Current')));
-      b.append(meta);
+      const nameEl = el('span', 'st-theme-name', name);
+      nameEl.title = name;
+      b.append(nameEl);
+      if (custom) b.append(el('span', 'st-badge', t('Yours')));
+      if (current) {
+        const check = icon('check');
+        check.classList.add('st-theme-check');
+        b.append(check);
+      }
       // Rebuilding the page destroys and recreates this button under the pointer (and refocuses it):
       // those events must not look like the person leaving and re-entering the card, or the host
       // repaints the saved theme and then this one again and again.
@@ -561,10 +563,10 @@ class SettingsPage {
     const gallery = el('div', 'st-themes');
     gallery.setAttribute('role', 'group');
     gallery.setAttribute('aria-label', t('Color themes'));
-    gallery.append(card('default', t('Editor colors'), t('Follows the editor theme'), false));
+    gallery.append(card('default', t('Editor colors'), false));
     for (const th of snap.themes) {
       if (this.query.trim() !== '' && !this.matches(`${th.name} ${th.modes.join(' ')} theme`)) continue;
-      gallery.append(card(th.id, th.name, modesText(th.modes), th.custom));
+      gallery.append(card(th.id, th.name, th.custom));
     }
     host.append(gallery);
 
