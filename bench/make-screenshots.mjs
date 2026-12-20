@@ -259,12 +259,15 @@ LIMIT 12;`, { delay: 2 });
   await shot('er');
 
   // ---- 4. the settings hub -------------------------------------------------------------------------------------------------
+  // Close the bottom panel so the whole Appearance gallery fits in the settings screenshot.
+  await page.locator('.part.statusbar').click({ position: { x: 700, y: 10 } }).catch(() => {});
+  await page.keyboard.press('Control+J');
+  await page.waitForTimeout(900);
   await palette('DBX: Open Settings');
   const settingsFrame = await frameWith('.st-title');
   await settingsFrame.locator('.st-nav-item').first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1200);
   await settingsFrame.locator('.st-nav-item', { hasText: 'Appearance' }).first().click();
-  await settingsFrame.locator('.st-field[data-key="dbx.language"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(600);
   await page.waitForTimeout(700);
   await shot('settings');

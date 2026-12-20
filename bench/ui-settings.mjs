@@ -305,6 +305,13 @@ try {
   // The appearance gallery applies a theme, and the page recolors with it.
   await nav('Appearance').click();
   await page.waitForTimeout(500);
+  const themeIds = await section('appearance').locator('.st-theme-card').evaluateAll((cards) => cards.map((c) => c.dataset.theme));
+  check('the Matrix and Zenburn themes are gone', !themeIds.includes('matrix') && !themeIds.includes('zenburn'), themeIds.join(', '));
+  const tipButton = section('appearance').locator('.st-tip-button');
+  const tipBubble = section('appearance').locator('.st-tip-bubble');
+  check('custom theme folder has a JSON format tooltip', (await tipButton.count()) === 1 && ((await tipBubble.textContent()) ?? '').includes('"background"') && ((await tipBubble.locator('code').textContent()) ?? '').includes('"theme"'));
+  await tipButton.focus();
+  check('the theme JSON tooltip shows on focus', (await tipBubble.evaluate((el) => getComputedStyle(el).visibility)) === 'visible');
   // Count the theme stylesheets the host sends: picking a theme must paint it once and settle,
   // not flash the old theme and the new one back and forth (which also ate the next click).
   await settingsFrame().then((fr) => fr.evaluate(() => {

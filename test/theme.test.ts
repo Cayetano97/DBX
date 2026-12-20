@@ -43,6 +43,12 @@ test('there are at least fifteen built-in themes, each with its own name and a u
   }
 });
 
+test('the matrix and zenburn are gone', () => {
+  const ids = BUILTIN_THEMES.map((t) => t.id);
+  assert.ok(!ids.includes('matrix'), 'matrix is still built in');
+  assert.ok(!ids.includes('zenburn'), 'zenburn is still built in');
+});
+
 test('no built-in theme needs a colour moved to be readable, in either mode', () => {
   for (const t of BUILTIN_THEMES) {
     for (const mode of MODES) {

@@ -596,8 +596,25 @@ class SettingsPage {
     }
     host.append(gallery);
 
-    const row = el('div', 'st-actions');
+    const row = el('div', 'st-actions st-theme-actions');
     row.append(btn('Open custom themes folder', 'folder-opened', () => post({ type: 'action', action: 'openCustomThemes' })));
+    const example = '{"defs":{"accent":"#4fc1ff"},"theme":{"background":"#1e1e1e","text":"#e6e6e6","primary":"accent"}}';
+    const tipButton = el('button', 'st-tip-button');
+    tipButton.type = 'button';
+    tipButton.setAttribute('aria-label', t('How to write a custom theme'));
+    tipButton.setAttribute('aria-describedby', 'st-theme-json-tip');
+    tipButton.append(icon('info'));
+    const tip = el('span', 'st-tip-bubble');
+    tip.id = 'st-theme-json-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.append(
+      el('strong', 'st-tip-title', t('Custom theme JSON')),
+      el('span', 'st-tip-text', t('Save a .json file in this folder. It needs a "theme" object with at least "background", "text" and "primary" as hex colours (or names from an optional "defs" object); the other colours are filled in automatically.')),
+      el('code', 'st-tip-code', example),
+    );
+    const wrap = el('span', 'st-tip-wrap');
+    wrap.append(tipButton, tip);
+    row.append(wrap);
     host.append(row);
   }
 

@@ -18,6 +18,7 @@ Read only what the task touches; do not duplicate these docs here:
 - Any user-facing change (feature, behavior change, fix) adds an entry to `CHANGELOG.md` under `[Unreleased]` in Keep a Changelog format (`Added`, `Changed`, `Fixed`) in the same change. If it changes commands, settings or visible behavior, keep `README.md` and the relevant `docs/` in sync too.
 - Commands, views and settings must exist in both `package.json` and `src/`; `test/manifest.test.ts` keeps them in sync.
 - New UI string: add it to the English file and every locale — `package.nls.*.json` for manifest strings, `l10n/bundle.l10n.*.json` for code and webviews. `test/i18n.test.ts` enforces parity and placeholders.
+- Every change that adds, changes or removes visible text must be in every language: update the English source and all eight locale files (`package.nls.*.json` for manifest strings, `l10n/bundle.l10n.*.json` for code, webviews, worker errors and tooltips) in the same change. Never leave a language out or add a string only in English.
 - Do not bump the version in `package.json`, create tags or publish releases except as part of a release following `docs/RELEASING.md`.
 - Never edit or commit `dist/` or `*.vsix`; `npm run package` builds the VSIX. `bench/check-vsix.mjs` enforces an 1800 KB budget (the package already sits near it), so check size before adding dependencies or bundles.
 - Commit messages: short and imperative with a conventional prefix (`fix:`, `feat:`, `chore:`). No AI attribution or `Co-Authored-By`.
