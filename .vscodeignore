@@ -27,6 +27,8 @@
 !dist/webview/mongo-coll.css
 !dist/webview/er-viewer.js
 !dist/webview/er-viewer.css
+!dist/webview/settings.js
+!dist/webview/settings.css
 !dist/webview/codicon.css
 !dist/webview/codicon.ttf
 !media/**

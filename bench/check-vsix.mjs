@@ -61,7 +61,7 @@ const needed = [
   'extension/dist/mongo.js',
   'extension/dist/intellisense.js',
   // the pages
-  ...['table-viewer', 'results-viewer', 'designer', 'export', 'redis-key', 'redis-console', 'mongo-coll'].flatMap((page) => [`extension/dist/webview/${page}.js`, `extension/dist/webview/${page}.css`]),
+  ...['table-viewer', 'results-viewer', 'designer', 'export', 'plan-viewer', 'redis-key', 'redis-console', 'mongo-coll', 'er-viewer', 'settings'].flatMap((page) => [`extension/dist/webview/${page}.js`, `extension/dist/webview/${page}.css`]),
   'extension/dist/webview/codicon.css',
   'extension/dist/webview/codicon.ttf',
 ];
