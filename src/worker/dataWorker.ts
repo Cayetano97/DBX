@@ -4,7 +4,8 @@ import type { DbConnection, QuerySession, TableSession } from './engine.ts';
 import { encodeRowsNode } from './encode.ts';
 import { classifyError } from './errors.ts';
 import type { CallName, Calls, EngineKind, WorkerEvent, WorkerRequest, WorkerResponse } from './protocol.ts';
-import { dataWorkerFile } from './exportThreads.ts';
+import { dataWorkerFile, setExportLanguage } from './exportThreads.ts';
+import { setSqliteLanguage } from './sqliteHandle.ts';
 import { QueryRecorder } from './results.ts';
 
 const l10n = (workerData as { l10n?: Record<string, unknown> } | undefined)?.l10n;
@@ -263,7 +264,16 @@ function reply(response: WorkerResponse, transfer: ArrayBuffer[] = []): void {
   port.postMessage(response, transfer);
 }
 
-port.on('message', (req: WorkerRequest) => {
+port.on('message', (message: unknown) => {
+  const control = message as { type?: unknown; l10n?: Record<string, unknown> };
+  if (control.type === '__language') {
+    setTranslator(bundleTranslator(control.l10n));
+    setBundle(control.l10n);
+    setSqliteLanguage(control.l10n);
+    setExportLanguage(control.l10n);
+    return;
+  }
+  const req = message as WorkerRequest;
   (handlers[req.type] as (params: unknown) => Promise<unknown>)(req)
     .then((result) => {
       const buffer = (result as { buffer?: unknown }).buffer;

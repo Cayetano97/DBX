@@ -263,6 +263,10 @@ LIMIT 12;`, { delay: 2 });
   const settingsFrame = await frameWith('.st-title');
   await settingsFrame.locator('.st-nav-item').first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1200);
+  await settingsFrame.locator('.st-nav-item', { hasText: 'Appearance' }).first().click();
+  await settingsFrame.locator('.st-field[data-key="dbx.language"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(600);
+  await page.waitForTimeout(700);
   await shot('settings');
 } finally {
   if (!args.keep) closeApp(); else console.log('keep=1: window left open');

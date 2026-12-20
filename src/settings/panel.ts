@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The settings hub's host side: one editor tab ("DBX Settings") that shows every DBX setting and the
 // actions that belong with it. It owns no settings of its own — it reads and writes the same
 // `dbx.*` configuration the native Settings editor and `settings.json` use, so nothing here can
@@ -53,7 +54,7 @@ function sqlCard(p: ConnectionProfile, connected: string): ConnectionCard {
   for (const [setting, prop] of Object.entries(CONNECTION_OVERRIDES)) {
     void setting;
     const has = prop === 'transactions' ? p.transactions !== undefined : p.limits?.[prop as keyof NonNullable<ConnectionProfile['limits']>] !== undefined;
-    if (has) overrides.push(vscode.l10n.t(OVERRIDE_WORDS[prop] ?? prop));
+    if (has) overrides.push(tr(OVERRIDE_WORDS[prop] ?? prop));
   }
   return {
     id: p.id,
@@ -89,7 +90,7 @@ class SettingsPanel implements vscode.Disposable {
     this.deps = deps;
     this.done = done;
     const root = vscode.Uri.joinPath(deps.extensionUri, 'dist', 'webview');
-    this.panel = vscode.window.createWebviewPanel(SETTINGS_VIEW_TYPE, 'DBX Settings', vscode.ViewColumn.Active, {
+    this.panel = vscode.window.createWebviewPanel(SETTINGS_VIEW_TYPE, tr('DBX Settings'), vscode.ViewColumn.Active, {
       enableScripts: true,
       localResourceRoots: [root],
       retainContextWhenHidden: true,
@@ -100,6 +101,7 @@ class SettingsPanel implements vscode.Disposable {
       this.panel.onDidDispose(() => this.dispose()),
       this.panel.webview.onDidReceiveMessage((m: FromWebview) => void this.handle(m)),
       vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('dbx.language')) this.panel.title = tr('DBX Settings');
         if (e.affectsConfiguration('dbx') || e.affectsConfiguration('files.autoSave')) this.refresh();
       }),
       deps.store.onDidChange(() => this.refresh()),
@@ -150,6 +152,7 @@ class SettingsPanel implements vscode.Disposable {
     switch (message.type) {
       case 'ready':
         this.ready = true;
+        this.panel.title = tr('DBX Settings');
         await this.sendSnapshot(true);
         return;
       case 'set':
@@ -174,14 +177,14 @@ class SettingsPanel implements vscode.Disposable {
 
   private async setValue(key: string, value: unknown, target: SettingsTarget): Promise<void> {
     const def = SETTING_BY_KEY.get(key);
-    if (!def) return void this.post({ type: 'error', key, message: vscode.l10n.t('Unknown setting {0}', key) });
+    if (!def) return void this.post({ type: 'error', key, message: tr('Unknown setting {0}', key) });
     const problem = validateSettingValue(def, value);
     if (problem) return void this.post({ type: 'error', key, message: problem });
     if (target === 'workspace' && (def.appOnly === true || def.globalOnly === true)) {
-      return void this.post({ type: 'error', key, message: vscode.l10n.t('This setting can only be set in your user settings') });
+      return void this.post({ type: 'error', key, message: tr('This setting can only be set in your user settings') });
     }
     if (target === 'workspace' && !vscode.workspace.workspaceFolders?.length) {
-      return void this.post({ type: 'error', key, message: vscode.l10n.t('Open a folder to use workspace settings') });
+      return void this.post({ type: 'error', key, message: tr('Open a folder to use workspace settings') });
     }
     try {
       if (def.key === 'dbx.theme') {
@@ -190,7 +193,7 @@ class SettingsPanel implements vscode.Disposable {
       } else {
         await vscode.workspace.getConfiguration('dbx').update(this.tail(key), value, target === 'global' ? vscode.ConfigurationTarget.Global : vscode.ConfigurationTarget.Workspace);
       }
-      this.post({ type: 'notice', message: vscode.l10n.t('Saved') });
+      this.post({ type: 'notice', message: tr('Saved') });
       await this.sendSnapshot(false);
     } catch (err) {
       this.post({ type: 'error', key, message: err instanceof Error ? err.message : String(err) });
@@ -207,7 +210,7 @@ class SettingsPanel implements vscode.Disposable {
       } else {
         await vscode.workspace.getConfiguration('dbx').update(this.tail(key), undefined, target === 'global' ? vscode.ConfigurationTarget.Global : vscode.ConfigurationTarget.Workspace);
       }
-      this.post({ type: 'notice', message: vscode.l10n.t('Restored the default') });
+      this.post({ type: 'notice', message: tr('Restored the default') });
       await this.sendSnapshot(false);
     } catch (err) {
       this.post({ type: 'error', key, message: err instanceof Error ? err.message : String(err) });
@@ -243,7 +246,7 @@ class SettingsPanel implements vscode.Disposable {
         case 'resetExportChoices':
           await this.deps.state.update(EXPORT_CHOICES_KEY, undefined);
           await this.deps.state.update(EXPORT_FOLDER_KEY, undefined);
-          this.post({ type: 'notice', message: vscode.l10n.t('Export choices forgotten: the next export starts from the settings') });
+          this.post({ type: 'notice', message: tr('Export choices forgotten: the next export starts from the settings') });
           await this.sendSnapshot(false);
           break;
         case 'mcpChooseConnections': await exec('dbx.mcp.chooseConnections'); break;
@@ -311,12 +314,12 @@ class SettingsPanel implements vscode.Disposable {
       })),
       ...store.listMongo().map((p): ConnectionCard => ({
         id: p.id, kind: 'mongo', name: p.name, engine: 'MongoDB',
-        endpoint: p.host, database: p.database || vscode.l10n.t('All databases'), status: this.deps.mongoManager.state(p.id).kind,
+        endpoint: p.host, database: p.database || tr('All databases'), status: this.deps.mongoManager.state(p.id).kind,
         ...(p.environment ? { environment: p.environment } : {}), ...(p.color ? { color: p.color } : {}),
         ...(p.readOnly ? { readOnly: true } : {}), ...(p.confirmWrites ? { confirmWrites: true } : {}),
         ...(p.ssh ? { ssh: true } : {}), ...(p.ssl && p.ssl !== 'disable' ? { tls: true } : {}),
         ...(p.group ? { group: p.group } : {}),
-        overrides: p.pageSize !== undefined ? [vscode.l10n.t('page size')] : [],
+        overrides: p.pageSize !== undefined ? [tr('page size')] : [],
       })),
     ];
     const themeEntries = await themes.list();

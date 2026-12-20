@@ -1,4 +1,11 @@
 import { getBundle, tr } from '../shared/translate.ts';
+
+const activeThreads = new Set<Worker>();
+
+/** Hands a new language bundle to every open export worker thread. */
+export function setExportLanguage(bundle: Record<string, unknown> | undefined): void {
+  for (const worker of activeThreads) worker.postMessage({ type: '__language', l10n: bundle });
+}
 // Tables written side by side on more than one core. What decodes a row (a driver's own code, or the CSV writer) runs on one thread, so tables
 // read on one thread take turns however many connections there are. A thread here is another copy of the data worker (the file that is
 // running now): it is sent the connection and then one table at a time as an `exportJob` of its own, and tells how far it has got.
@@ -37,6 +44,8 @@ export class ExportThread {
     this.config = threads.config;
     const l10n = getBundle();
     this.worker = new Worker(threads.file, { env: { ...process.env, NODE_NO_WARNINGS: '1' }, ...(l10n ? { workerData: { l10n } } : {}) });
+    activeThreads.add(this.worker);
+    this.worker.on('exit', () => activeThreads.delete(this.worker));
     this.worker.unref();
     this.worker.on('message', (m: WorkerResponse | WorkerEvent) => {
       if ('event' in m) {
@@ -84,6 +93,7 @@ export class ExportThread {
 
   async close(): Promise<void> {
     if (this.connected) await this.call('disconnect', { conn: 'export' }).catch(() => undefined);
+    activeThreads.delete(this.worker);
     await this.worker.terminate();
   }
 }

@@ -1255,6 +1255,36 @@
     "configuration": {
       "title": "DBX",
       "properties": {
+        "dbx.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "de",
+            "es",
+            "fr",
+            "it",
+            "ja",
+            "ko",
+            "ru",
+            "zh-cn"
+          ],
+          "enumDescriptions": [
+            "%config.dbx.language.auto%",
+            "%config.dbx.language.en%",
+            "%config.dbx.language.de%",
+            "%config.dbx.language.es%",
+            "%config.dbx.language.fr%",
+            "%config.dbx.language.it%",
+            "%config.dbx.language.ja%",
+            "%config.dbx.language.ko%",
+            "%config.dbx.language.ru%",
+            "%config.dbx.language.zh-cn%"
+          ],
+          "default": "auto",
+          "scope": "application",
+          "markdownDescription": "%config.dbx.language.md%"
+        },
         "dbx.connections": {
           "type": "array",
           "default": [],

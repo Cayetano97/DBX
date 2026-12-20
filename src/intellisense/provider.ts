@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // IntelliSense in VS Code: completion, hover and parameter help for SQL editors that are bound to a DBX connection. The
 // providers are thin: they cut the text around the cursor, ask the pure layer (`analyze`, `complete`, `hoverAt`,
 // `signatureAt`) and turn the answer into VS Code objects. A document that is not ours gets `undefined` at once, so the
@@ -171,12 +172,12 @@ export class SqlIntellisense implements vscode.CompletionItemProvider, vscode.Ho
   private item(c: Candidate): vscode.CompletionItem {
     let item = this.items.get(c);
     if (!item) {
-      item = new vscode.CompletionItem({ label: c.label, description: c.description === undefined ? undefined : vscode.l10n.t(c.description) }, KINDS[c.kind]);
+      item = new vscode.CompletionItem({ label: c.label, description: c.description === undefined ? undefined : tr(c.description) }, KINDS[c.kind]);
       if (c.insert !== undefined) item.insertText = c.snippet ? new vscode.SnippetString(c.insert) : c.insert;
       item.detail = c.detail;
       item.sortText = sortKey(c);
-      if (c.retrigger) item.command = { command: 'editor.action.triggerSuggest', title: vscode.l10n.t('Suggest') };
-      else if (c.hints) item.command = { command: 'editor.action.triggerParameterHints', title: vscode.l10n.t('Parameter hints') };
+      if (c.retrigger) item.command = { command: 'editor.action.triggerSuggest', title: tr('Suggest') };
+      else if (c.hints) item.command = { command: 'editor.action.triggerParameterHints', title: tr('Parameter hints') };
       this.items.set(c, item);
     }
     return item;
@@ -186,7 +187,7 @@ export class SqlIntellisense implements vscode.CompletionItemProvider, vscode.Ho
   private ranged(c: Candidate, range: vscode.Range, quote: '"' | '[' | '`' | ''): vscode.CompletionItem[] {
     const named = c.kind === 'table' || c.kind === 'view' || c.kind === 'column' || c.kind === 'schema' || c.kind === 'cte' || c.kind === 'alias';
     if (quote !== '' && (!named || c.label.includes('.'))) return [];
-    const item = new vscode.CompletionItem({ label: c.label, description: c.description === undefined ? undefined : vscode.l10n.t(c.description) }, KINDS[c.kind]);
+    const item = new vscode.CompletionItem({ label: c.label, description: c.description === undefined ? undefined : tr(c.description) }, KINDS[c.kind]);
     let text = c.insert ?? c.label;
     if (quote !== '') text = quote === '"' ? `"${c.label.replaceAll('"', '""')}"` : quote === '`' ? `\`${c.label.replaceAll('`', '``')}\`` :`[${c.label.replaceAll(']', ']]')}]`;
     if (quote !== '' && c.kind === 'schema') text += '.';
@@ -195,8 +196,8 @@ export class SqlIntellisense implements vscode.CompletionItemProvider, vscode.Ho
     item.range = range;
     item.detail = c.detail;
     item.sortText = sortKey(c);
-    if (c.retrigger) item.command = { command: 'editor.action.triggerSuggest', title: vscode.l10n.t('Suggest') };
-    else if (c.hints) item.command = { command: 'editor.action.triggerParameterHints', title: vscode.l10n.t('Parameter hints') };
+    if (c.retrigger) item.command = { command: 'editor.action.triggerSuggest', title: tr('Suggest') };
+    else if (c.hints) item.command = { command: 'editor.action.triggerParameterHints', title: tr('Parameter hints') };
     return [item];
   }
 

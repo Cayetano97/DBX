@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import * as vscode from 'vscode';
 import type { PickItem, Prompter, StepInfo, StepResult } from './wizard.ts';
 
@@ -11,26 +12,26 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
   ): Promise<StepResult<string>> {
     return new Promise((resolve) => {
       const input = vscode.window.createInputBox();
-      input.title = info.title.split(' · ').map((part) => vscode.l10n.t(part)).join(' · ');
+      input.title = info.title.split(' · ').map((part) => tr(part)).join(' · ');
       input.step = info.step;
       input.totalSteps = info.totalSteps;
-      const prompt = vscode.l10n.t(options.prompt);
-      input.prompt = options.note === undefined ? prompt : `${prompt} (${vscode.l10n.t(options.note)})`;
+      const prompt = tr(options.prompt);
+      input.prompt = options.note === undefined ? prompt : `${prompt} (${tr(options.note)})`;
       input.value = options.value;
-      input.placeholder = options.placeholder === undefined ? undefined : vscode.l10n.t(options.placeholder);
+      input.placeholder = options.placeholder === undefined ? undefined : tr(options.placeholder);
       input.password = options.password ?? false;
       input.ignoreFocusOut = true;
       input.buttons = info.step > 1 ? [vscode.QuickInputButtons.Back] : [];
       const validate = options.validate ?? (() => undefined);
       const problem = (value: string): string | undefined => {
         const said = validate(value);
-        return said === undefined ? undefined : vscode.l10n.t(said);
+        return said === undefined ? undefined : tr(said);
       };
       input.validationMessage = problem(input.value);
       input.onDidChangeValue((value) => { input.validationMessage = problem(value); });
       input.onDidAccept(() => {
         const problem = validate(input.value);
-        if (problem) input.validationMessage = vscode.l10n.t(problem);
+        if (problem) input.validationMessage = tr(problem);
         else resolve({ value: input.value });
       });
       input.onDidTriggerButton(() => resolve({ back: true }));
@@ -42,14 +43,14 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
   pick<T extends string>(info: StepInfo, options: { placeholder: string; items: PickItem<T>[]; active?: T }): Promise<StepResult<T>> {
     return new Promise((resolve) => {
       const input = vscode.window.createQuickPick<vscode.QuickPickItem & { value: T }>();
-      input.title = info.title.split(' · ').map((part) => vscode.l10n.t(part)).join(' · ');
+      input.title = info.title.split(' · ').map((part) => tr(part)).join(' · ');
       input.step = info.step;
       input.totalSteps = info.totalSteps;
-      input.placeholder = vscode.l10n.t(options.placeholder);
+      input.placeholder = tr(options.placeholder);
       input.ignoreFocusOut = true;
       input.items = options.items.map((item) => ({
-        label: vscode.l10n.t(item.label),
-        description: item.description === undefined ? undefined : vscode.l10n.t(item.description),
+        label: tr(item.label),
+        description: item.description === undefined ? undefined : tr(item.description),
         value: item.value,
       }));
       input.activeItems = input.items.filter((item) => item.value === options.active);

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The results view: a webview in the bottom panel that shows the run of the SQL editor you are in. The run itself (its
 // events, its rows in the worker) belongs to the editor's session; this only draws it, and the page can be thrown away
 // and rebuilt at any time (the panel was hidden) because it is given the whole picture again when it asks.
@@ -60,7 +61,7 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
     view.onDidDispose(() => {
       if (this.view === view) this.view = undefined;
       this.pageReady = false;
-      for (const waiter of this.tests.values()) waiter.reject(new Error(vscode.l10n.t('The results view was closed')));
+      for (const waiter of this.tests.values()) waiter.reject(new Error(tr('The results view was closed')));
       this.tests.clear();
     });
   }
@@ -100,7 +101,7 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
   async whenReady(timeoutMs = 20_000): Promise<void> {
     const started = Date.now();
     while (!this.pageReady) {
-      if (Date.now() - started > timeoutMs) throw new Error(vscode.l10n.t('The results view did not come up'));
+      if (Date.now() - started > timeoutMs) throw new Error(tr('The results view did not come up'));
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   }
@@ -182,21 +183,21 @@ export class ResultsView implements vscode.WebviewViewProvider, ResultsSink {
   /** Writes a chart image where the person says. */
   private async saveImage(kind: 'svg' | 'png', data: string, name: string): Promise<void> {
     const folder = this.shown ? (vscode.workspace.getWorkspaceFolder(this.shown.uri)?.uri ?? vscode.Uri.file(path.dirname(this.shown.uri.fsPath))) : undefined;
-    const target = await vscode.window.showSaveDialog({ title: vscode.l10n.t('Save the chart'), defaultUri: folder ? vscode.Uri.joinPath(folder, name) : undefined, filters: kind === 'svg' ? { [vscode.l10n.t('SVG image')]: ['svg'] } : { [vscode.l10n.t('PNG image')]: ['png'] } });
+    const target = await vscode.window.showSaveDialog({ title: tr('Save the chart'), defaultUri: folder ? vscode.Uri.joinPath(folder, name) : undefined, filters: kind === 'svg' ? { [tr('SVG image')]: ['svg'] } : { [tr('PNG image')]: ['png'] } });
     if (!target) return;
     try {
       await vscode.workspace.fs.writeFile(target, kind === 'svg' ? Buffer.from(data, 'utf8') : Buffer.from(data, 'base64'));
-      const answer = await showInfo(vscode.l10n.t('Saved {0}.', path.basename(target.fsPath)), 'Open');
+      const answer = await showInfo(tr('Saved {0}.', path.basename(target.fsPath)), 'Open');
       if (answer === 'Open') await vscode.commands.executeCommand('vscode.open', target);
     } catch (err) {
-      void showError(vscode.l10n.t('Could not save the image: {0}', err instanceof Error ? err.message : String(err)));
+      void showError(tr('Could not save the image: {0}', err instanceof Error ? err.message : String(err)));
     }
   }
 
   private async call(m: ResultsCallMessage): Promise<void> {
     const session = this.shown;
     try {
-      if (!session || session.queryId === undefined || session.run?.id !== m.run) throw new Error(vscode.l10n.t('These results are no longer available.'));
+      if (!session || session.queryId === undefined || session.run?.id !== m.run) throw new Error(tr('These results are no longer available.'));
       const { manager } = this.deps;
       let result: unknown;
       switch (m.call) {

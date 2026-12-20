@@ -218,12 +218,10 @@ class SettingsPage {
     const navScroll = this.nav.scrollLeft;
     this.nav.textContent = '';
     for (const section of snap.sections) {
-      const count = snap.fields.filter((f) => f.section === section.id).length + (section.id === 'connections' ? snap.connections.length : 0);
       const b = el('button', `st-nav-item${section.id === this.active ? ' st-on' : ''}`);
       b.type = 'button';
       b.setAttribute('aria-current', section.id === this.active ? 'true' : 'false');
       b.append(icon(section.icon), el('span', 'st-nav-label', t(section.label)));
-      if (count > 0) b.append(el('span', 'st-nav-count', String(count)));
       b.addEventListener('click', () => {
         this.active = section.id;
         if (this.query) {

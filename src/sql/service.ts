@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Running SQL from an editor: which text, on which connection, with the results going to the results view, the run into
 // the history and a failure marked in the text. One session per editor; its connection to the database is its own, so
 // what it SETs and the transaction it is in last from one run to the next.
@@ -171,7 +172,7 @@ export class QueryService implements vscode.Disposable {
     if (profile.readOnly) {
       const refused = pieces.find((p) => !isReadOnlyStatement(p.text));
       if (refused) {
-        void showError(vscode.l10n.t('{0} is read only: only queries can run on it. Refused: {1}', labelOf(profile), refused.text.trim().replace(/\s+/g, ' ').slice(0, 120)));
+        void showError(tr('{0} is read only: only queries can run on it. Refused: {1}', labelOf(profile), refused.text.trim().replace(/\s+/g, ' ').slice(0, 120)));
         return session;
       }
     }
@@ -180,8 +181,8 @@ export class QueryService implements vscode.Disposable {
       const writes = pieces.filter((p) => !isReadOnlyStatement(p.text));
       if (writes.length > 0) {
         const shown = writes.slice(0, 3).map((p) => p.text.trim().replace(/\s+/g, ' ').slice(0, 120));
-        const detail = `${shown.join('\n')}${writes.length > 3 ? '\n' + vscode.l10n.t('… and {0} more', writes.length - 3) : ''}`;
-        if (!(await confirmWrite(profile, writes.length === 1 ? vscode.l10n.t('Run a statement that can change data or structure') : vscode.l10n.t('Run {0} statements that can change data or structure', writes.length), detail))) return session;
+        const detail = `${shown.join('\n')}${writes.length > 3 ? '\n' + tr('… and {0} more', writes.length - 3) : ''}`;
+        if (!(await confirmWrite(profile, writes.length === 1 ? tr('Run a statement that can change data or structure') : tr('Run {0} statements that can change data or structure', writes.length), detail))) return session;
       }
     }
     session.running = true;
@@ -229,7 +230,7 @@ export class QueryService implements vscode.Disposable {
       const event: QueryEvent = {
         kind: 'message',
         statement: Math.max(0, run.statements.length - 1),
-        text: vscode.l10n.t('Stopped: the query ran for more than {0} seconds, the limit of this connection (dbx.sql.timeoutSeconds, or "queryTimeoutSeconds" in its limits).', seconds),
+        text: tr('Stopped: the query ran for more than {0} seconds, the limit of this connection (dbx.sql.timeoutSeconds, or "queryTimeoutSeconds" in its limits).', seconds),
         severity: 'error',
       };
       applyEvent(run, event);
@@ -259,10 +260,10 @@ export class QueryService implements vscode.Disposable {
     const time = formatDuration(summary.ms);
     const text =
       summary.status === 'done'
-        ? vscode.l10n.t('The query on {0} finished after {1}.', profile.name, time)
+        ? tr('The query on {0} finished after {1}.', profile.name, time)
         : summary.status === 'failed'
-          ? vscode.l10n.t('The query on {0} failed after {1}.', profile.name, time)
-          : vscode.l10n.t('The query on {0} was stopped after {1}.', profile.name, time);
+          ? tr('The query on {0} failed after {1}.', profile.name, time)
+          : tr('The query on {0} was stopped after {1}.', profile.name, time);
     void (async () => {
       const answer = await (summary.status === 'failed' ? showWarning : showInfo)(text, 'Show Results');
       if (answer !== 'Show Results') return;
@@ -282,8 +283,8 @@ export class QueryService implements vscode.Disposable {
     const values = new Map<string, string>();
     for (const [index, name] of names.entries()) {
       const value = await showInput({
-        title: vscode.l10n.t('Parameters of this query ({0} of {1})', index + 1, names.length),
-        prompt: vscode.l10n.t('Value of {0}{1}. Numbers, null and true/false are used as they are, anything else as text; start with = to write SQL (=now()).', marker, name),
+        title: tr('Parameters of this query ({0} of {1})', index + 1, names.length),
+        prompt: tr('Value of {0}{1}. Numbers, null and true/false are used as they are, anything else as text; start with = to write SQL (=now()).', marker, name),
         value: session.paramValues.get(name) ?? '',
         ignoreFocusOut: true,
       });

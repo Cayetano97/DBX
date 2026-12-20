@@ -31,7 +31,7 @@ import { registerTableViewer, type TableEditorProvider } from './table/provider.
 import { registerThemeCommands } from './theme/commands.ts';
 import { registerSettingsPanel } from './settings/panel.ts';
 import { ThemeService } from './theme/service.ts';
-import { setTranslator } from './shared/translate.ts';
+import { applyLanguage } from './core/language.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface ExtensionApi {
@@ -59,9 +59,10 @@ markEvaluated();
 
 export function activate(context: vscode.ExtensionContext): ExtensionApi | undefined {
   markActivateStart();
+  const initialLanguage = applyLanguage(context.extensionPath);
   const log = vscode.window.createOutputChannel('DBX', { log: true });
   const store = new ConnectionStore(context.secrets, log);
-  const worker = new WorkerClient(path.join(context.extensionPath, 'dist', 'dataWorker.js'), (reason) => manager.workerExited(reason), path.join(context.globalStorageUri.fsPath, 'compile-cache'), vscode.l10n.bundle as Record<string, unknown> | undefined);
+  const worker = new WorkerClient(path.join(context.extensionPath, 'dist', 'dataWorker.js'), (reason) => manager.workerExited(reason), path.join(context.globalStorageUri.fsPath, 'compile-cache'), initialLanguage.bundle);
   const manager = new ConnectionManager(store, worker, log, { hostKeys: new HostKeyTrust(context.globalState), file: path.join(context.extensionPath, 'dist', 'ssh.js') });
   const metadata = new MetadataStore(manager, { ttlMs: cacheMs(), onRefreshed: (ref) => explorer.refreshConnection(ref.conn) });
   mark('worker and manager');
@@ -156,6 +157,13 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
         for (const profile of store.list()) metadata.invalidate(profile.id);
         explorer.refresh();
       }
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration('dbx.language')) return;
+      const active = applyLanguage(context.extensionPath);
+      worker.setLanguage(active.bundle);
+      themes.refreshPages();
+      explorer.refresh();
     }),
     ...registerExplorerCommands({ store, manager, metadata, pins, explorer, redis: redis.handlers, mongo: mongo.handlers, selected: () => view.selection }),
     // F2 renames a connection or a folder, and only those

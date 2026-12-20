@@ -8,7 +8,8 @@ import type { CallName } from '../src/worker/protocol.ts';
 
 // A worker that plays the other side of the calls the tests make: it answers, fails, reports and exits on demand.
 const script = `
-const { parentPort, threadId } = require('node:worker_threads');
+const { parentPort, threadId, workerData } = require('node:worker_threads');
+let bundle = workerData && workerData.l10n;
 parentPort.on('message', (message) => {
   switch (message.type) {
     case 'echo':
@@ -27,17 +28,23 @@ parentPort.on('message', (message) => {
     case 'crash':
       process.exit(7);
       break;
+    case '__language':
+      bundle = message.l10n;
+      break;
+    case 'lang':
+      parentPort.postMessage({ id: message.id, ok: true, result: bundle ? bundle['Hello {0}'] : null });
+      break;
     // anything else is left unanswered, as a query that is still running
   }
 });
 `;
 
-async function withClient<T>(use: (client: WorkerClient, exits: string[]) => Promise<T>): Promise<T> {
+async function withClient<T>(use: (client: WorkerClient, exits: string[]) => Promise<T>, bundle?: Record<string, unknown>): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), 'dbx-worker-'));
   const workerPath = join(dir, 'worker.cjs');
   await writeFile(workerPath, script);
   const exits: string[] = [];
-  const client = new WorkerClient(workerPath, (reason) => exits.push(reason));
+  const client = new WorkerClient(workerPath, (reason) => exits.push(reason), undefined, bundle);
   try {
     return await use(client, exits);
   } finally {
@@ -119,4 +126,14 @@ test('dispose rejects what is pending and stops the worker', async () => {
     await client.dispose();
     await rejected;
   });
+});
+
+test('the language bundle reaches the worker and setLanguage updates a running one', async () => {
+  await withClient(async (client) => {
+    assert.equal(await call<string | null>(client, 'lang'), 'Hola {0}');
+    client.setLanguage({ 'Hello {0}': 'Hallo {0}' });
+    assert.equal(await call<string | null>(client, 'lang'), 'Hallo {0}');
+    client.setLanguage(undefined);
+    assert.equal(await call<string | null>(client, 'lang'), null);
+  }, { 'Hello {0}': 'Hola {0}' });
 });

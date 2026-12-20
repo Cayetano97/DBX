@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import * as vscode from 'vscode';
 import { CancelledError, type ConnectionManager } from '../core/connectionManager.ts';
 import { parseConnectionUrl } from '../core/connectionUrl.ts';
@@ -81,7 +82,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(candidate, secret, via), token));
+        const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(candidate, secret, via), token));
         if (tested === CANCELLED) return 'cancelled';
         break;
       } catch (err) {
@@ -90,7 +91,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
         const message = err instanceof Error ? err.message : String(err);
         const certificate = err instanceof WorkerError && err.kind === 'certificate';
         const actions = ['Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : [])];
-        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, ...actions);
+        const choice = await showError(tr('Could not connect to {0}', candidate.name), { modal: true, detail: message }, ...actions);
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -133,7 +134,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
       ...(Object.keys(ENGINE_LABEL) as EngineKind[]).map((engine): AddChoice => ({ label: ENGINE_LABEL[engine], engine })),
       { label: 'Redis', redis: true },
       { label: 'MongoDB', mongo: true },
-    ], { placeHolder: vscode.l10n.t('Database engine') });
+    ], { placeHolder: tr('Database engine') });
     if (!choice) return;
     if ('redis' in choice) return redis.add();
     if ('mongo' in choice) return mongo.add();
@@ -143,14 +144,14 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   // A connection string (the one a hosting panel or a .env file gives) becomes the wizard's answers, to check and name before saving.
   async function addFromUrl(): Promise<void> {
     const url = await showInput({
-      title: vscode.l10n.t('Add connection from a connection string'),
-      prompt: vscode.l10n.t('postgresql://user:password@host:5432/database?sslmode=require (also mysql, mariadb, sqlserver, oracle, redis://, mongodb:// and sqlite: paths)'),
+      title: tr('Add connection from a connection string'),
+      prompt: tr('postgresql://user:password@host:5432/database?sslmode=require (also mysql, mariadb, sqlserver, oracle, redis://, mongodb:// and sqlite: paths)'),
       password: true,
       ignoreFocusOut: true,
       validateInput: (value) => {
         if (value.trim() === '' || /^(rediss?|mongodb(\+srv)?):\/\//i.test(value.trim())) return undefined;
         const parsed = parseConnectionUrl(value);
-        return parsed.ok ? undefined : vscode.l10n.t(parsed.error);
+        return parsed.ok ? undefined : tr(parsed.error);
       },
     });
     if (!url || url.trim() === '') return;
@@ -173,7 +174,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     // One thing to change is one question, not the eight of the wizard.
     const part = await showPick(
       editParts(existing.engine).map((p) => ({ label: p.label, description: p.description, part: p })),
-      { placeHolder: vscode.l10n.t('What do you want to change in {0}?', existing.name) },
+      { placeHolder: tr('What do you want to change in {0}?', existing.name) },
     );
     if (!part) return;
     const prompter = new QuickInputPrompter();
@@ -204,19 +205,19 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (!profile) return;
     let databases: string[];
     try {
-      databases = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Listing databases of {0}…', profile.name) }, () => manager.databases(profile.id));
+      databases = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Listing databases of {0}…', profile.name) }, () => manager.databases(profile.id));
     } catch (err) {
       if (err instanceof CancelledError) return;
       await offerRecovery(profile, err);
       return;
     }
     if (databases.length <= 1) {
-      void showInfo(profile.engine === 'sqlite' ? vscode.l10n.t('{0} is one database file.', profile.name) : vscode.l10n.t('{0} has no other database to browse ({1}).', profile.name, databases[0] ?? profile.database));
+      void showInfo(profile.engine === 'sqlite' ? tr('{0} is one database file.', profile.name) : tr('{0} has no other database to browse ({1}).', profile.name, databases[0] ?? profile.database));
       return;
     }
     const choice = await showPick(
       databases.map((database) => ({ label: database, description: database === profile.database ? 'current' : undefined })),
-      { placeHolder: vscode.l10n.t('Database to browse (now {0})', profile.database) },
+      { placeHolder: tr('Database to browse (now {0})', profile.database) },
     );
     if (!choice || choice.label === profile.database) return;
     await store.update({ ...profile, database: choice.label });
@@ -228,7 +229,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (mongo.owns(node)) return mongo.remove(node);
     const profile = await pickConnection(node, 'Connection to remove');
     if (!profile) return;
-    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes in the database.' }, 'Remove');
+    const answer = await showWarning(tr('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes in the database.' }, 'Remove');
     if (answer !== 'Remove') return;
     await manager.disconnect(profile.id);
     await store.remove(profile.id);
@@ -268,10 +269,10 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (!entry) return;
     const others = new Set(store.names().filter((n) => n !== entry.name));
     const name = await showInput({
-      title: vscode.l10n.t('Rename {0}', entry.name),
-      prompt: vscode.l10n.t('Name shown in the DBX view'),
+      title: tr('Rename {0}', entry.name),
+      prompt: tr('Name shown in the DBX view'),
       value: entry.name,
-      validateInput: (value) => (value.trim() === '' ? vscode.l10n.t('Name is required') : others.has(value.trim()) ? vscode.l10n.t('Another connection already uses this name') : undefined),
+      validateInput: (value) => (value.trim() === '' ? tr('Name is required') : others.has(value.trim()) ? tr('Another connection already uses this name') : undefined),
     });
     if (name === undefined || name.trim() === '' || name.trim() === entry.name) return;
     await store.rename(entry.id, name.trim());
@@ -279,12 +280,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
 
   async function renameGroup(path: string): Promise<void> {
     const entered = await showInput({
-      title: vscode.l10n.t('Rename group {0}', groupName(path)),
-      prompt: vscode.l10n.t('Name of the group'),
+      title: tr('Rename group {0}', groupName(path)),
+      prompt: tr('Name of the group'),
       value: groupName(path),
       validateInput: (value) => {
         const problem = validateGroupName(value);
-        return problem ? vscode.l10n.t(problem) : undefined;
+        return problem ? tr(problem) : undefined;
       },
     });
     if (entered === undefined) return;
@@ -304,7 +305,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   async function duplicate(node?: Node, selection?: unknown): Promise<void> {
     const entries = await pickEntries(node, selection, 'Connection to duplicate');
     for (const entry of entries) {
-      const name = uniqueName(vscode.l10n.t('{0} (copy)', entry.name), store.names());
+      const name = uniqueName(tr('{0} (copy)', entry.name), store.names());
       await store.duplicate(entry.id, name);
     }
   }
@@ -316,16 +317,16 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const NONE = Symbol('none');
     const choice = await showPick<vscode.QuickPickItem & { value: string | symbol }>(
       [
-        { label: '$(new-folder) ' + vscode.l10n.t('New group…'), value: NEW },
-        ...(entries.some((e) => e.group) ? [{ label: '$(close) ' + vscode.l10n.t('No group'), description: vscode.l10n.t('Take it out of its group'), value: NONE }] : []),
-        ...store.groups().map((path) => ({ label: path, description: entries.every((e) => e.group === path) ? vscode.l10n.t('current') : undefined, value: path })),
+        { label: '$(new-folder) ' + tr('New group…'), value: NEW },
+        ...(entries.some((e) => e.group) ? [{ label: '$(close) ' + tr('No group'), description: tr('Take it out of its group'), value: NONE }] : []),
+        ...store.groups().map((path) => ({ label: path, description: entries.every((e) => e.group === path) ? tr('current') : undefined, value: path })),
       ],
-      { placeHolder: entries.length === 1 ? vscode.l10n.t('Group for {0}', entries[0].name) : vscode.l10n.t('Group for {0} connections', entries.length) },
+      { placeHolder: entries.length === 1 ? tr('Group for {0}', entries[0].name) : tr('Group for {0} connections', entries.length) },
     );
     if (!choice) return;
     let group: string | undefined;
     if (choice.value === NEW) {
-      const entered = await showInput({ title: vscode.l10n.t('New group'), prompt: vscode.l10n.t('Name of the group (use / to put it inside another: Clients/Acme)'), validateInput: (value) => (normalizeGroup(value) ? undefined : vscode.l10n.t('A name is required')) });
+      const entered = await showInput({ title: tr('New group'), prompt: tr('Name of the group (use / to put it inside another: Clients/Acme)'), validateInput: (value) => (normalizeGroup(value) ? undefined : tr('A name is required')) });
       group = normalizeGroup(entered);
       if (group === undefined) return;
     } else if (choice.value !== NONE) group = choice.value as string;
@@ -343,15 +344,15 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   async function recover(profile: ConnectionProfile, message: string, kind: ErrorKind): Promise<void> {
     const actions = kind === 'certificate' ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : kind === 'auth' ? ['Re-enter Password', 'Edit Connection', 'Show Log'] : ['Retry', 'Edit Connection', 'Show Log'];
     const hint = ERROR_HINT[kind];
-    const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)) + (hint ? '\n' + vscode.l10n.t(hint) : ''), ...actions);
+    const choice = await showError(plain(tr('Could not connect to {0}: {1}', profile.name, message)) + (hint ? '\n' + tr(hint) : ''), ...actions);
     if (choice === 'Trust Certificate and Retry') {
       // It is saved in the connection, so it is asked with what it means: a button on a notification is clicked without reading,
       // and a certificate that fails is also what somebody in the middle of the connection looks like.
       const answer = await showWarning(
-        vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
+        tr('Stop checking the certificate of {0}?', profile.host),
         {
           modal: true,
-          detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name),
+          detail: tr('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name),
         },
         'Trust Certificate',
       );
@@ -366,11 +367,11 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
 
   /** A wrong password is corrected with one question: the new one is tried first, and only kept if the server takes it. */
   async function reenterPassword(profile: ConnectionProfile): Promise<void> {
-    const entered = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user, profile.host), password: true, ignoreFocusOut: true });
+    const entered = await showInput({ title: tr('Connect to {0}', profile.name), prompt: tr('Password for {0}@{1} (leave empty if none)', profile.user, profile.host), password: true, ignoreFocusOut: true });
     if (entered === undefined) return;
     const via = profile.ssh ? await store.getSshSecret(profile.id) : undefined;
     try {
-      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(profile, entered, via), token));
+      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(profile, entered, via), token));
       if (tested === CANCELLED) return;
     } catch (err) {
       if (err instanceof CancelledError) return;
@@ -485,7 +486,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (node?.kind !== 'pinned') return;
     const profile = store.get(node.conn);
     if (!profile) return;
-    const answer = await showWarning(vscode.l10n.t('Unpin all {0} {1} of {2}?', node.count, vscode.l10n.t(node.count === 1 ? 'table or view' : 'tables and views'), profile.name), { modal: true, detail: 'Nothing changes in the database.' }, 'Unpin All');
+    const answer = await showWarning(tr('Unpin all {0} {1} of {2}?', node.count, tr(node.count === 1 ? 'table or view' : 'tables and views'), profile.name), { modal: true, detail: 'Nothing changes in the database.' }, 'Unpin All');
     if (answer === 'Unpin All') await pins.clear(node.conn, profile.database);
   };
 

@@ -1,3 +1,4 @@
+import { LANGUAGES, type LanguageSetting } from '../shared/language.ts';
 import { tr } from '../shared/translate.ts';
 // The settings hub's catalogue: every `dbx.*` setting the page edits, in the order it shows them.
 // Pure (no `vscode` import) so the unit tests can hold it against `package.json`: a setting declared
@@ -28,7 +29,7 @@ export interface SettingSectionDef {
 
 export const SETTING_SECTIONS: readonly SettingSectionDef[] = [
   { id: 'connections', label: 'Connections', icon: 'database', blurb: 'The servers you connect to, their safeguards, and how long DBX waits for them.', keywords: 'connection server host ssh ssl tls password group production staging' },
-  { id: 'appearance', label: 'Appearance', icon: 'symbol-color', blurb: 'Colors of DBX pages and tree icons. The editor theme itself is never changed.', keywords: 'theme color high contrast appearance' },
+  { id: 'appearance', label: 'Appearance', icon: 'symbol-color', blurb: 'Colors and language of DBX pages and tree icons. The editor theme itself is never changed.', keywords: 'theme color language locale high contrast appearance' },
   { id: 'sql', label: 'SQL Editor', icon: 'terminal', blurb: 'Running queries, their results, completion, formatting and history.', keywords: 'sql query timeout rows transaction parameter intellisense format history completion' },
   { id: 'tables', label: 'Tables and Charts', icon: 'table', blurb: 'How much of a cell is read, the most a chart draws, and the auto-save warning.', keywords: 'table cell characters chart rows autosave' },
   { id: 'export', label: 'Export', icon: 'export', blurb: 'How CSV files are written unless the export page chooses otherwise.', keywords: 'export csv header null newline delimiter file' },
@@ -66,11 +67,25 @@ export interface SettingDef {
   globalOnly?: boolean;
 }
 
+const LANGUAGE_LABELS: Record<LanguageSetting, string> = {
+  auto: 'Auto (VS Code language)',
+  en: 'English',
+  de: 'Deutsch',
+  es: 'Español',
+  fr: 'Français',
+  it: 'Italiano',
+  ja: '日本語',
+  ko: '한국어',
+  ru: 'Русский',
+  'zh-cn': '简体中文',
+};
+
 export const SETTINGS_CATALOG: readonly SettingDef[] = [
   // Connections: only the wait for a connection to open is a setting; the servers themselves are cards.
   { key: 'dbx.connection.timeoutSeconds', section: 'connections', label: 'Connection timeout', help: 'Seconds to wait for a connection to open. Not the time a query may run.', keywords: 'connect wait open timeout seconds', control: 'number', min: 1, step: 1, integer: true, unit: 's' },
 
   { key: 'dbx.theme', section: 'appearance', label: 'Color theme', help: 'Colors of DBX pages and icons. “Editor colors” follows the editor theme.', keywords: 'theme colors editor default custom', control: 'theme', globalOnly: true },
+  { key: 'dbx.language', section: 'appearance', label: 'Language', help: 'Language of DBX pages, dialogs and messages. Auto follows the display language of VS Code; command palette titles and native settings text still follow VS Code.', keywords: 'language locale idioma lenguaje sprache langue lingua язык 语言 言語 언어', control: 'select', options: LANGUAGES.map((value) => ({ value, label: LANGUAGE_LABELS[value] })), appOnly: true },
 
   { key: 'dbx.sql.transactionMode', section: 'sql', label: 'Commit mode', help: 'Auto commits each statement as it ends. Manual keeps a transaction open until you commit or roll back.', keywords: 'commit transaction auto manual', control: 'select', options: [
     { value: 'auto', label: 'Auto-commit' },

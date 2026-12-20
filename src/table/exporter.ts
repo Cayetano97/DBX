@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Exporting the rows of a table viewer to a CSV file: what the person is asked (the format, then the file), how far it has got
 // and how it ended, as VS Code shows them. The writing itself is the worker's.
 import * as os from 'node:os';
@@ -20,7 +21,7 @@ interface Format {
 
 export const FORMATS: readonly Format[] = [
   { label: 'Comma-separated', description: '.csv · UTF-8, what most tools expect', extension: 'csv', options: {} },
-  { label: vscode.l10n.t('Semicolon-separated, for Excel'), description: vscode.l10n.t('.csv · UTF-8 with a byte order mark: Excel in Spanish and other languages that write 1,5 opens it in columns'), extension: 'csv', options: { delimiter: ';', bom: true } },
+  { label: 'Semicolon-separated, for Excel', description: '.csv · UTF-8 with a byte order mark: Excel in Spanish and other languages that write 1,5 opens it in columns', extension: 'csv', options: { delimiter: ';', bom: true } },
   { label: 'Tab-separated', description: '.tsv · UTF-8, pastes into a spreadsheet', extension: 'tsv', options: { delimiter: '\t' } },
 ];
 
@@ -65,17 +66,17 @@ export async function runExport(request: ExportRequest): Promise<ExportOutcome |
   const order = [lastFormat, ...FORMATS.keys()].filter((v, i, all) => all.indexOf(v) === i);
   const picked = await showPick(
     order.map((i) => ({ label: FORMATS[i].label, description: FORMATS[i].description, index: i })),
-    { title: vscode.l10n.t('Export {0}', name), placeHolder: columns.length === 1 ? vscode.l10n.t('How should the column be written?') : vscode.l10n.t('How should the {0} columns be written?', columns.length) },
+    { title: tr('Export {0}', name), placeHolder: columns.length === 1 ? tr('How should the column be written?') : tr('How should the {0} columns be written?', columns.length) },
   );
   if (!picked) return undefined;
   lastFormat = picked.index;
   const format = FORMATS[picked.index];
   const folder = lastFolder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir();
   const target = await vscode.window.showSaveDialog({
-    title: vscode.l10n.t('Export {0}', name),
-    saveLabel: vscode.l10n.t('Export'),
+    title: tr('Export {0}', name),
+    saveLabel: tr('Export'),
     defaultUri: vscode.Uri.file(path.join(folder, fileNameFor(name, format.extension))),
-    filters: format.extension === 'csv' ? { [vscode.l10n.t('CSV files')]: ['csv'], [vscode.l10n.t('All files')]: ['*'] } : { [vscode.l10n.t('Tab-separated files')]: ['tsv', 'tab'], [vscode.l10n.t('All files')]: ['*'] },
+    filters: format.extension === 'csv' ? { [tr('CSV files')]: ['csv'], [tr('All files')]: ['*'] } : { [tr('Tab-separated files')]: ['tsv', 'tab'], [tr('All files')]: ['*'] },
   });
   if (!target) return undefined;
   const file = target.fsPath;
@@ -84,10 +85,10 @@ export async function runExport(request: ExportRequest): Promise<ExportOutcome |
   const exportId = nextExport++;
   try {
     const result = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Exporting {0} to {1}', name, path.basename(file)), cancellable: true },
+      { location: vscode.ProgressLocation.Notification, title: tr('Exporting {0} to {1}', name, path.basename(file)), cancellable: true },
       async (progress, token) => {
         const listener = manager.onExportEvent((e) => {
-          if (e.session === session && e.export === exportId) progress.report({ message: vscode.l10n.t('{0} rows · {1}', count(e.rows), formatBytes(e.bytes)) });
+          if (e.session === session && e.export === exportId) progress.report({ message: tr('{0} rows · {1}', count(e.rows), formatBytes(e.bytes)) });
         });
         token.onCancellationRequested(() => void manager.cancelExport(session, exportId));
         try {
@@ -102,16 +103,16 @@ export async function runExport(request: ExportRequest): Promise<ExportOutcome |
       return { path: file, result };
     }
     const seconds = result.ms < 1000 ? `${Math.round(result.ms)} ms` : `${(result.ms / 1000).toFixed(1)} s`;
-    const note = request.pending > 0 ? ' ' + vscode.l10n.t('The {0} pending {1} not in it: it has what is in the database.', count(request.pending), vscode.l10n.t(request.pending === 1 ? 'change is' : 'changes are')) : '';
+    const note = request.pending > 0 ? ' ' + tr('The {0} pending {1} not in it: it has what is in the database.', count(request.pending), tr(request.pending === 1 ? 'change is' : 'changes are')) : '';
     const actions = result.bytes <= OPEN_LIMIT_BYTES ? ['Open', 'Show in Folder'] : ['Show in Folder'];
-    void showInfo(vscode.l10n.t('Exported {0} {1} ({2}) to {3} in {4}.{5}', count(result.rows), vscode.l10n.t(result.rows === 1 ? 'row' : 'rows'), formatBytes(result.bytes), file, seconds, note), ...actions).then((choice) => {
+    void showInfo(tr('Exported {0} {1} ({2}) to {3} in {4}.{5}', count(result.rows), tr(result.rows === 1 ? 'row' : 'rows'), formatBytes(result.bytes), file, seconds, note), ...actions).then((choice) => {
       if (choice === 'Open') void vscode.commands.executeCommand('vscode.open', target);
       else if (choice === 'Show in Folder') void vscode.commands.executeCommand('revealFileInOS', target);
     });
     return { path: file, result };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    void showError(plain(vscode.l10n.t('Could not export {0}: {1}', name, message)));
+    void showError(plain(tr('Could not export {0}: {1}', name, message)));
     throw err;
   }
 }

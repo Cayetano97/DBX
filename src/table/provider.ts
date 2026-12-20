@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import * as vscode from 'vscode';
 import type { Node } from '../explorer/model.ts';
 import { AutoSaveWarning } from './autoSave.ts';
@@ -48,7 +49,7 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   async openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext): Promise<TableDocument> {
     // Only DBX's own addresses: a file of a folder opened "with" this viewer must not be read as a connection, a schema and a table.
     const target = uri.scheme === TABLE_SCHEME ? parseTablePath(uri.path) : undefined;
-    if (!target) throw new Error(vscode.l10n.t('Not a DBX table address: {0}', uri.toString()));
+    if (!target) throw new Error(tr('Not a DBX table address: {0}', uri.toString()));
     const document = new TableDocument(uri, target);
     // VS Code is restoring unsaved work (a crash, or closing with hot exit): the pending changes come back from the backup.
     if (openContext.backupId) {
@@ -93,13 +94,13 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
     const { controller } = document;
     if (!controller) {
       if (document.changes.empty) return;
-      throw new Error(vscode.l10n.t('Open the table to save its changes.'));
+      throw new Error(tr('Open the table to save its changes.'));
     }
     await controller.save();
   }
 
   saveCustomDocumentAs(): Promise<void> {
-    return Promise.reject(new Error(vscode.l10n.t('A table cannot be saved as a file. Use Save to write the changes to the database.')));
+    return Promise.reject(new Error(tr('A table cannot be saved as a file. Use Save to write the changes to the database.')));
   }
 
   revertCustomDocument(document: TableDocument): Promise<void> {

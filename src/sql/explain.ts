@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // "Explain": asks the server for the plan of the statement and shows it in a page of its own. The statement is sent on a connection of its own
 // (the editor's keeps its results), and a plan that needs the statement to run is run inside a transaction that is rolled back.
 import * as vscode from 'vscode';
@@ -35,18 +36,18 @@ export class PlanPanels implements vscode.Disposable {
   async explain(profile: ConnectionProfile, statement: string, analyze: boolean): Promise<void> {
     const { manager, log } = this.deps;
     if (analyze) {
-      if (!canAnalyze(profile.engine)) return void showInfo(vscode.l10n.t('{0} cannot run a statement and report what happened: use Explain for the estimated plan.', profile.engine === 'sqlite' ? 'SQLite' : 'Oracle'));
+      if (!canAnalyze(profile.engine)) return void showInfo(tr('{0} cannot run a statement and report what happened: use Explain for the estimated plan.', profile.engine === 'sqlite' ? 'SQLite' : 'Oracle'));
       const reads = isReadOnlyStatement(statement);
       // Explain Analyze runs the statement for real, so a read-only connection only takes it when it is a query.
-      if (profile.readOnly && !reads) return void showError(vscode.l10n.t('{0} is read only: only queries can be run to measure them.', profile.name));
+      if (profile.readOnly && !reads) return void showError(tr('{0} is read only: only queries can be run to measure them.', profile.name));
       const answer = await showWarning(
-        vscode.l10n.t('Run the statement on {0} to measure it?', labelOf(profile)),
+        tr('Run the statement on {0} to measure it?', labelOf(profile)),
         {
           modal: true,
           detail: `${summarize(statement, 160)}\n\n${
             reads
-              ? vscode.l10n.t('The statement runs for real, so it takes as long as it takes and reads what it reads.')
-              : vscode.l10n.t('The statement can change data: it runs inside a transaction that is rolled back, but things a rollback does not undo (sequences, triggers that call outside, locks held meanwhile, and in MySQL the statements that commit by themselves) still happen.')
+              ? tr('The statement runs for real, so it takes as long as it takes and reads what it reads.')
+              : tr('The statement can change data: it runs inside a transaction that is rolled back, but things a rollback does not undo (sequences, triggers that call outside, locks held meanwhile, and in MySQL the statements that commit by themselves) still happen.')
           }`,
         },
         'Run and Explain',
@@ -55,11 +56,11 @@ export class PlanPanels implements vscode.Disposable {
     }
     let plan: Plan;
     try {
-      plan = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: analyze ? vscode.l10n.t('Running the statement to measure it…') : vscode.l10n.t('Asking the server for the plan…') }, () => fetchPlan(manager, profile, statement, analyze));
+      plan = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: analyze ? tr('Running the statement to measure it…') : tr('Asking the server for the plan…') }, () => fetchPlan(manager, profile, statement, analyze));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn(`Explain on ${profile.name} failed: ${message}`);
-      void showError(vscode.l10n.t('Could not get the plan: {0}', message));
+      void showError(tr('Could not get the plan: {0}', message));
       return;
     }
     this.show({ title: summarize(statement, 40), connection: profile.name, environment: profile.environment, engine: profile.engine, sql: statement.trim(), plan });
@@ -79,7 +80,7 @@ export class PlanPanels implements vscode.Disposable {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
+          void vscode.window.setStatusBarMessage(tr('$(check) {0} was copied', tr(m.what)), 2500);
           break;
         case 'log':
           this.deps.log.warn(`[plan] ${m.message}`);

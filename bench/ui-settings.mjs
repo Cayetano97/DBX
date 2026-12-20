@@ -3,6 +3,7 @@
 // settings file each time, since the hub writes the same keys the native Settings editor does.
 // Usage: node bench/ui-settings.mjs [out=<dir>]
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,16 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const shots = args.out ?? join(root, 'bench', 'results', 'ui-settings');
 mkdirSync(shots, { recursive: true });
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const l10nEs = JSON.parse(readFileSync(join(root, 'l10n', 'bundle.l10n.es.json'), 'utf8'));
+const freePort = () => new Promise((resolve, reject) => {
+  const server = createServer();
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', () => {
+    const port = server.address().port;
+    server.close(() => resolve(port));
+  });
+});
+const mcpPort = await freePort();
 
 const executablePath = codeExePath();
 if (!executablePath) throw new Error('VS Code not found: install it, or set VSCODE_EXE (in CI, point it at a downloaded build)');
@@ -40,6 +51,7 @@ writeFileSync(settingsFile, JSON.stringify({
   'window.dialogStyle': 'custom',
   'workbench.startupEditor': 'none',
   'workbench.colorTheme': 'Default Dark Modern',
+  'dbx.mcp.port': mcpPort,
   'dbx.connections': [
     { name: 'Shop PG', engine: 'pg', host: '127.0.0.1', port: 55432, database: 'shop', user: 'shop', environment: 'production', color: 'red', confirmWrites: true, limits: { queryTimeoutSeconds: 5 } },
     { name: 'Notes', engine: 'sqlite', database: join(scratch, 'notes.db') },
@@ -405,6 +417,14 @@ try {
     check(`restoring ${key} removes the user value`, cleared === undefined, JSON.stringify(saved()[key]));
   }
 
+  // The field test restored dbx.mcp.port to its default, which may collide with a DBX MCP server running in another window: use the free port again.
+  await nav('MCP Server').click();
+  await page.waitForTimeout(300);
+  const portInput = field('dbx.mcp.port').locator('input[type="number"]');
+  await portInput.fill(String(mcpPort));
+  await portInput.press('Enter');
+  await until(() => saved()['dbx.mcp.port'], (v) => v === mcpPort, 8000);
+
   // ---- the workspace scope writes to the workspace file, and only there ----
   await frame().locator('.st-scope[data-scope="workspace"]').click();
   await page.waitForTimeout(300);
@@ -656,6 +676,61 @@ try {
   await page.waitForTimeout(1200);
   await page.bringToFront();
   check('opening the saved queries folder leaves the hub working', (await frame().locator('.st-title').count()) === 1);
+  // ---- the language setting overrides VS Code's display language and auto restores it ----
+  await nav('Appearance').click();
+  await page.waitForTimeout(500);
+  {
+    const languageField = field('dbx.language');
+    check('the Language setting is in Appearance and starts at auto', (await languageField.locator('select').inputValue()) === 'auto');
+    const choices = await languageField.locator('option').allInnerTexts();
+    check(
+      'the Language choices offer auto, English and every translated language',
+      choices.length === 10 && choices.includes('Auto (VS Code language)') && choices.includes('English') && choices.includes('Español') && choices.includes('简体中文'),
+      choices.join(', '),
+    );
+    await languageField.locator('select').selectOption('es');
+    check('choosing Spanish writes dbx.language', await until(() => saved()['dbx.language'] === 'es', Boolean, 8000), JSON.stringify(saved()['dbx.language']));
+    check(
+      'the settings page switches to Spanish at once',
+      await until(async () => ((await frame().locator('.st-title').textContent()) ?? '').trim() === l10nEs['DBX Settings'], Boolean, 8000),
+    );
+    check(
+      'the settings tab title follows the language',
+      await until(async () => (await page.locator('.tab', { hasText: l10nEs['DBX Settings'] }).count()) === 1, Boolean, 5000).catch(() => false),
+    );
+    check(
+      'the section names and Language label are in Spanish',
+      ((await frame().locator('.st-nav-item').first().textContent()) ?? '').includes(l10nEs['Connections']) &&
+        ((await field('dbx.language').textContent()) ?? '').includes(l10nEs['Language']),
+    );
+    check('the page declares its language', (await (await settingsFrame()).evaluate(() => document.documentElement.lang)) === 'es');
+    // A host notice proves the extension host translates with the chosen language too.
+    await frame().locator('.st-nav-item', { hasText: l10nEs['Explorer'] }).first().click();
+    await page.waitForTimeout(500);
+    const sys = field('dbx.explorer.showSystemSchemas').locator('input[type="checkbox"]');
+    await sys.check();
+    check('a setting change after switching language saves', await until(() => saved()['dbx.explorer.showSystemSchemas'] === true, Boolean, 8000));
+    check(
+      'the host notice is in Spanish',
+      await until(async () => ((await frame().locator('.st-status').textContent()) ?? '').trim() === l10nEs['Saved'], Boolean, 5000),
+      ((await frame().locator('.st-status').textContent()) ?? '').trim(),
+    );
+    // Back to auto: the English display language is restored.
+    await frame().locator('.st-nav-item', { hasText: l10nEs['Appearance'] }).first().click();
+    await page.waitForTimeout(500);
+    await field('dbx.language').locator('select').selectOption('auto');
+    check('choosing auto writes dbx.language', await until(() => saved()['dbx.language'] === 'auto', Boolean, 8000), JSON.stringify(saved()['dbx.language']));
+    check(
+      "auto returns the settings page to VS Code's language",
+      await until(async () => ((await frame().locator('.st-title').textContent()) ?? '').trim() === 'DBX Settings', Boolean, 8000),
+    );
+    const autoValue = await until(async () => {
+      const select = field('dbx.language').locator('select');
+      return (await select.count()) > 0 ? await select.inputValue() : '';
+    }, (v) => v === 'auto', 5000);
+    check('the Language value is auto again', autoValue === 'auto', autoValue);
+  }
+
   const findings = await audit(page);
   check('no accessibility findings on the hub page', findings.length === 0, describe(findings));
 } finally {

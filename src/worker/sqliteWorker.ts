@@ -135,6 +135,11 @@ async function handle(request: Request): Promise<unknown> {
 
 port.on('message', (message: Request | Control) => {
   if (!('op' in message)) {
+    const control = message as unknown as { type?: string; l10n?: Record<string, unknown> };
+    if (control.type === 'language') {
+      setTranslator(bundleTranslator(control.l10n));
+      return;
+    }
     if (message.type === 'ack') credits++;
     wake?.();
     return;

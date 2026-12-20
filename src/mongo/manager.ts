@@ -110,7 +110,7 @@ export class MongoManager implements vscode.Disposable {
     try {
       let password = profile.user ? await this.store.getPassword(profile.id) : '';
       if (password === undefined) {
-        password = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1}', profile.user, profile.host), password: true, ignoreFocusOut: true });
+        password = await showInput({ title: tr('Connect to {0}', profile.name), prompt: tr('Password for {0}@{1}', profile.user, profile.host), password: true, ignoreFocusOut: true });
         if (password === undefined) throw new CancelledError();
         prompted = true;
         await this.store.setPassword(profile.id, password);

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A new **DBX: Language** setting in DBX Settings → Appearance (also `dbx.language` in `settings.json`) lets DBX pages, dialogs, messages and workers use English or any of the eight translated languages (German, Spanish, French, Italian, Japanese, Korean, Russian or Simplified Chinese), while `auto` keeps following VS Code's display language. Changing it refreshes the DBX pages; command palette titles and native VS Code settings text still follow VS Code's display language.
 - The MCP server now declares itself like any other MCP server: it registers with the editor's MCP discovery (so VS Code and Copilot can offer it without a configuration file), **DBX: MCP: Copy the Command for Claude Code (All Projects)** and **(This Project)** add the `--scope user` and `--scope project` variants (the project one keeps the token in the `DBX_MCP_TOKEN` environment variable, never in the shared `.mcp.json`), and **DBX: MCP: Write a .mcp.json Entry in This Project** writes or merges that entry into the project root without touching other servers. The same actions are in Settings → MCP Server.
 - Settings number fields now size their box to the field's own digits, so a short value (100 rows, a 30 s timeout) stays attached to its steppers instead of floating in a wide empty box.
 
@@ -18,11 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - There is no longer a separate light/dark choice for DBX themes: the `dbx.themeMode` setting, the Theme mode control in Settings → Appearance and the **DBX: Select Color Theme Mode** command are gone, and choosing a color theme is the only choice left. A theme that has dark and light colors now follows the editor's theme automatically, and a theme with one set of colors keeps it under any editor theme. A `dbx.themeMode` value left in settings is ignored.
 - The theme gallery in Settings → Appearance no longer labels themes "Follows the editor theme": a theme that has dark and light colors still takes the variant that matches the editor theme, as before.
 - The theme gallery cards in Settings → Appearance are now compact one-line cards (they only carry a name, so the old two-line height was empty space), and the selected theme is marked with a check and the accent border instead of a “Current” label.
-- The counts in the Settings section navigation are plain muted numbers now, not blue badges: they are a fixed field count per section, and the badge colour is the one VS Code uses for notifications.
+- The Settings section navigation no longer shows a count next to each section.
 - Number fields in Settings no longer use the browser's native spin buttons, which rendered as a light box over dark inputs and covered short values: they now have the page's own up/down stepper buttons inside the field, with the arrow keys working as before.
 
 ### Fixed
 
+- Texts that still appeared in English under another display language — worker, DDL and session errors, designer, import and export dialogs, quick pick placeholders and validation messages — are now translated in every language, and the worker threads receive the language bundle.
 - Picking a color theme in Settings → Appearance flashed the old theme and repainted repeatedly — the preview was cleared before the choice was saved, and the page's own re-renders generated fresh leave/enter events on the theme cards — which could also swallow the next click. Saving a theme now ends its preview in the same step, re-render and scroll artefacts no longer preview, and moving from one card to the next no longer repaints the saved theme in between.
 
 ## [0.2.3] - 2026-12-20

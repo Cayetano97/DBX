@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -143,6 +144,14 @@ export class ThemeService implements PageThemes, vscode.Disposable {
     const subscriptions = [view.onDidChangeVisibility(() => this.settle(page)), view.onDidDispose(() => this.remove(page, subscriptions))];
   }
 
+  /** Builds every bound page again with what its renderer says now (a new language bundle); each asks for its state when ready. */
+  refreshPages(): void {
+    for (const page of this.pages) {
+      page.stored = this.css;
+      page.webview.html = page.render(this.css);
+    }
+  }
+
   /** Every theme there is: the ones that come with DBX and the ones in the custom folder (which win when a name is the same). */
   async list(): Promise<ThemeEntry[]> {
     const { BUILTIN_THEMES } = await import('./builtin.ts');
@@ -279,7 +288,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
       }
       try {
         const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.folder, fileName));
-        if (bytes.byteLength > MAX_THEME_BYTES) throw new Error(vscode.l10n.t('the file is larger than 64 KB'));
+        if (bytes.byteLength > MAX_THEME_BYTES) throw new Error(tr('the file is larger than 64 KB'));
         const { file, problems } = parseThemeFile(JSON.parse(new TextDecoder().decode(bytes)));
         if (problems.length > 0) this.log.warn(`DBX theme file "${fileName}":\n  ${problems.join('\n  ')}`);
         if (file) found.set(id, { name: file.name ?? id, file, custom: true });

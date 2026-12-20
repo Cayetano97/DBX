@@ -159,17 +159,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.st-nav-count {
-  font-size: 0.85em;
-  color: var(--vscode-descriptionForeground);
-  font-variant-numeric: tabular-nums;
-  flex: none;
-}
-/* On the active row the muted token is not paired with the selection background, so the count takes the selection foreground instead. */
-.st-nav-item.st-on .st-nav-count {
-  color: inherit;
-  opacity: 0.8;
-}
 .st-main {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -710,9 +699,6 @@ button.st-chip-link:hover {
   .st-nav-item {
     flex: none;
     scroll-snap-align: start;
-  }
-  .st-nav-count {
-    display: none;
   }
   .st-field {
     grid-template-columns: 1fr;

@@ -210,6 +210,20 @@ test('every text the code translates exists in the English bundle', () => {
   assert.deepEqual(missing, [], `not in l10n/bundle.l10n.json:\n${missing.join('\n')}`);
 });
 
+test('host strings go through tr, so the dbx.language choice is never bypassed by vscode.l10n.t', () => {
+  const bad: string[] = [];
+  for (const file of sources(join(root, 'src'))) {
+    const rel = file.slice(root.length + 1);
+    if (/^src[\\/]core[\\/]language\.ts$/.test(rel) || /[\\/](test|spike)[\\/]/.test(file)) continue;
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      if (/vscode\.l10n\.t\s*\(/.test(line)) bad.push(`${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    });
+  }
+  assert.deepEqual(bad, [], `vscode.l10n.t outside src/core/language.ts ignores dbx.language:\n${bad.join('\n')}`);
+});
+
 test('every English bundle key is used by the source (no dead translations)', () => {
   const english = read('l10n/bundle.l10n.json');
   const norm = (s: string): string => s.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What the explorer shows for a MongoDB connection: its databases, and in each its collections and views. A database's list is read once and kept until it is
 // refreshed; the counts next to the collections are the server's estimates.
 import * as vscode from 'vscode';
@@ -71,12 +72,12 @@ export class MongoTree {
         item.contextValue = `mongo.connection.${state.kind}`;
         item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
         if (profile) {
-          item.description = state.kind === 'connecting' ? vscode.l10n.t('connecting…') : [profile.environment, `MongoDB · ${profile.srv ? profile.host : profile.host.includes(',') ? vscode.l10n.t('{0} hosts', profile.host.split(',').length) : `${profile.host}:${profile.port}`}`].filter(Boolean).join(' · ');
+          item.description = state.kind === 'connecting' ? tr('connecting…') : [profile.environment, `MongoDB · ${profile.srv ? profile.host : profile.host.includes(',') ? tr('{0} hosts', profile.host.split(',').length) : `${profile.host}:${profile.port}`}`].filter(Boolean).join(' · ');
           item.tooltip = [
             `MongoDB · ${describeMongo(profile)}`,
-            ...(profile.ssh ? [vscode.l10n.t('Through SSH: {0}', `${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`)] : []),
-            ...(profile.readOnly ? [vscode.l10n.t('Read only: nothing can be changed')] : profile.confirmWrites ? [vscode.l10n.t('Asks before changing anything')] : []),
-            state.kind === 'connected' ? vscode.l10n.t('Connected · MongoDB {0} · {1}', state.serverVersion, state.topology) : state.kind === 'error' ? vscode.l10n.t('Error: {0}', state.message) : vscode.l10n.t('Not connected'),
+            ...(profile.ssh ? [tr('Through SSH: {0}', `${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`)] : []),
+            ...(profile.readOnly ? [tr('Read only: nothing can be changed')] : profile.confirmWrites ? [tr('Asks before changing anything')] : []),
+            state.kind === 'connected' ? tr('Connected · MongoDB {0} · {1}', state.serverVersion, state.topology) : state.kind === 'error' ? tr('Error: {0}', state.message) : tr('Not connected'),
           ].join('\n');
         }
         item.iconPath =
@@ -89,19 +90,19 @@ export class MongoTree {
       }
       case 'mongoDb':
         item.label = node.db;
-        item.description = node.size > 0 ? formatBytes(node.size) : vscode.l10n.t('empty');
-        item.tooltip = vscode.l10n.t('Database {0}', node.db) + (node.size > 0 ? ` · ${vscode.l10n.t('{0} on disk', formatBytes(node.size))}` : '');
+        item.description = node.size > 0 ? formatBytes(node.size) : tr('empty');
+        item.tooltip = tr('Database {0}', node.db) + (node.size > 0 ? ` · ${tr('{0} on disk', formatBytes(node.size))}` : '');
         item.iconPath = new vscode.ThemeIcon('database');
         item.contextValue = 'mongo.db';
         item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
         break;
       case 'mongoColl':
         item.label = node.coll;
-        item.description = node.type === 'view' ? vscode.l10n.t('view') : [node.type === 'timeseries' ? vscode.l10n.t('time series') : undefined, node.count === undefined ? undefined : `${formatCount(node.count)}`].filter(Boolean).join(' · ');
-        item.tooltip = `${node.db}.${node.coll}\n${node.type === 'view' ? vscode.l10n.t('View') : node.type === 'timeseries' ? vscode.l10n.t('Time series collection') : vscode.l10n.t('Collection')}${node.count === undefined ? '' : ` · ${vscode.l10n.t('about {0} {1}', formatCount(node.count), vscode.l10n.t(node.count === 1 ? 'document' : 'documents'))}`}`;
+        item.description = node.type === 'view' ? tr('view') : [node.type === 'timeseries' ? tr('time series') : undefined, node.count === undefined ? undefined : `${formatCount(node.count)}`].filter(Boolean).join(' · ');
+        item.tooltip = `${node.db}.${node.coll}\n${node.type === 'view' ? tr('View') : node.type === 'timeseries' ? tr('Time series collection') : tr('Collection')}${node.count === undefined ? '' : ` · ${tr('about {0} {1}', formatCount(node.count), tr(node.count === 1 ? 'document' : 'documents'))}`}`;
         item.iconPath = new vscode.ThemeIcon(node.type === 'view' ? 'eye' : node.type === 'timeseries' ? 'watch' : 'list-flat');
         item.contextValue = node.type === 'view' ? 'mongo.view' : 'mongo.coll';
-        item.command = { command: 'dbx.mongo.openCollection', title: vscode.l10n.t('Open Collection'), arguments: [node, { preview: true }] };
+        item.command = { command: 'dbx.mongo.openCollection', title: tr('Open Collection'), arguments: [node, { preview: true }] };
         break;
     }
     item.id = nodeId(node);
@@ -112,7 +113,7 @@ export class MongoTree {
     // A failure or a deliberate disconnect stays that way until the user acts: every state change redraws this node,
     // and retrying here would turn one wrong password into an endless stream of failed logins.
     if (state.kind === 'error') return [{ kind: 'message', id: `${node.conn}/error`, text: state.message, severity: 'error', conn: node.conn }];
-    if (state.kind === 'disconnected' && this.idle.has(node.conn)) return [{ kind: 'message', id: `${node.conn}/idle`, text: vscode.l10n.t('Disconnected. Use Connect to open it again.'), severity: 'info', conn: node.conn }];
+    if (state.kind === 'disconnected' && this.idle.has(node.conn)) return [{ kind: 'message', id: `${node.conn}/idle`, text: tr('Disconnected. Use Connect to open it again.'), severity: 'info', conn: node.conn }];
     const session = await vscode.window.withProgress({ location: { viewId: VIEW_ID } }, () => this.mongo.session(node.conn));
     const own = this.store.getMongo(node.conn)?.database ?? '';
     let list: { name: string; sizeOnDisk: number }[];
@@ -146,7 +147,7 @@ export class MongoTree {
 
   private async level(conn: string, db: string): Promise<Node[]> {
     const list = await vscode.window.withProgress({ location: { viewId: VIEW_ID } }, () => this.read(conn, db));
-    if (list.length === 0) return [{ kind: 'message', id: `${conn}/${db}/empty`, text: vscode.l10n.t('No collections'), severity: 'info', conn }];
+    if (list.length === 0) return [{ kind: 'message', id: `${conn}/${db}/empty`, text: tr('No collections'), severity: 'info', conn }];
     return list.map((c): Node => ({ kind: 'mongoColl', conn, db, coll: c.name, type: c.type, count: c.count }));
   }
 }

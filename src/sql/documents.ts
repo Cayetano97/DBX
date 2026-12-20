@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Which connection each SQL editor runs on. The association lives here (the editor itself is a plain text document), is
 // kept per workspace so a reopened .sql file remembers it, and shows in the status bar.
 import * as vscode from 'vscode';
@@ -73,7 +74,7 @@ export class SqlDocuments implements vscode.Disposable {
     const choice = await showPick(
       profiles.map((profile) => ({
         label: profile.name,
-        description: profile.id === current ? vscode.l10n.t('current') : undefined,
+        description: profile.id === current ? tr('current') : undefined,
         detail: `${ENGINE_LABEL[profile.engine]} · ${profile.engine === 'sqlite' ? profile.database : `${profile.user}@${profile.host}:${profile.port}/${profile.database}`}`,
         profile,
       })),
@@ -110,13 +111,13 @@ export class SqlDocuments implements vscode.Disposable {
     }
     const profile = this.connectionOf(doc);
     const view = profile ? statusView(profile) : undefined;
-    this.status.text = view ? `$(${view.icon}) ${view.text}` : `$(database) ${vscode.l10n.t('Select connection')}`;
+    this.status.text = view ? `$(${view.icon}) ${view.text}` : `$(database) ${tr('Select connection')}`;
     // A connection that is red or asks before it changes anything is flagged the way VS Code flags an error or a warning, so it is seen at a glance.
     this.status.backgroundColor = view?.severity ? new vscode.ThemeColor(view.severity === 'error' ? 'statusBarItem.errorBackground' : 'statusBarItem.warningBackground') : undefined;
-    const guard = profile?.readOnly ? ` ${vscode.l10n.t('Read only: only queries run.')}` : profile?.confirmWrites ? ` ${vscode.l10n.t('Anything that changes data is asked about first.')}` : '';
+    const guard = profile?.readOnly ? ` ${tr('Read only: only queries run.')}` : profile?.confirmWrites ? ` ${tr('Anything that changes data is asked about first.')}` : '';
     this.status.tooltip = profile
-      ? `${vscode.l10n.t('Queries in this editor run on {0} ({1}). Click to change.', profile.name, ENGINE_LABEL[profile.engine])}${guard}`
-      : vscode.l10n.t('Choose the DBX connection queries in this editor run on.');
+      ? `${tr('Queries in this editor run on {0} ({1}). Click to change.', profile.name, ENGINE_LABEL[profile.engine])}${guard}`
+      : tr('Choose the DBX connection queries in this editor run on.');
     this.status.show();
   }
 }

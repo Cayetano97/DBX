@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The host side of the Redis pages: a tab for a key (read a page at a time, changed through keyOps.ts) and a tab for a console (run through consoleRun.ts).
 // This is where the connection's safety settings are enforced, because the page is only a page: a read-only connection refuses every change and a
 // connection that asks before changing things asks here, in a modal question, before anything is sent.
@@ -117,7 +118,7 @@ export class KeyPanel {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
+          void vscode.window.setStatusBarMessage(tr('$(check) {0} was copied', tr(m.what)), 2500);
           break;
         case 'console':
           await vscode.commands.executeCommand('dbx.redis.openConsole', { kind: 'redisDb', conn: this.conn, db: this.db, keys: 0 });
@@ -180,10 +181,10 @@ export class KeyPanel {
     const profile = this.profile();
     if (!profile) return;
     const ms = text === '' ? undefined : parseTtl(text);
-    if (text !== '' && ms === undefined) return this.post({ type: 'error', message: vscode.l10n.t('"{0}" is not a time. Use 90, 90s, 5m, 2h or 3d.', text) });
+    if (text !== '' && ms === undefined) return this.post({ type: 'error', message: tr('"{0}" is not a time. Use 90, 90s, 5m, 2h or 3d.', text) });
     if (!(await allowWrite(profile, ms === undefined ? 'Remove the expiry' : `Make the key expire in ${formatTtl(ms)}`, this.key))) return;
     const session = await this.deps.redis.session(this.conn);
-    if (!(await session.setTtl(this.db, this.key, ms))) this.post({ type: 'error', message: vscode.l10n.t('The key is not there any more.') });
+    if (!(await session.setTtl(this.db, this.key, ms))) this.post({ type: 'error', message: tr('The key is not there any more.') });
     this.touched();
     await this.load();
   }
@@ -191,12 +192,12 @@ export class KeyPanel {
   private async rename(): Promise<void> {
     const profile = this.profile();
     if (!profile) return;
-    const to = await showInput({ title: vscode.l10n.t('Rename key'), prompt: vscode.l10n.t('New name for {0}', this.key), value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : v === this.key ? vscode.l10n.t('That is the name it has') : undefined) });
+    const to = await showInput({ title: tr('Rename key'), prompt: tr('New name for {0}', this.key), value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? tr('A key needs a name') : v === this.key ? tr('That is the name it has') : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Rename a key', `${this.key} → ${to}`))) return;
     const session = await this.deps.redis.session(this.conn);
     if (!(await session.rename(this.db, this.key, to, false))) {
-      const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', to), { modal: true, detail: 'Renaming over it deletes it.' }, 'Replace It');
+      const answer = await showWarning(tr('A key named "{0}" exists.', to), { modal: true, detail: 'Renaming over it deletes it.' }, 'Replace It');
       if (answer !== 'Replace It') return;
       await session.rename(this.db, this.key, to, true);
     }
@@ -210,11 +211,11 @@ export class KeyPanel {
     if (!profile) return;
     const session = await this.deps.redis.session(this.conn);
     const suggestion = await freeCopyName(session, this.db, this.key);
-    const to = await showInput({ title: vscode.l10n.t('Duplicate key'), prompt: vscode.l10n.t('Name of the copy of {0}', this.key), value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : v === this.key ? vscode.l10n.t('Choose another name') : undefined) });
+    const to = await showInput({ title: tr('Duplicate key'), prompt: tr('Name of the copy of {0}', this.key), value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? tr('A key needs a name') : v === this.key ? tr('Choose another name') : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Copy a key', `${this.key} → ${to}`))) return;
     if (!(await session.copy(this.db, this.key, to, false))) {
-      const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', to), { modal: true, detail: 'Copying over it replaces it.' }, 'Replace It');
+      const answer = await showWarning(tr('A key named "{0}" exists.', to), { modal: true, detail: 'Copying over it replaces it.' }, 'Replace It');
       if (answer !== 'Replace It') return;
       await session.copy(this.db, this.key, to, true);
     }
@@ -278,7 +279,7 @@ export class ConsolePanel {
           this.post({ type: 'init', init: { connection: profile.name, ...(profile.environment ? { environment: profile.environment } : {}), db: this.db, readOnly: profile.readOnly === true, version: session.version, history: this.history() } });
         } catch (err) {
           this.post({ type: 'init', init: { connection: profile.name, db: this.db, readOnly: profile.readOnly === true, version: '', history: this.history() } });
-          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: vscode.l10n.t('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
+          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: tr('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
         }
         break;
       }
@@ -287,7 +288,7 @@ export class ConsolePanel {
         break;
       case 'copy':
         await vscode.env.clipboard.writeText(m.text);
-        void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
+        void vscode.window.setStatusBarMessage(tr('$(check) {0} was copied', tr(m.what)), 2500);
         break;
       case 'run':
         await this.run(m.text);
@@ -321,7 +322,7 @@ export class ConsolePanel {
         this.post({ type: 'result', entry });
       });
     } catch (err) {
-      this.post({ type: 'result', entry: { id: -1, command: text, text: vscode.l10n.t('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
+      this.post({ type: 'result', entry: { id: -1, command: text, text: tr('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
     } finally {
       this.running = false;
       this.post({ type: 'busy', busy: false });

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The Redis commands of DBX: add, edit, remove, connect and disconnect a Redis connection (the explorer's own commands hand Redis nodes over to the handlers
 // here), open a key or a console, search keys, make a key, delete a key or everything under a prefix, read the server's INFO.
 import * as vscode from 'vscode';
@@ -85,7 +86,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(redis.test(candidate, secret, via), token));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(redis.test(candidate, secret, via), token));
         if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: Redis ${version}`);
         break;
@@ -94,7 +95,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
         if (err instanceof CancelledError) return 'cancelled';
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
-        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
+        const choice = await showError(tr('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -155,7 +156,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
   async function remove(node?: Node): Promise<void> {
     const profile = await pickRedis(node, 'Redis connection to remove');
     if (!profile) return;
-    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
+    const answer = await showWarning(tr('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
     if (answer !== 'Remove') return;
     await redis.disconnect(profile.id);
     await store.remove(profile.id);
@@ -165,18 +166,18 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
 
   /** A wrong password is corrected with one question: the new one is tried first, and only kept if the server takes it. */
   async function reenterPassword(profile: RedisProfile): Promise<void> {
-    const entered = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user || 'default', profile.host), password: true, ignoreFocusOut: true });
+    const entered = await showInput({ title: tr('Connect to {0}', profile.name), prompt: tr('Password for {0}@{1} (leave empty if none)', profile.user || 'default', profile.host), password: true, ignoreFocusOut: true });
     if (entered === undefined) return;
     const via = profile.ssh ? await store.getSshSecret(profile.id) : undefined;
     try {
-      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(redis.test(profile, entered, via), token));
+      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(redis.test(profile, entered, via), token));
       if (tested === CANCELLED) return;
     } catch (err) {
       if (err instanceof CancelledError) return;
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : ['Re-enter Password', 'Edit Connection', 'Show Log'];
-      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+      const choice = await showError(plain(tr('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Re-enter Password') await reenterPassword(profile);
       else if (choice === 'Edit Connection') await edit({ kind: 'redisConn', conn: profile.id });
       else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
@@ -199,15 +200,15 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : kind.auth ? ['Re-enter Password', 'Edit Connection', 'Show Log'] : ['Retry', 'Edit Connection', 'Show Log'];
-      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+      const choice = await showError(plain(tr('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Retry') await connect({ kind: 'redisConn', conn: profile.id });
       else if (choice === 'Re-enter Password') await reenterPassword(profile);
       else if (choice === 'Edit Connection') await edit({ kind: 'redisConn', conn: profile.id });
       else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
       else if (choice === 'Trust Certificate and Retry') {
         const answer = await showWarning(
-          vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
-          { modal: true, detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
+          tr('Stop checking the certificate of {0}?', profile.host),
+          { modal: true, detail: tr('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
           'Trust Certificate',
         );
         if (answer !== 'Trust Certificate') return;
@@ -294,25 +295,25 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     })());
     if (!place) return;
     const typed = await showInput({
-      title: vscode.l10n.t('Search keys in db{0}', place.db),
-      prompt: vscode.l10n.t('A pattern: * any text, ? one character, [ab] one of them (a text with none of these is searched inside the key names)'),
+      title: tr('Search keys in db{0}', place.db),
+      prompt: tr('A pattern: * any text, ? one character, [ab] one of them (a text with none of these is searched inside the key names)'),
       value: place.prefix ? prefixPattern(place.prefix) : '',
       ignoreFocusOut: true,
     });
     if (typed === undefined || typed.trim() === '') return;
     const pattern = /[*?[\]]/.test(typed) ? typed : `*${typed}*`;
     try {
-      const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Searching {0}…', pattern) }, () => tree.search(place.conn, place.db, pattern));
-      if (found.keys.length === 0) return void showInfo(vscode.l10n.t('No key matches {0}.', pattern));
+      const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Searching {0}…', pattern) }, () => tree.search(place.conn, place.db, pattern));
+      if (found.keys.length === 0) return void showInfo(tr('No key matches {0}.', pattern));
       const described = await (await redis.session(place.conn)).describe(place.db, found.keys.slice(0, 1000));
       const pick = await showPick(described.map((k) => ({ label: k.key, description: k.type })), {
-        title: vscode.l10n.t('{0}{1} {2} match {3}', found.keys.length, found.complete ? '' : '+', vscode.l10n.t(found.keys.length === 1 ? 'key' : 'keys'), pattern),
-        placeHolder: vscode.l10n.t('Open a key'),
+        title: tr('{0}{1} {2} match {3}', found.keys.length, found.complete ? '' : '+', tr(found.keys.length === 1 ? 'key' : 'keys'), pattern),
+        placeHolder: tr('Open a key'),
         matchOnDescription: true,
       });
       if (pick) await openKey(place.conn, place.db, pick.label, false);
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Search failed: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Search failed: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -330,18 +331,18 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
         { label: 'zset', description: 'members with a score, ordered by it' },
         { label: 'stream', description: 'an append-only log of entries' },
       ],
-      { placeHolder: vscode.l10n.t('Type of the new key') },
+      { placeHolder: tr('Type of the new key') },
     );
     if (!type) return;
     const name = await showInput({
-      title: vscode.l10n.t('New {0} in db{1}', type.label, db),
-      prompt: vscode.l10n.t('Name of the key ({0} makes folders in the tree)', profile.keyDelimiter ?? DEFAULT_KEY_DELIMITER),
+      title: tr('New {0} in db{1}', type.label, db),
+      prompt: tr('Name of the key ({0} makes folders in the tree)', profile.keyDelimiter ?? DEFAULT_KEY_DELIMITER),
       value: place?.prefix ?? '',
       ignoreFocusOut: true,
-      validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : undefined),
+      validateInput: (v) => (v === '' ? tr('A key needs a name') : undefined),
     });
     if (name === undefined || name === '') return;
-    const ask = (prompt: string, value = ''): Thenable<string | undefined> => showInput({ title: vscode.l10n.t('New {0}: {1}', type.label, name), prompt, value, ignoreFocusOut: true });
+    const ask = (prompt: string, value = ''): Thenable<string | undefined> => showInput({ title: tr('New {0}: {1}', type.label, name), prompt, value, ignoreFocusOut: true });
     let op: Parameters<typeof applyOp>[3];
     switch (type.label) {
       case 'string': {
@@ -388,14 +389,14 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     try {
       const session = await redis.session(profile.id);
       if (Number(await session.call(db, ['EXISTS', name])) === 1) {
-        const answer = await showWarning(vscode.l10n.t('A key named "{0}" exists.', name), { modal: true, detail: 'Writing to it changes it: a string is replaced, the other types get one more row.' }, 'Continue');
+        const answer = await showWarning(tr('A key named "{0}" exists.', name), { modal: true, detail: 'Writing to it changes it: a string is replaced, the other types get one more row.' }, 'Continue');
         if (answer !== 'Continue') return;
       }
       await applyOp(session, db, name, op, false);
       deps.refresh(profile.id);
       await openKey(profile.id, db, name, false);
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Could not create the key: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Could not create the key: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -412,18 +413,18 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     }
     const prefix = node.kind === 'redisFolder' ? node.prefix : '';
     const pattern = prefix === '' ? '*' : prefixPattern(prefix);
-    const { count, exact } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Counting the keys…') }, () => session.count(node.db, pattern, MAX_DELETE_SCAN));
+    const { count, exact } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Counting the keys…') }, () => session.count(node.db, pattern, MAX_DELETE_SCAN));
     if (count === 0) return void showInfo('There are no keys to delete.');
-    const counted = exact ? count.toLocaleString('en') : vscode.l10n.t('at least {0}', count.toLocaleString('en'));
-    const what = prefix === '' ? vscode.l10n.t('all {0} keys of db{1}', counted, node.db) : vscode.l10n.t('the {0} keys that start with "{1}"', counted, prefix);
-    if (!(await allowWrite(profile, vscode.l10n.t('Delete {0}', what), 'It cannot be undone.', true))) return;
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Deleting {0}…', what), cancellable: true }, async (progress, token) => {
+    const counted = exact ? count.toLocaleString('en') : tr('at least {0}', count.toLocaleString('en'));
+    const what = prefix === '' ? tr('all {0} keys of db{1}', counted, node.db) : tr('the {0} keys that start with "{1}"', counted, prefix);
+    if (!(await allowWrite(profile, tr('Delete {0}', what), 'It cannot be undone.', true))) return;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Deleting {0}…', what), cancellable: true }, async (progress, token) => {
       let last = 0;
       const result = await session.deletePattern(node.db, pattern, () => token.isCancellationRequested, (deleted) => {
-        progress.report({ increment: ((deleted - last) / Math.max(1, count)) * 100, message: vscode.l10n.t('{0} deleted', deleted.toLocaleString('en')) });
+        progress.report({ increment: ((deleted - last) / Math.max(1, count)) * 100, message: tr('{0} deleted', deleted.toLocaleString('en')) });
         last = deleted;
       });
-      void showInfo(vscode.l10n.t('{0} {1} deleted{2}.', result.deleted.toLocaleString('en'), vscode.l10n.t(result.deleted === 1 ? 'key was' : 'keys were'), result.cancelled ? vscode.l10n.t(' before it was stopped') : ''));
+      void showInfo(tr('{0} {1} deleted{2}.', result.deleted.toLocaleString('en'), tr(result.deleted === 1 ? 'key was' : 'keys were'), result.cancelled ? tr(' before it was stopped') : ''));
     });
     deps.refresh(node.conn);
   }
@@ -437,7 +438,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       const doc = await vscode.workspace.openTextDocument({ content: `# ${profile.name}: INFO\n${text}`, language: 'ini' });
       await vscode.window.showTextDocument(doc, { preview: true });
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Could not read INFO: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Could not read INFO: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 

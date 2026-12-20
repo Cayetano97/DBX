@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The MongoDB commands of DBX: add, edit, remove, connect and disconnect a MongoDB connection (the explorer's own commands hand MongoDB nodes over to the
 // handlers here), open a collection or a console, make and drop collections and databases, read the statistics of the server's objects.
 import * as vscode from 'vscode';
@@ -84,7 +85,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(candidate, secret, via), token));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(candidate, secret, via), token));
         if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: MongoDB ${version}`);
         break;
@@ -93,7 +94,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
         if (err instanceof CancelledError) return 'cancelled';
         const message = err instanceof Error ? err.message : String(err);
         const certificate = (err as { certificate?: boolean }).certificate === true;
-        const choice = await showError(vscode.l10n.t('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
+        const choice = await showError(tr('Could not connect to {0}', candidate.name), { modal: true, detail: message }, 'Edit', 'Save Anyway', ...(certificate ? ['Trust Certificate'] : []));
         if (choice === 'Trust Certificate') {
           candidate = trusting(candidate);
           continue;
@@ -147,7 +148,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
   async function remove(node?: Node): Promise<void> {
     const profile = await pickMongo(node, 'MongoDB connection to remove');
     if (!profile) return;
-    const answer = await showWarning(vscode.l10n.t('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
+    const answer = await showWarning(tr('Remove connection "{0}"?', profile.name), { modal: true, detail: 'The saved password is deleted too. Nothing changes on the server.' }, 'Remove');
     if (answer !== 'Remove') return;
     await mongo.disconnect(profile.id);
     await store.remove(profile.id);
@@ -157,18 +158,18 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
 
   /** A wrong password is corrected with one question: the new one is tried first, and only kept if the server takes it. */
   async function reenterPassword(profile: MongoProfile): Promise<void> {
-    const entered = await showInput({ title: vscode.l10n.t('Connect to {0}', profile.name), prompt: vscode.l10n.t('Password for {0}@{1} (leave empty if none)', profile.user || 'default', profile.host), password: true, ignoreFocusOut: true });
+    const entered = await showInput({ title: tr('Connect to {0}', profile.name), prompt: tr('Password for {0}@{1} (leave empty if none)', profile.user || 'default', profile.host), password: true, ignoreFocusOut: true });
     if (entered === undefined) return;
     const via = profile.ssh ? await store.getSshSecret(profile.id) : undefined;
     try {
-      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(profile, entered, via), token));
+      const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Testing connection to {0}…', profile.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(profile, entered, via), token));
       if (tested === CANCELLED) return;
     } catch (err) {
       if (err instanceof CancelledError) return;
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : ['Re-enter Password', 'Edit Connection', 'Show Log'];
-      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+      const choice = await showError(plain(tr('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Re-enter Password') await reenterPassword(profile);
       else if (choice === 'Edit Connection') await edit({ kind: 'mongoConn', conn: profile.id });
       else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
@@ -191,15 +192,15 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       const message = err instanceof Error ? err.message : String(err);
       const kind = (err as { auth?: boolean; certificate?: boolean }) ?? {};
       const actions = kind.certificate ? ['Trust Certificate and Retry', 'Edit Connection', 'Show Log'] : kind.auth ? ['Re-enter Password', 'Edit Connection', 'Show Log'] : ['Retry', 'Edit Connection', 'Show Log'];
-      const choice = await showError(plain(vscode.l10n.t('Could not connect to {0}: {1}', profile.name, message)), ...actions);
+      const choice = await showError(plain(tr('Could not connect to {0}: {1}', profile.name, message)), ...actions);
       if (choice === 'Retry') await connect({ kind: 'mongoConn', conn: profile.id });
       else if (choice === 'Re-enter Password') await reenterPassword(profile);
       else if (choice === 'Edit Connection') await edit({ kind: 'mongoConn', conn: profile.id });
       else if (choice === 'Show Log') await vscode.commands.executeCommand('dbx.log.show');
       else if (choice === 'Trust Certificate and Retry') {
         const answer = await showWarning(
-          vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
-          { modal: true, detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
+          tr('Stop checking the certificate of {0}?', profile.host),
+          { modal: true, detail: tr('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
           'Trust Certificate',
         );
         if (answer !== 'Trust Certificate') return;
@@ -277,13 +278,13 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const place = dbOf(node);
     const profile = await pickMongo(node, 'MongoDB connection for the new collection');
     if (!profile) return;
-    const db = place?.db ?? (profile.database || (await showInput({ title: vscode.l10n.t('Database for the new collection'), prompt: vscode.l10n.t('It is created with the collection if it does not exist'), ignoreFocusOut: true, validateInput: (v) => { const problem = validDatabaseName(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } })));
+    const db = place?.db ?? (profile.database || (await showInput({ title: tr('Database for the new collection'), prompt: tr('It is created with the collection if it does not exist'), ignoreFocusOut: true, validateInput: (v) => { const problem = validDatabaseName(v); return problem === undefined ? undefined : tr(problem); } })));
     if (!db) return;
     const name = await showInput({
-      title: vscode.l10n.t('New collection in {0}', db),
-      prompt: vscode.l10n.t('Name of the collection'),
+      title: tr('New collection in {0}', db),
+      prompt: tr('Name of the collection'),
       ignoreFocusOut: true,
-      validateInput: (v) => (v === '' ? vscode.l10n.t('A collection needs a name') : v.includes('$') || v.startsWith('system.') ? vscode.l10n.t('A collection name has no $ and does not start with system.') : undefined),
+      validateInput: (v) => (v === '' ? tr('A collection needs a name') : v.includes('$') || v.startsWith('system.') ? tr('A collection name has no $ and does not start with system.') : undefined),
     });
     if (!name) return;
     if (!(await allowWrite(profile, `Create the collection "${name}"`, `in ${db}`))) return;
@@ -293,7 +294,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       deps.refresh(profile.id);
       await openCollection(profile.id, db, name, false);
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Could not create the collection: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Could not create the collection: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -309,14 +310,14 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
         await session.dropCollection(node.db, node.coll);
         for (const [key, panel] of panels) if (key === `${node.conn}\u0001${node.db}\u0001${node.coll}`) panel.panel.dispose();
       } else {
-        if (profile.readOnly) return void showWarning(vscode.l10n.t('{0} is read only: the database was not dropped.', profile.name));
-        const typed = await showInput({ title: vscode.l10n.t('Drop the database {0}', node.db), prompt: vscode.l10n.t('Everything in {0} is deleted and it cannot be undone. Type the name of the database to confirm.', node.db), ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : vscode.l10n.t('That is not the name of the database')) });
+        if (profile.readOnly) return void showWarning(tr('{0} is read only: the database was not dropped.', profile.name));
+        const typed = await showInput({ title: tr('Drop the database {0}', node.db), prompt: tr('Everything in {0} is deleted and it cannot be undone. Type the name of the database to confirm.', node.db), ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : tr('That is not the name of the database')) });
         if (typed !== node.db) return;
         await session.dropDatabase(node.db);
       }
       deps.refresh(node.conn);
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Could not drop it: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Could not drop it: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 
@@ -336,7 +337,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       const doc = await vscode.workspace.openTextDocument({ content: `// ${title}\n${body}\n`, language: 'javascript' });
       await vscode.window.showTextDocument(doc, { preview: true });
     } catch (err) {
-      void showError(plain(vscode.l10n.t('Could not read the statistics: {0}', err instanceof Error ? err.message : String(err))));
+      void showError(plain(tr('Could not read the statistics: {0}', err instanceof Error ? err.message : String(err))));
     }
   }
 

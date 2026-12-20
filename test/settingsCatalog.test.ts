@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { CONNECTION_OVERRIDES, SETTINGS_CATALOG, SETTING_BY_KEY, SETTING_SECTIONS, validateSettingValue } from '../src/settings/catalog.ts';
+import { LANGUAGES } from '../src/shared/language.ts';
 
 const root = join(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-  contributes: { configuration: { properties: Record<string, { enum?: string[]; scope?: string }> } };
+  contributes: { configuration: { properties: Record<string, { enum?: string[]; enumDescriptions?: string[]; default?: unknown; scope?: string }> } };
 };
 const declared = pkg.contributes.configuration.properties;
 
@@ -54,4 +55,18 @@ test('values are validated against their control, range and options', () => {
   assert.equal(validateSettingValue(nullText, 'NULL'), undefined);
   assert.match(validateSettingValue(nullText, 'a"b') ?? '', /quotes/);
   assert.match(validateSettingValue(nullText, 'a\nb') ?? '', /line breaks/);
+});
+test('the language setting offers auto, English and every translated language', () => {
+  const def = SETTING_BY_KEY.get('dbx.language');
+  assert.ok(def, 'dbx.language is not catalogued');
+  assert.equal(def.section, 'appearance');
+  assert.equal(def.control, 'select');
+  assert.equal(def.appOnly, true);
+  assert.deepEqual((def.options ?? []).map((o) => o.value), [...LANGUAGES]);
+  const manifest = declared['dbx.language'];
+  assert.equal(manifest.default, 'auto');
+  assert.equal(manifest.scope, 'application');
+  assert.equal(manifest.enumDescriptions?.length, LANGUAGES.length);
+  for (const value of LANGUAGES) assert.equal(validateSettingValue(def, value), undefined);
+  assert.match(validateSettingValue(def, 'pt') ?? '', /options/);
 });

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The message boxes, in the display language. Each message is an English key of
 // the l10n bundle (l10n/bundle.l10n.<locale>.json): one with no translation is
 // shown as it is, so English is the fallback.
@@ -13,16 +14,16 @@ const show = async (box: (message: string, ...rest: any[]) => Thenable<any>, mes
   const original = new Map<string, string>();
   const args = rest.map((arg) => {
     if (typeof arg === 'string') {
-      const translated = vscode.l10n.t(arg);
+      const translated = tr(arg);
       if (translated !== arg) original.set(translated, arg);
       return translated;
     }
     if (arg !== null && typeof arg === 'object' && !('title' in arg) && 'detail' in arg && typeof arg.detail === 'string') {
-      return { ...arg, detail: vscode.l10n.t(arg.detail) };
+      return { ...arg, detail: tr(arg.detail) };
     }
     return arg;
   });
-  const answer = await box(vscode.l10n.t(message), ...(args as unknown as [string]));
+  const answer = await box(tr(message), ...(args as unknown as [string]));
   return typeof answer === 'string' ? original.get(answer) ?? answer : answer;
 };
 
@@ -41,8 +42,8 @@ export function showPick(items: readonly string[] | Thenable<readonly string[]>,
 export async function showPick(items: any, options?: vscode.QuickPickOptions): Promise<any> {
   const translated = options === undefined ? undefined : {
     ...options,
-    title: options.title === undefined ? undefined : vscode.l10n.t(options.title),
-    placeHolder: options.placeHolder === undefined ? undefined : vscode.l10n.t(options.placeHolder),
+    title: options.title === undefined ? undefined : tr(options.title),
+    placeHolder: options.placeHolder === undefined ? undefined : tr(options.placeHolder),
   };
   // Items are shown translated but the caller gets the ones it passed back, so
   // comparing what was chosen with what it offered still works.
@@ -50,16 +51,16 @@ export async function showPick(items: any, options?: vscode.QuickPickOptions): P
   const list = await items;
   const shown = (Array.isArray(list) ? list : []).map((item: any) => {
     if (typeof item === 'string') {
-      const text = vscode.l10n.t(item);
+      const text = tr(item);
       original.set(text, item);
       return text;
     }
     if (item === null || typeof item !== 'object') return item;
     const copy = {
       ...item,
-      label: typeof item.label === 'string' ? vscode.l10n.t(item.label) : item.label,
-      description: typeof item.description === 'string' ? vscode.l10n.t(item.description) : item.description,
-      ...(typeof item.detail === 'string' ? { detail: vscode.l10n.t(item.detail) } : {}),
+      label: typeof item.label === 'string' ? tr(item.label) : item.label,
+      description: typeof item.description === 'string' ? tr(item.description) : item.description,
+      ...(typeof item.detail === 'string' ? { detail: tr(item.detail) } : {}),
     };
     original.set(copy, item);
     return copy;
@@ -74,9 +75,9 @@ export const showInput = (options?: vscode.InputBoxOptions, token?: vscode.Cance
   vscode.window.showInputBox(
     options === undefined ? undefined : {
       ...options,
-      title: options.title === undefined ? undefined : vscode.l10n.t(options.title),
-      prompt: options.prompt === undefined ? undefined : vscode.l10n.t(options.prompt),
-      placeHolder: options.placeHolder === undefined ? undefined : vscode.l10n.t(options.placeHolder),
+      title: options.title === undefined ? undefined : tr(options.title),
+      prompt: options.prompt === undefined ? undefined : tr(options.prompt),
+      placeHolder: options.placeHolder === undefined ? undefined : tr(options.placeHolder),
       ...(options.validateInput === undefined ? {} : { validateInput: (value: string) => translatedInputProblem(options.validateInput!(value)) }),
     },
     token,
@@ -88,7 +89,7 @@ type MaybeInputProblem = InputProblem | Thenable<InputProblem>;
 /** What an input's validator says, in the display language; the message a validator returns is its English key. */
 function translatedInputProblem(answer: MaybeInputProblem): MaybeInputProblem {
   if (answer === undefined || answer === null) return answer;
-  if (typeof answer === 'string') return vscode.l10n.t(answer);
+  if (typeof answer === 'string') return tr(answer);
   if (typeof (answer as Thenable<InputProblem>).then === 'function') return Promise.resolve(answer as Thenable<InputProblem>).then(translatedInputProblem);
   return answer;
 }

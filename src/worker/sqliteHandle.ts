@@ -8,6 +8,13 @@ import { Worker } from 'node:worker_threads';
 import type { Cell } from '../shared/codec.ts';
 import type { Control, FromWorker, OpenParams, Param, RawValue, Request, StreamColumn, StreamEvent, StreamResult, WorkerError } from './sqliteProtocol.ts';
 
+const activeWorkers = new Set<Worker>();
+
+/** Hands a new language bundle to every open SQLite thread. */
+export function setSqliteLanguage(bundle: Record<string, unknown> | undefined): void {
+  for (const worker of activeWorkers) worker.postMessage({ type: 'language', l10n: bundle });
+}
+
 /** How long a thread that was asked to stop may take to do so before it is given up on. */
 const GRACE_MS = 750;
 /** How long a thread that is asked to close politely has. */
@@ -167,6 +174,8 @@ export class SqliteHandle {
   private async start(): Promise<{ worker: Worker; version: string }> {
     const l10n = getBundle();
     const worker = new Worker(workerFile(), { workerData: { flag: this.flag.buffer, ...(l10n ? { l10n } : {}) }, env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    activeWorkers.add(worker);
+    worker.on('exit', () => activeWorkers.delete(worker));
     worker.unref();
     this.worker = worker;
     worker.on('message', (message: FromWorker) => {

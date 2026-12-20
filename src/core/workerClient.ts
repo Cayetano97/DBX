@@ -23,7 +23,7 @@ export class WorkerClient {
   private readonly workerPath: string;
   private readonly onExit: (reason: string) => void;
   private readonly compileCacheDir: string | undefined;
-  private readonly bundle: Record<string, unknown> | undefined;
+  private bundle: Record<string, unknown> | undefined;
   private worker: Worker | undefined;
   private readonly pending = new Map<number, Pending>();
   private readonly listeners = new Set<(event: WorkerEvent) => void>();
@@ -35,6 +35,12 @@ export class WorkerClient {
     this.onExit = onExit;
     this.compileCacheDir = compileCacheDir;
     this.bundle = bundle;
+  }
+
+  /** Changes the language bundle the worker translates with; a running worker is told at once. */
+  setLanguage(bundle: Record<string, unknown> | undefined): void {
+    this.bundle = bundle;
+    this.worker?.postMessage({ type: '__language', l10n: bundle });
   }
 
   call<K extends CallName>(type: K, params: Calls[K]['params']): Promise<Calls[K]['result']> {

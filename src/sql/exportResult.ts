@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // "Export results": takes a result set of the last run of an SQL editor to a file. The format is asked for, then the file; the rows
 // are read from the worker's spool in turns, with progress and Cancel.
 import * as path from 'node:path';
@@ -30,8 +31,8 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
     if (sets.length === 1) set = sets[0];
     else {
       const pick = await showPick(
-        sets.map((s) => ({ label: vscode.l10n.t('Result {0}', s.id + 1), description: vscode.l10n.t('{0} rows · {1} columns', s.rows.toLocaleString('en'), s.columns.length), set: s })),
-        { placeHolder: vscode.l10n.t('Result set to export') },
+        sets.map((s) => ({ label: tr('Result {0}', s.id + 1), description: tr('{0} rows · {1} columns', s.rows.toLocaleString('en'), s.columns.length), set: s })),
+        { placeHolder: tr('Result set to export') },
       );
       if (!pick) return;
       set = pick.set;
@@ -43,13 +44,13 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
 
   const format = await showPick(
     RESULT_FORMATS.map((f) => ({ label: f.label, description: f.description, format: f.value, extension: f.extension })),
-    { placeHolder: vscode.l10n.t('Export {0} rows as…', total.toLocaleString('en')), matchOnDescription: true },
+    { placeHolder: tr('Export {0} rows as…', total.toLocaleString('en')), matchOnDescription: true },
   );
   if (!format) return;
 
   let table = 'result';
   if (format.format === 'sql') {
-    const name = await showInput({ title: vscode.l10n.t('Export as INSERT statements'), prompt: vscode.l10n.t('Name of the table the rows go into'), value: table, validateInput: (v) => (v.trim() === '' ? vscode.l10n.t('A name is required') : undefined) });
+    const name = await showInput({ title: tr('Export as INSERT statements'), prompt: tr('Name of the table the rows go into'), value: table, validateInput: (v) => (v.trim() === '' ? tr('A name is required') : undefined) });
     if (name === undefined) return;
     table = name.trim();
   }
@@ -57,9 +58,9 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
   const base = path.basename(session.uri.path).replace(/\.[^.]*$/, '') || 'results';
   const folder = vscode.workspace.getWorkspaceFolder(session.uri)?.uri ?? vscode.Uri.file(path.dirname(session.uri.fsPath));
   const target = await vscode.window.showSaveDialog({
-    title: vscode.l10n.t('Export results'),
+    title: tr('Export results'),
     defaultUri: vscode.Uri.joinPath(folder, `${base}${sets.length > 1 ? `-${chosen.id + 1}` : ''}.${format.extension}`),
-    filters: { [vscode.l10n.t(format.label)]: [format.extension] },
+    filters: { [tr(format.label)]: [format.extension] },
   });
   if (!target) return;
   if (target.scheme !== 'file') return void showError('Results can only be exported to a file on this machine.');
@@ -68,7 +69,7 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
   const csv = csvSettings();
   let cancelled = false;
   try {
-    const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Exporting {0} rows to {1}', total.toLocaleString('en'), path.basename(target.fsPath)), cancellable: true }, async (progress, token) => {
+    const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Exporting {0} rows to {1}', total.toLocaleString('en'), path.basename(target.fsPath)), cancellable: true }, async (progress, token) => {
       token.onCancellationRequested(() => (cancelled = true));
       let last = 0;
       return writeResult({
@@ -87,14 +88,14 @@ export async function exportResultSet(deps: ExportResultDeps, session: DocSessio
         },
       });
     });
-    if (outcome.cancelled) return void vscode.window.setStatusBarMessage(vscode.l10n.t('Export cancelled'), 3000);
-    const notes = [chosen.truncated ? vscode.l10n.t('The result itself was cut at {0} rows (a limit of the query).', chosen.rows.toLocaleString('en')) : undefined, outcome.clipped ? vscode.l10n.t('Excel holds 1,048,576 rows per sheet: the rest was left out.') : undefined].filter(Boolean).join(' ');
-    const open = await showInfo(vscode.l10n.t('Exported {0} rows ({1}) to {2}.{3}', outcome.rows.toLocaleString('en'), sizeText(outcome.bytes), path.basename(target.fsPath), notes ? ` ${notes}` : ''), 'Open', 'Reveal');
+    if (outcome.cancelled) return void vscode.window.setStatusBarMessage(tr('Export cancelled'), 3000);
+    const notes = [chosen.truncated ? tr('The result itself was cut at {0} rows (a limit of the query).', chosen.rows.toLocaleString('en')) : undefined, outcome.clipped ? tr('Excel holds 1,048,576 rows per sheet: the rest was left out.') : undefined].filter(Boolean).join(' ');
+    const open = await showInfo(tr('Exported {0} rows ({1}) to {2}.{3}', outcome.rows.toLocaleString('en'), sizeText(outcome.bytes), path.basename(target.fsPath), notes ? ` ${notes}` : ''), 'Open', 'Reveal');
     if (open === 'Open') await vscode.commands.executeCommand('vscode.open', target);
     else if (open === 'Reveal') await vscode.commands.executeCommand('revealFileInOS', target);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     deps.log.error(`Export of results failed: ${message}`);
-    void showError(vscode.l10n.t('Could not export the results: {0}', message));
+    void showError(tr('Could not export the results: {0}', message));
   }
 }

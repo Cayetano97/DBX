@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import * as vscode from 'vscode';
 import { showWarning, showInfo } from '../ui/messages.ts';
 
@@ -22,13 +23,13 @@ export class HostKeyTrust {
     const where = `${host}:${port}`;
     const answer = known
       ? await showWarning(
-          vscode.l10n.t('The key of the SSH server {0} has changed.', where),
-          { modal: true, detail: vscode.l10n.t('It was {0}\nIt is now {1}\n\nThe server may have been reinstalled, or someone may be between you and it. Only trust the new key if you know it changed.', known, fingerprint) },
+          tr('The key of the SSH server {0} has changed.', where),
+          { modal: true, detail: tr('It was {0}\nIt is now {1}\n\nThe server may have been reinstalled, or someone may be between you and it. Only trust the new key if you know it changed.', known, fingerprint) },
           'Trust New Key',
         )
       : await showInfo(
-          vscode.l10n.t('Connect through the SSH server {0}?', where),
-          { modal: true, detail: vscode.l10n.t('This is the first connection to it. Its key is\n{0}\n\nCheck it against what the server\'s owner gives you; it is remembered, and asked about again only if it changes.', fingerprint) },
+          tr('Connect through the SSH server {0}?', where),
+          { modal: true, detail: tr('This is the first connection to it. Its key is\n{0}\n\nCheck it against what the server\'s owner gives you; it is remembered, and asked about again only if it changes.', fingerprint) },
           'Trust',
         );
     if (!answer) return false;

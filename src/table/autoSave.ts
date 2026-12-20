@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import * as vscode from 'vscode';
 import { showWarning } from '../ui/messages.ts';
 
@@ -30,7 +31,7 @@ export class AutoSaveWarning {
     if (this.shown || mode === 'off' || !vscode.workspace.getConfiguration('dbx.table').get<boolean>('warnAutoSave', true)) return;
     this.shown = true;
     const choice = await showWarning(
-      vscode.l10n.t('VS Code auto save is on ("{0}"), so changes to tables are written to the database without you pressing Save.', mode),
+      tr('VS Code auto save is on ("{0}"), so changes to tables are written to the database without you pressing Save.', mode),
       TURN_OFF,
       KEEP_ON,
       NEVER_AGAIN,

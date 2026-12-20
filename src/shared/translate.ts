@@ -7,6 +7,7 @@ const english = (message: string, ...args: unknown[]): string =>
 
 let translate: Translator = english;
 let activeBundle: Record<string, unknown> | undefined;
+let activeLocale = 'en';
 
 /** Called once at extension activation, before any translatable text is produced. */
 export function setTranslator(next: Translator): void {
@@ -21,6 +22,12 @@ export const setBundle = (bundle: Record<string, unknown> | undefined): void => 
   activeBundle = bundle;
 };
 export const getBundle = (): Record<string, unknown> | undefined => activeBundle;
+
+/** The language code of the active bundle (for <html lang>); English until the extension activates. */
+export const setLocale = (locale: string): void => {
+  activeLocale = locale;
+};
+export const getLocale = (): string => activeLocale;
 /** A translator that reads a l10n bundle (English key → text, or { message }): used by the data worker thread. */
 export function bundleTranslator(bundle: Record<string, unknown> | undefined): Translator {
   return (message, ...args) => {

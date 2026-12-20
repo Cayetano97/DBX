@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Transactions of the SQL editors. An editor either commits each statement as it ends (auto-commit, what every engine does by default) or keeps a
 // transaction open until it is told to commit or roll back (manual commit). Either way the status bar says what the editor is in, because a
 // transaction that is open holds locks and is lost, silently, if the editor closes.
@@ -44,7 +45,7 @@ export class Transactions implements vscode.Disposable {
     const begin = BEGIN[profile.engine];
     if (!begin) return;
     const result = await this.deps.manager.queryExec(queryId, [begin]);
-    if (!result.ok) throw new Error(vscode.l10n.t('Could not begin a transaction: {0}', result.message ?? vscode.l10n.t('the server refused')));
+    if (!result.ok) throw new Error(tr('Could not begin a transaction: {0}', result.message ?? tr('the server refused')));
     session.tx = 'open';
     this.refresh();
   }
@@ -57,7 +58,7 @@ export class Transactions implements vscode.Disposable {
     if (queryId === undefined) {
       // the connection went: the server rolled the transaction back
       session.tx = 'none';
-      if (before !== 'none') void showWarning(vscode.l10n.t('The connection of {0} was lost: its open transaction was rolled back.', this.nameOf(session)));
+      if (before !== 'none') void showWarning(tr('The connection of {0} was lost: its open transaction was rolled back.', this.nameOf(session)));
       this.refresh();
       return;
     }
@@ -91,12 +92,12 @@ export class Transactions implements vscode.Disposable {
     if (session.running) return void showInfo('Wait for the query to finish first.');
     const result = await this.deps.manager.queryExec(session.queryId, [sql]);
     if (!result.ok) {
-      void showError(vscode.l10n.t('The transaction could not be {0}: {1}', vscode.l10n.t(done), result.message ?? vscode.l10n.t('the server refused')));
+      void showError(tr('The transaction could not be {0}: {1}', tr(done), result.message ?? tr('the server refused')));
       return;
     }
     session.tx = 'none';
     this.refresh();
-    vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) Transaction {0} on {1}', vscode.l10n.t(done), profile.name), 3000);
+    vscode.window.setStatusBarMessage(tr('$(check) Transaction {0} on {1}', tr(done), profile.name), 3000);
   }
 
   /** The status bar item's menu: end the transaction, or change how this editor commits. */
@@ -119,7 +120,7 @@ export class Transactions implements vscode.Disposable {
         this.refresh();
       },
     });
-    const pick = await showPick(items, { placeHolder: vscode.l10n.t('{0}: {1}{2}', profile.name, modeLabel(mode), session.tx === 'open' ? vscode.l10n.t(', transaction open') : session.tx === 'failed' ? vscode.l10n.t(', transaction failed') : '') });
+    const pick = await showPick(items, { placeHolder: tr('{0}: {1}{2}', profile.name, modeLabel(mode), session.tx === 'open' ? tr(', transaction open') : session.tx === 'failed' ? tr(', transaction failed') : '') });
     await pick?.run();
   }
 
@@ -133,20 +134,20 @@ export class Transactions implements vscode.Disposable {
     const state: TxState = session.tx;
     this.item.text =
       state === 'failed'
-        ? `$(error) ${vscode.l10n.t('Transaction failed')}`
+        ? `$(error) ${tr('Transaction failed')}`
         : state === 'open'
-          ? `$(circle-filled) ${vscode.l10n.t('Transaction open')}`
+          ? `$(circle-filled) ${tr('Transaction open')}`
           : mode === 'manual'
-            ? `$(lock) ${vscode.l10n.t('Manual commit')}`
-            : `$(git-commit) ${vscode.l10n.t('Auto-commit')}`;
+            ? `$(lock) ${tr('Manual commit')}`
+            : `$(git-commit) ${tr('Auto-commit')}`;
     this.item.tooltip =
       state === 'failed'
-        ? vscode.l10n.t('The transaction had an error: it has to be rolled back before anything else runs. Click for the options.')
+        ? tr('The transaction had an error: it has to be rolled back before anything else runs. Click for the options.')
         : state === 'open'
-          ? vscode.l10n.t('Changes made in this editor are not permanent until they are committed. Click to commit or roll back.')
+          ? tr('Changes made in this editor are not permanent until they are committed. Click to commit or roll back.')
           : mode === 'manual'
-            ? vscode.l10n.t('This editor keeps a transaction open until you commit or roll back. Click to change.')
-            : vscode.l10n.t('Each statement is committed as it ends. Click to switch to manual commit.');
+            ? tr('This editor keeps a transaction open until you commit or roll back. Click to change.')
+            : tr('Each statement is committed as it ends. Click to switch to manual commit.');
     this.item.backgroundColor = state === 'failed' ? new vscode.ThemeColor('statusBarItem.errorBackground') : state === 'open' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     this.item.show();
   }
@@ -155,11 +156,11 @@ export class Transactions implements vscode.Disposable {
   released(session: DocSession): void {
     if (session.tx === 'none' || session.queryId === undefined) return;
     session.tx = 'none';
-    void showWarning(vscode.l10n.t('{0} had an open transaction: its changes were not committed, and were rolled back.', this.nameOf(session)));
+    void showWarning(tr('{0} had an open transaction: its changes were not committed, and were rolled back.', this.nameOf(session)));
   }
 
   private nameOf(session: DocSession): string {
-    return session.uri.path.split('/').pop() || vscode.l10n.t('The editor');
+    return session.uri.path.split('/').pop() || tr('The editor');
   }
 
   dispose(): void {

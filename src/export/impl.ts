@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Export, host side: one panel for each export being set up, opened from a node of the tree (a connection, a schema, a folder, a table, a
 // view or a column) with what was clicked already chosen. The page lets the person widen or narrow that, pick the format and the file or
 // folder; the host reads the catalog for it, then hands the worker the job. This is the part that is loaded when the first export is
@@ -68,7 +69,7 @@ export function summarize(result: ExportJobResult): string {
   const files = `${count(result.files.length)} ${result.files.length === 1 ? 'file' : 'files'}`;
   const rows = result.rows > 0 ? `${count(result.rows)} ${result.rows === 1 ? 'row' : 'rows'} in ` : '';
   const failed = result.errors.length > 0 ? `, ${count(result.errors.length)} failed` : '';
-  return `${result.cancelled ? vscode.l10n.t('Stopped: ') : vscode.l10n.t('Exported ')}${rows}${files} (${formatBytes(result.bytes)}) in ${seconds}${failed}.`;
+  return `${result.cancelled ? tr('Stopped: ') : tr('Exported ')}${rows}${files} (${formatBytes(result.bytes)}) in ${seconds}${failed}.`;
 }
 
 /** One export being set up, or running. */
@@ -198,16 +199,16 @@ export class ExportSession implements vscode.Disposable {
   private async start(request: PageRequest): Promise<ExportJobResult | undefined> {
     const refusal = checkRequest(request);
     if (refusal) {
-      this.post({ type: 'failed', message: vscode.l10n.t(refusal) });
+      this.post({ type: 'failed', message: tr(refusal) });
       return undefined;
     }
     if (!path.isAbsolute(request.path.trim())) {
-      this.post({ type: 'failed', message: vscode.l10n.t('Write the whole path, starting from the drive or the root (Browse… finds it).') });
+      this.post({ type: 'failed', message: tr('Write the whole path, starting from the drive or the root (Browse… finds it).') });
       return undefined;
     }
     const target = request.path.trim();
     if (!(await this.confirmOverwrite(request.layout, target))) {
-      this.post({ type: 'failed', message: vscode.l10n.t('Nothing was written.') });
+      this.post({ type: 'failed', message: tr('Nothing was written.') });
       return undefined;
     }
     await this.remember(request, target);
@@ -221,7 +222,7 @@ export class ExportSession implements vscode.Disposable {
       return result;
     } catch (err) {
       this.post({ type: 'failed', message: plain(message(err)) });
-      if (this.closed) void showError(plain(vscode.l10n.t('Export failed: {0}', message(err))));
+      if (this.closed) void showError(plain(tr('Export failed: {0}', message(err))));
       throw err;
     }
   }
@@ -238,12 +239,12 @@ export class ExportSession implements vscode.Disposable {
     try {
       const stats = await fs.stat(target);
       if (layout === 'file') {
-        if (stats.isDirectory()) throw new Error(vscode.l10n.t('{0} is a folder: choose a file name.', target));
-        return this.hooks.confirm(vscode.l10n.t('Replace {0}?', path.basename(target)), vscode.l10n.t('{0} already exists.', target));
+        if (stats.isDirectory()) throw new Error(tr('{0} is a folder: choose a file name.', target));
+        return this.hooks.confirm(tr('Replace {0}?', path.basename(target)), tr('{0} already exists.', target));
       }
-      if (!stats.isDirectory()) throw new Error(vscode.l10n.t('{0} is a file: choose a folder.', target));
+      if (!stats.isDirectory()) throw new Error(tr('{0} is a file: choose a folder.', target));
       const entries = await fs.readdir(target);
-      return entries.length === 0 || this.hooks.confirm(vscode.l10n.t('Write in {0}?', path.basename(target)), vscode.l10n.t('The folder already has {0} {1}. Files with the same names are replaced.', count(entries.length), vscode.l10n.t(entries.length === 1 ? 'item' : 'items')));
+      return entries.length === 0 || this.hooks.confirm(tr('Write in {0}?', path.basename(target)), tr('The folder already has {0} {1}. Files with the same names are replaced.', count(entries.length), tr(entries.length === 1 ? 'item' : 'items')));
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true;
       throw err;
@@ -278,12 +279,12 @@ export function create(deps: ExportDeps): Implementation {
     async browse(layout, format, current) {
       const start = current.trim() === '' ? startFolder(deps.state) : current;
       if (layout === 'folder') {
-        const picked = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: vscode.l10n.t('Export here'), title: vscode.l10n.t('Choose the folder to write the files in'), defaultUri: vscode.Uri.file(start) });
+        const picked = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: tr('Export here'), title: tr('Choose the folder to write the files in'), defaultUri: vscode.Uri.file(start) });
         return picked?.[0]?.fsPath;
       }
       const extension = FORMAT_EXTENSION[format];
-      const filters: Record<string, string[]> = format === 'sql' ? { [vscode.l10n.t('SQL files')]: ['sql'] } : format.startsWith('csv') ? { [vscode.l10n.t('CSV files')]: ['csv'] } : format === 'tsv' ? { [vscode.l10n.t('Tab-separated files')]: ['tsv', 'tab'] } : { [vscode.l10n.t('JSON files')]: ['json', 'ndjson', 'jsonl'] };
-      const picked = await vscode.window.showSaveDialog({ title: vscode.l10n.t('Export to a file'), saveLabel: vscode.l10n.t('Export'), defaultUri: vscode.Uri.file(current.trim() === '' ? path.join(start, `export.${extension}`) : current), filters: { ...filters, [vscode.l10n.t('All files')]: ['*'] } });
+      const filters: Record<string, string[]> = format === 'sql' ? { [tr('SQL files')]: ['sql'] } : format.startsWith('csv') ? { [tr('CSV files')]: ['csv'] } : format === 'tsv' ? { [tr('Tab-separated files')]: ['tsv', 'tab'] } : { [tr('JSON files')]: ['json', 'ndjson', 'jsonl'] };
+      const picked = await vscode.window.showSaveDialog({ title: tr('Export to a file'), saveLabel: tr('Export'), defaultUri: vscode.Uri.file(current.trim() === '' ? path.join(start, `export.${extension}`) : current), filters: { ...filters, [tr('All files')]: ['*'] } });
       return picked?.fsPath;
     },
   };
@@ -297,7 +298,7 @@ export function create(deps: ExportDeps): Implementation {
     if (profiles.length === 1) return profiles[0].id;
     const picked = await showPick(
       profiles.map((p) => ({ label: p.name, description: p.engine, id: p.id })),
-      { title: vscode.l10n.t('Export'), placeHolder: vscode.l10n.t('Which connection?') },
+      { title: tr('Export'), placeHolder: tr('Which connection?') },
     );
     return picked?.id;
   }
