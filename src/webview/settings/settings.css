@@ -162,11 +162,13 @@
 .st-nav-count {
   font-size: 0.85em;
   color: var(--vscode-descriptionForeground);
-  background: var(--vscode-badge-background);
-  color: var(--vscode-badge-foreground);
-  border-radius: 8px;
-  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
   flex: none;
+}
+/* On the active row the muted token is not paired with the selection background, so the count takes the selection foreground instead. */
+.st-nav-item.st-on .st-nav-count {
+  color: inherit;
+  opacity: 0.8;
 }
 .st-main {
   overflow-y: auto;
@@ -296,9 +298,69 @@
   align-items: center;
   gap: 6px;
 }
+.st-numbox {
+  display: inline-flex;
+  align-items: stretch;
+  width: min(132px, 100%);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+}
+.st-numbox:focus-within {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
+.st-numbox > .st-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.st-numbox > .st-input:focus-visible {
+  outline: none;
+}
 .st-num {
-  width: min(110px, 100%);
   text-align: right;
+  /* The page's own steppers replace the native spinner, which renders as a foreign light box on dark themes and covers short values. */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.st-num::-webkit-inner-spin-button,
+.st-num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.st-stepper {
+  display: inline-flex;
+  flex-direction: column;
+  flex: none;
+  width: 20px;
+  border-left: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+}
+.st-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  padding: 0;
+  cursor: pointer;
+  font-size: 0.78em;
+  line-height: 1;
+}
+.st-step:first-child {
+  border-bottom: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+}
+.st-step:hover:not(:disabled) {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+.st-step:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .st-unit {
   color: var(--vscode-descriptionForeground);

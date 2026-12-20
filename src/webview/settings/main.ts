@@ -408,7 +408,31 @@ class SettingsPage {
         }
         post({ type: 'set', key: f.key, value: n, target: this.scope });
       });
-      wrap.append(input);
+      const box = el('span', 'st-numbox');
+      const stepper = el('span', 'st-stepper');
+      const stepButton = (iconName: string, label: string, atBound: boolean, up: boolean): HTMLButtonElement => {
+        const b = el('button', 'st-step');
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.disabled = disabledScope || atBound;
+        b.setAttribute('aria-label', t(label));
+        b.title = t(label);
+        b.append(icon(iconName));
+        b.addEventListener('mousedown', (e) => e.preventDefault());
+        b.addEventListener('click', () => {
+          if (up) input.stepUp();
+          else input.stepDown();
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        return b;
+      };
+      const current = Number(f.value);
+      stepper.append(
+        stepButton('chevron-up', 'Increase', f.max !== undefined && Number.isFinite(current) && current >= f.max, true),
+        stepButton('chevron-down', 'Decrease', f.min !== undefined && Number.isFinite(current) && current <= f.min, false),
+      );
+      box.append(input, stepper);
+      wrap.append(box);
       if (f.unit) wrap.append(el('span', 'st-unit', f.unit));
       control.append(wrap);
     } else {

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - There is no longer a separate light/dark choice for DBX themes: the `dbx.themeMode` setting, the Theme mode control in Settings → Appearance and the **DBX: Select Color Theme Mode** command are gone, and choosing a color theme is the only choice left. A theme that has dark and light colors now follows the editor's theme automatically, and a theme with one set of colors keeps it under any editor theme. A `dbx.themeMode` value left in settings is ignored.
 - The theme gallery in Settings → Appearance no longer labels themes "Follows the editor theme": a theme that has dark and light colors still takes the variant that matches the editor theme, as before.
 - The theme gallery cards in Settings → Appearance are now compact one-line cards (they only carry a name, so the old two-line height was empty space), and the selected theme is marked with a check and the accent border instead of a “Current” label.
+- The counts in the Settings section navigation are plain muted numbers now, not blue badges: they are a fixed field count per section, and the badge colour is the one VS Code uses for notifications.
+- Number fields in Settings no longer use the browser's native spin buttons, which rendered as a light box over dark inputs and covered short values: they now have the page's own up/down stepper buttons inside the field, with the arrow keys working as before.
 
 ### Fixed
 
