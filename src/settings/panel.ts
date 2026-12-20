@@ -185,6 +185,7 @@ class SettingsPanel implements vscode.Disposable {
     }
     try {
       if (def.key === 'dbx.theme') {
+        this.previewing = false;
         await this.deps.themes.setTheme(String(value));
       } else {
         await vscode.workspace.getConfiguration('dbx').update(this.tail(key), value, target === 'global' ? vscode.ConfigurationTarget.Global : vscode.ConfigurationTarget.Workspace);
@@ -201,6 +202,7 @@ class SettingsPanel implements vscode.Disposable {
     if (!def) return;
     try {
       if (def.key === 'dbx.theme' && target === 'global') {
+        this.previewing = false;
         await this.deps.themes.setTheme('default');
       } else {
         await vscode.workspace.getConfiguration('dbx').update(this.tail(key), undefined, target === 'global' ? vscode.ConfigurationTarget.Global : vscode.ConfigurationTarget.Workspace);

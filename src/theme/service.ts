@@ -92,6 +92,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
   private css = '';
   private paletteKey = 'null';
   private previewing: string | undefined;
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private run = 0;
 
   constructor(context: vscode.ExtensionContext, log: vscode.LogOutputChannel) {
@@ -152,17 +153,38 @@ export class ThemeService implements PageThemes, vscode.Disposable {
   }
 
   async setTheme(id: string): Promise<void> {
+    // Saving ends any preview first, so the configuration change resolves to the new theme
+    // directly instead of repainting the old saved one on the way.
+    this.previewing = undefined;
+    this.clearPreviewTimer();
     await vscode.workspace.getConfiguration('dbx').update('theme', id, vscode.ConfigurationTarget.Global);
   }
 
   async setMode(mode: 'system' | 'dark' | 'light'): Promise<void> {
+    this.previewing = undefined;
+    this.clearPreviewTimer();
     await vscode.workspace.getConfiguration('dbx').update('themeMode', mode, vscode.ConfigurationTarget.Global);
   }
 
   /** Shows a theme without saving it (the picker does it as the cursor moves); `undefined` goes back to the saved one. */
   preview(id: string | undefined): void {
+    this.clearPreviewTimer();
     this.previewing = id;
-    void this.refresh();
+    if (id !== undefined) {
+      void this.refresh();
+      return;
+    }
+    // Restoring the saved theme is deferred a moment: sweeping across the gallery leaves one card
+    // and enters the next in the same breath, and repainting the saved theme in between flickers.
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = undefined;
+      void this.refresh();
+    }, 80);
+  }
+
+  private clearPreviewTimer(): void {
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = undefined;
   }
 
   /** Makes the folder for custom themes, with an example in it the first time, and opens it. */
@@ -188,6 +210,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
   }
 
   dispose(): void {
+    this.clearPreviewTimer();
     this.run++;
     for (const listener of this.listeners) listener.dispose();
     this.watcher?.dispose();
@@ -204,6 +227,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
   }
 
   private async refresh(): Promise<void> {
+    this.clearPreviewTimer();
     const run = ++this.run;
     const palette = await this.paletteFor(this.previewing ?? colorThemeName());
     if (run !== this.run) return;

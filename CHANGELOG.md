@@ -5,6 +5,12 @@ All notable changes to DBX are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Picking a color theme in Settings → Appearance flashed the old theme and repainted repeatedly — the preview was cleared before the choice was saved, and the page's own re-renders generated fresh leave/enter events on the theme cards — which could also swallow the next click. Saving a theme now ends its preview in the same step, re-render and scroll artefacts no longer preview, and moving from one card to the next no longer repaints the saved theme in between.
+
 ## [0.2.3] - 2026-12-20
 
 ### Fixed

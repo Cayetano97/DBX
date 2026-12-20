@@ -40,6 +40,12 @@ class SettingsPage {
   private readonly errors = new Map<string, string>();
   private lastFocus = '';
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The theme the host is currently previewing for this page, if any; repeats are not sent again. */
+  private previewId: string | undefined;
+  /** While the page is rebuilt: the destroyed cards' blur/leave events are not the person's doing. */
+  private rendering = false;
+  private scrolling = false;
+  private scrollTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly app: HTMLElement;
   private readonly statusEl: HTMLElement;
@@ -85,6 +91,14 @@ class SettingsPage {
     this.nav = el('nav', 'st-nav');
     this.nav.setAttribute('aria-label', t('Settings sections'));
     this.main = el('main', 'st-main');
+    this.main.addEventListener('scroll', () => {
+      // While the page scrolls, cards pass under a still pointer: do not preview each one crossed.
+      this.scrolling = true;
+      if (this.scrollTimer) clearTimeout(this.scrollTimer);
+      this.scrollTimer = setTimeout(() => {
+        this.scrolling = false;
+      }, 150);
+    });
     const layout = el('div', 'st-layout');
     layout.append(this.nav, this.main);
     const loading = el('p', 'st-loading', t('Loading settings…'));
@@ -174,6 +188,7 @@ class SettingsPage {
 
     if (!snap) return;
     const scroll = this.main.scrollTop;
+    this.rendering = true;
     this.renderNav();
     this.main.textContent = '';
     let shown = 0;
@@ -194,6 +209,7 @@ class SettingsPage {
       const target = this.main.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(this.lastFocus)}"]`);
       target?.focus({ preventScroll: true });
     }
+    this.rendering = false;
   }
 
   private renderNav(): void {
@@ -488,6 +504,13 @@ class SettingsPage {
     if (grid.childNodes.length > 0) host.append(grid);
   }
 
+  /** Asks the host to preview a theme (or restore the saved one); what is already shown is not asked again. */
+  private previewTheme(id: string | undefined): void {
+    if (this.previewId === id) return;
+    this.previewId = id;
+    post({ type: 'previewTheme', id });
+  }
+
   private renderAppearance(host: HTMLElement): void {
     const snap = this.snapshot;
     if (!snap) return;
@@ -511,12 +534,27 @@ class SettingsPage {
       if (custom) meta.append(el('span', 'st-badge', t('Yours')));
       if (current) meta.append(el('span', 'st-badge st-badge-on', t('Current')));
       b.append(meta);
-      b.addEventListener('mouseenter', () => post({ type: 'previewTheme', id }));
-      b.addEventListener('mouseleave', () => post({ type: 'previewTheme', id: undefined }));
-      b.addEventListener('focus', () => post({ type: 'previewTheme', id }));
-      b.addEventListener('blur', () => post({ type: 'previewTheme', id: undefined }));
+      // Rebuilding the page destroys and recreates this button under the pointer (and refocuses it):
+      // those events must not look like the person leaving and re-entering the card, or the host
+      // repaints the saved theme and then this one again and again.
+      b.addEventListener('mouseenter', () => {
+        if (!this.scrolling && !this.rendering) this.previewTheme(id);
+      });
+      b.addEventListener('mouseleave', () => {
+        if (!this.rendering && this.previewId === id) this.previewTheme(undefined);
+      });
+      b.addEventListener('focus', () => {
+        if (!this.rendering) this.previewTheme(id);
+      });
+      b.addEventListener('blur', (e) => {
+        if (this.rendering) return;
+        const next = e.relatedTarget instanceof HTMLElement ? e.relatedTarget.dataset.theme : undefined;
+        if (next === undefined && this.previewId === id) this.previewTheme(undefined);
+      });
       b.addEventListener('click', () => {
-        post({ type: 'previewTheme', id: undefined });
+        // No preview-clearing first: the host drops the preview when it saves, so the page goes
+        // straight from the previewed theme to the saved one instead of flashing the old theme.
+        this.previewId = id;
         post({ type: 'set', key: 'dbx.theme', value: id, target: 'global' });
       });
       return b;

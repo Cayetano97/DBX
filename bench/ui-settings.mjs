@@ -293,6 +293,13 @@ try {
   // The appearance gallery applies a theme, and the page recolors with it.
   await nav('Appearance').click();
   await page.waitForTimeout(500);
+  // Count the theme stylesheets the host sends: picking a theme must paint it once and settle,
+  // not flash the old theme and the new one back and forth (which also ate the next click).
+  await settingsFrame().then((fr) => fr.evaluate(() => {
+    window.__themePaints = 0;
+    window.addEventListener('message', (e) => { if (e.data?.type === 'dbx.theme') window.__themePaints++; });
+  })).catch(() => {});
+  const themePaints = () => settingsFrame().then((fr) => fr.evaluate(() => window.__themePaints ?? -1)).catch(() => -1);
   await section('appearance').locator('.st-theme-card[data-theme="gruvbox"]').click();
   check('picking Gruvbox writes dbx.theme', await until(() => saved()['dbx.theme'] === 'gruvbox', Boolean), JSON.stringify(saved()['dbx.theme']));
   await shot('02-appearance');
@@ -300,6 +307,14 @@ try {
   // Hovering a theme previews it on this page without saving; leaving restores the saved one.
   const themeBg = async () => settingsFrame().then((fr) => fr.evaluate(() => getComputedStyle(document.body).getPropertyValue('--vscode-editor-background').trim()));
   const appliedBg = await themeBg();
+  await page.waitForTimeout(1200);
+  const paints = await themePaints();
+  check('picking Gruvbox settles without repainting other themes', paints >= 0 && paints <= 2 && (await themeBg()) === appliedBg, `paints=${paints}`);
+  // A second pick straight after the first takes effect (the flicker used to swallow it).
+  await section('appearance').locator('.st-theme-card[data-theme="tokyonight"]').click();
+  check('picking a second theme right after the first works', await until(() => saved()['dbx.theme'] === 'tokyonight', Boolean), JSON.stringify(saved()['dbx.theme']));
+  await section('appearance').locator('.st-theme-card[data-theme="gruvbox"]').click();
+  check('…and picking the first one again takes effect', await until(() => saved()['dbx.theme'] === 'gruvbox', Boolean), JSON.stringify(saved()['dbx.theme']));
   await section('appearance').locator('.st-theme-card[data-theme="tokyonight"]').hover();
   await page.waitForTimeout(800);
   const previewBg = await themeBg();
