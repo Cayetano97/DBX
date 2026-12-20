@@ -208,11 +208,6 @@
         "icon": "$(symbol-color)"
       },
       {
-        "command": "dbx.theme.mode",
-        "title": "%command.dbx.theme.mode.title%",
-        "category": "DBX"
-      },
-      {
         "command": "dbx.theme.openFolder",
         "title": "%command.dbx.theme.openFolder.title%",
         "category": "DBX"
@@ -1494,21 +1489,6 @@
           "type": "string",
           "default": "default",
           "markdownDescription": "%config.dbx.theme.md%"
-        },
-        "dbx.themeMode": {
-          "type": "string",
-          "enum": [
-            "system",
-            "dark",
-            "light"
-          ],
-          "enumDescriptions": [
-            "%config.dbx.themeMode.enum.system%",
-            "%config.dbx.themeMode.enum.dark%",
-            "%config.dbx.themeMode.enum.light%"
-          ],
-          "default": "system",
-          "description": "%config.dbx.themeMode.description%"
         },
         "dbx.connection.timeoutSeconds": {
           "type": "number",

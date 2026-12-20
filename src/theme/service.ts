@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { colorThemeMode, colorThemeName } from '../core/settings.ts';
+import { colorThemeName } from '../core/settings.ts';
 import { modesOf, paletteCss, parseThemeFile, resolveTheme, type Mode, type Palette, type ThemeFile } from './palette.ts';
 import type { PageThemes } from './pages.ts';
 
@@ -101,7 +101,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
     this.folder = vscode.Uri.joinPath(context.globalStorageUri, 'themes');
     this.listeners = [
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('dbx.theme') || e.affectsConfiguration('dbx.themeMode')) void this.refresh();
+        if (e.affectsConfiguration('dbx.theme')) void this.refresh();
       }),
       vscode.window.onDidChangeActiveColorTheme(() => void this.refresh()),
     ];
@@ -160,12 +160,6 @@ export class ThemeService implements PageThemes, vscode.Disposable {
     await vscode.workspace.getConfiguration('dbx').update('theme', id, vscode.ConfigurationTarget.Global);
   }
 
-  async setMode(mode: 'system' | 'dark' | 'light'): Promise<void> {
-    this.previewing = undefined;
-    this.clearPreviewTimer();
-    await vscode.workspace.getConfiguration('dbx').update('themeMode', mode, vscode.ConfigurationTarget.Global);
-  }
-
   /** Shows a theme without saving it (the picker does it as the cursor moves); `undefined` goes back to the saved one. */
   preview(id: string | undefined): void {
     this.clearPreviewTimer();
@@ -220,8 +214,6 @@ export class ThemeService implements PageThemes, vscode.Disposable {
   // ---- working out the theme ----
 
   private mode(): Mode {
-    const setting = colorThemeMode();
-    if (setting !== 'system') return setting;
     const kind = vscode.window.activeColorTheme.kind;
     return kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight ? 'light' : 'dark';
   }

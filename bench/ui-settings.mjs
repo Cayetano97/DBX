@@ -342,7 +342,6 @@ try {
   // ---- every field: set it through the page, then restore its default through the page ----
   const matrix = [
     ['dbx.connection.timeoutSeconds', 'Connections', 'number', 42],
-    ['dbx.themeMode', 'Appearance', 'segments', 'light'],
     ['dbx.sql.transactionMode', 'SQL Editor', 'select', 'manual'],
     ['dbx.sql.timeoutSeconds', 'SQL Editor', 'number', 7],
     ['dbx.sql.notifyAfterSeconds', 'SQL Editor', 'number', 3],

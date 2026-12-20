@@ -140,13 +140,21 @@ const palette = async (command) => {
 const pick = async (command, entry) => {
   await palette(command);
   // the picker has its own title: until it shows, what is on screen is still the command palette and typing would go to it
-  const title = command.includes('Mode') ? 'DBX color theme mode' : 'DBX color theme';
+  const title = 'DBX color theme';
   await page.waitForFunction((t) => document.querySelector('.quick-input-title')?.textContent === t, title, { timeout: 30_000 });
   await page.waitForTimeout(300);
   await page.keyboard.type(entry);
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(500);
+};
+/** Switches the editor's own color theme by writing the scratch profile's settings.json — the file VS Code itself persists the choice to (driving the theme picker by keyboard is flaky: an Enter meant for the picker can land on the marketplace entry). */
+const editorTheme = async (name) => {
+  const file = join(userDir, 'settings.json');
+  const settings = JSON.parse(readFileSync(file, 'utf8'));
+  settings['workbench.colorTheme'] = name;
+  writeFileSync(file, JSON.stringify(settings, null, 2));
+  await page.waitForTimeout(1000);
 };
 /** Takes an entry of the context menu that is open: points at it, waits until the menu has it selected, and presses Enter. */
 const menuItem = async (label) => {
@@ -247,23 +255,22 @@ try {
   check('and the tree icon changes color', gruvIcon.svg !== icon.svg && gruvIcon.svg.includes('fill="#'), gruvIcon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
   await shot('03-gruvbox-dark');
 
-  await pick('DBX: Select Color Theme Mode…', 'Light');
+  // ---- the same theme follows the editor: light colors under a light editor theme, dark under a dark one ----
+  await editorTheme('Default Light Modern');
   now = await until(() => pageColors(frame), (c) => c.background === '#fbf1c7');
-  check('mode Light uses the theme’s light colors', now.background === '#fbf1c7' && now.scheme === 'light', JSON.stringify(now));
+  check('the theme follows the editor to its light colors', now.background === '#fbf1c7' && now.scheme === 'light', JSON.stringify(now));
   await shot('04-gruvbox-light');
   const light = await audit(page);
   check('the page has no accessibility finding in a light theme', light.length === 0, describe(light));
 
-  await pick('DBX: Select Color Theme Mode…', 'System');
+  await editorTheme('Default Dark Modern');
   now = await until(() => pageColors(frame), (c) => c.background === '#282828');
-  check('mode System follows the editor (a dark one here)', now.background === '#282828', JSON.stringify(now));
+  check('and back to its dark colors under a dark editor', now.background === '#282828' && now.scheme === 'dark', JSON.stringify(now));
 
-  // ---- a theme with one mode gives it to both ----
+  // ---- a theme with one set of colors keeps it under any editor theme ----
   await pick('DBX: Select Color Theme…', 'Monokai');
-  await pick('DBX: Select Color Theme Mode…', 'Light');
   now = await until(() => pageColors(frame), (c) => c.background === '#272822');
-  check('a theme with one mode keeps it in the other', now.background === '#272822' && now.scheme === 'dark', JSON.stringify(now));
-  await pick('DBX: Select Color Theme Mode…', 'System');
+  check('a theme with one set of colors keeps it', now.background === '#272822' && now.scheme === 'dark', JSON.stringify(now));
 
   // ---- every theme in the page: the colors it gets are the ones it says ----
   for (const [name, background] of [['Dracula', '#282a36'], ['Nord', '#2e3440'], ['Catppuccin Macchiato', '#24273a'], ['Pine', '#191724']]) {

@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
-import { colorThemeMode, colorThemeName } from '../core/settings.ts';
+import { colorThemeName } from '../core/settings.ts';
 import type { ThemeService } from './service.ts';
-import { showPick } from '../ui/messages.ts';
 
 interface ThemeItem extends vscode.QuickPickItem {
   id: string;
@@ -42,24 +41,9 @@ async function selectTheme(themes: ThemeService): Promise<void> {
   themes.preview(undefined);
 }
 
-async function selectMode(themes: ThemeService): Promise<void> {
-  const current = colorThemeMode();
-  const modes = [
-    { id: 'system', label: 'System', detail: 'Dark when the editor theme is dark, light when it is light' },
-    { id: 'dark', label: 'Dark', detail: 'Always the theme’s dark colors' },
-    { id: 'light', label: 'Light', detail: 'Always the theme’s light colors' },
-  ] as const;
-  const choice = await showPick(
-    modes.map((m) => ({ ...m, description: m.id === current ? 'current' : undefined })),
-    { title: 'DBX color theme mode', placeHolder: 'Which colors of the theme to use' },
-  );
-  if (choice) await themes.setMode(choice.id);
-}
-
 export function registerThemeCommands(themes: ThemeService): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('dbx.theme.select', () => selectTheme(themes)),
-    vscode.commands.registerCommand('dbx.theme.mode', () => selectMode(themes)),
     vscode.commands.registerCommand('dbx.theme.openFolder', () => themes.openCustomFolder()),
   ];
 }

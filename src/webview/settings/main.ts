@@ -245,7 +245,7 @@ class SettingsPage {
     const section = snap.sections.find((s) => s.id === id);
     if (!section) return undefined;
     const searching = this.query.trim() !== '';
-    const fields = snap.fields.filter((f) => f.section === id && f.control !== 'theme' && f.key !== 'dbx.themeMode' && this.fieldMatches(f));
+    const fields = snap.fields.filter((f) => f.section === id && f.control !== 'theme' && this.fieldMatches(f));
 
     let specialMatch = !searching;
     if (searching) {
@@ -519,8 +519,7 @@ class SettingsPage {
       warn.append(icon('warning'), el('span', '', t('A high-contrast editor theme is on, so it wins over every DBX theme. Your choice is kept for the other themes.')));
       host.append(warn);
     }
-    const modesText = (modes: readonly string[]): string =>
-      modes.length >= 2 ? t('Dark and light') : modes[0] === 'light' ? t('Light only') : t('Dark only');
+    const modesText = (modes: readonly string[]): string => (modes.length >= 2 ? t('Follows the editor theme') : '');
     const card = (id: string, name: string, sub: string, custom: boolean): HTMLButtonElement => {
       const current = snap.currentTheme === id;
       const b = el('button', `st-theme-card${current ? ' st-on' : ''}`);
@@ -568,9 +567,6 @@ class SettingsPage {
       gallery.append(card(th.id, th.name, modesText(th.modes), th.custom));
     }
     host.append(gallery);
-
-    const modeField = snap.fields.find((f) => f.key === 'dbx.themeMode');
-    if (modeField) host.append(this.fieldRow(modeField));
 
     const row = el('div', 'st-actions');
     row.append(btn('Open custom themes folder', 'folder-opened', () => post({ type: 'action', action: 'openCustomThemes' })));

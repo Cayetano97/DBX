@@ -27,7 +27,7 @@ export interface SettingSectionDef {
 
 export const SETTING_SECTIONS: readonly SettingSectionDef[] = [
   { id: 'connections', label: 'Connections', icon: 'database', blurb: 'The servers you connect to, their safeguards, and how long DBX waits for them.', keywords: 'connection server host ssh ssl tls password group production staging' },
-  { id: 'appearance', label: 'Appearance', icon: 'symbol-color', blurb: 'Colors of DBX pages and tree icons. The editor theme itself is never changed.', keywords: 'theme color dark light mode high contrast appearance' },
+  { id: 'appearance', label: 'Appearance', icon: 'symbol-color', blurb: 'Colors of DBX pages and tree icons. The editor theme itself is never changed.', keywords: 'theme color high contrast appearance' },
   { id: 'sql', label: 'SQL Editor', icon: 'terminal', blurb: 'Running queries, their results, completion, formatting and history.', keywords: 'sql query timeout rows transaction parameter intellisense format history completion' },
   { id: 'tables', label: 'Tables and Charts', icon: 'table', blurb: 'How much of a cell is read, the most a chart draws, and the auto-save warning.', keywords: 'table cell characters chart rows autosave' },
   { id: 'export', label: 'Export', icon: 'export', blurb: 'How CSV files are written unless the export page chooses otherwise.', keywords: 'export csv header null newline delimiter file' },
@@ -70,11 +70,6 @@ export const SETTINGS_CATALOG: readonly SettingDef[] = [
   { key: 'dbx.connection.timeoutSeconds', section: 'connections', label: 'Connection timeout', help: 'Seconds to wait for a connection to open. Not the time a query may run.', keywords: 'connect wait open timeout seconds', control: 'number', min: 1, step: 1, integer: true, unit: 's' },
 
   { key: 'dbx.theme', section: 'appearance', label: 'Color theme', help: 'Colors of DBX pages and icons. “Editor colors” follows the editor theme.', keywords: 'theme colors editor default custom', control: 'theme', globalOnly: true },
-  { key: 'dbx.themeMode', section: 'appearance', label: 'Theme mode', help: 'Which colors of the theme to use: system follows the editor, dark and light force one.', keywords: 'dark light system mode', control: 'segments', options: [
-    { value: 'system', label: 'System' },
-    { value: 'dark', label: 'Dark' },
-    { value: 'light', label: 'Light' },
-  ] },
 
   { key: 'dbx.sql.transactionMode', section: 'sql', label: 'Commit mode', help: 'Auto commits each statement as it ends. Manual keeps a transaction open until you commit or roll back.', keywords: 'commit transaction auto manual', control: 'select', options: [
     { value: 'auto', label: 'Auto-commit' },

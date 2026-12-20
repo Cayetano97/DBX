@@ -16,11 +16,6 @@ export const csvSettings = (): { header: boolean; nullText: string; newline: '\r
 
 /** The colour theme of DBX's own pages and tree icons: `default` follows the editor's theme, any other value is a built-in or a custom theme's name. */
 export const colorThemeName = (): string => config().get<string>('theme', 'default').trim() || 'default';
-export const colorThemeMode = (): 'system' | 'dark' | 'light' => {
-  const value = config().get<string>('themeMode', 'system');
-  return value === 'dark' || value === 'light' ? value : 'system';
-};
-
 export const sqlMaxRows =(): number => Math.max(1, Math.floor(config().get<number>('sql.maxRows', 1_000_000)));
 export const sqlMaxResultBytes = (): number => Math.max(16, config().get<number>('sql.maxResultMB', 512)) * 1_048_576;
 /** The limits that apply to a connection: what it sets itself (`limits` in its entry), the settings above where it does not. */

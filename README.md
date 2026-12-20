@@ -94,7 +94,6 @@ Open them all from the gear in the DBX view heading, or with **DBX: Open Setting
 | Setting | Default | Purpose |
 |---|---|---|
 | `dbx.theme` | `"default"` | Color theme of DBX pages and icons (`default` follows the editor). |
-| `dbx.themeMode` | `"system"` | `system`, `dark` or `light`. |
 | `dbx.explorer.showSystemSchemas` | `false` | Show `pg_catalog`, `sys`... in the tree. |
 | `dbx.connection.timeoutSeconds` | `15` | Seconds to wait for a connection to open (not for a query to run). |
 | `dbx.sql.timeoutSeconds` | `0` | Seconds a query may run before it is cancelled (`0`: no limit). |
