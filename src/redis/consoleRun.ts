@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What the console does with what is typed: reads the commands (one per line; comments are skipped), decides for each whether it may run on this connection
 // (read only refuses what changes things, dangerous commands and KEYS are asked about, what a console cannot do is refused with the reason), runs it and
 // writes the reply as redis-cli would. Nothing here knows about VS Code: the question to the person is a function that is handed in.
@@ -43,25 +44,25 @@ export async function runLine(session: RedisSession, db: number, line: string, p
   const id = ++counter;
   const refuse = (text: string): ConsoleEntry => ({ id, command: line, text, ok: false, ms: 0 });
   const parsed = splitCommand(line);
-  if (!parsed.ok) return refuse(parsed.error);
-  if (parsed.args.length === 0) return refuse('Nothing to run.');
+  if (!parsed.ok) return refuse(tr(parsed.error));
+  if (parsed.args.length === 0) return refuse(tr('Nothing to run.'));
   const c = classify(parsed.args);
-  if (c.kind === 'unsupported') return refuse(c.reason ?? `${c.name.toUpperCase()} cannot run in the console.`);
+  if (c.kind === 'unsupported') return refuse(c.reason ?? tr('{0} cannot run in the console.', c.name.toUpperCase()));
   if (policy.readOnly) {
     const problem = readOnlyProblem(parsed.args);
     if (problem) return refuse(problem);
   } else if (c.kind === 'dangerous') {
-    if (!(await policy.confirm('dangerous', `${c.name.toUpperCase()} can lose data or change how the server works.\n\n${line}`))) return refuse('Cancelled.');
+    if (!(await policy.confirm('dangerous', tr('{0} can lose data or change how the server works.\n\n{1}', c.name.toUpperCase(), line)))) return refuse(tr('Cancelled.'));
   } else if (c.kind === 'write' && policy.confirmWrites) {
-    if (!(await policy.confirm('write', line))) return refuse('Cancelled.');
+    if (!(await policy.confirm('write', line))) return refuse(tr('Cancelled.'));
   }
-  if (c.heavy && !(await policy.confirm('heavy', `${c.name.toUpperCase()} goes through every key and holds the server until it is done. On a big database use SCAN, or search in the tree.\n\n${line}`))) return refuse('Cancelled.');
+  if (c.heavy && !(await policy.confirm('heavy', tr('{0} goes through every key and holds the server until it is done. On a big database use SCAN, or search in the tree.\n\n{1}', c.name.toUpperCase(), line)))) return refuse(tr('Cancelled.'));
   const started = performance.now();
   try {
     const reply = await session.call(db, parsed.args, 120_000);
     return { id, command: line, text: showReply(c, parsed.args, reply), ok: true, ms: Math.round(performance.now() - started), data: replyToData(reply) };
   } catch (err) {
     const message = err instanceof RedisError ? err.message : err instanceof Error ? err.message : String(err);
-    return { id, command: line, text: `(error) ${message}`, ok: false, ms: Math.round(performance.now() - started) };
+    return { id, command: line, text: tr('(error) {0}', message), ok: false, ms: Math.round(performance.now() - started) };
   }
 }

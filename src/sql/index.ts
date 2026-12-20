@@ -53,8 +53,6 @@ interface HistoryItem extends vscode.QuickPickItem {
   entry: HistoryEntry;
 }
 
-const COPY_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('copy'), tooltip: 'Copy the SQL' };
-const REMOVE_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('trash'), tooltip: 'Remove from the history' };
 
 export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { api: SqlApi; disposables: vscode.Disposable[] } {
   const { store } = deps;
@@ -138,16 +136,18 @@ export function registerSql(context: vscode.ExtensionContext, deps: SqlDeps): { 
       void showInfo('Nothing has been run yet.');
       return;
     }
+    const COPY_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('copy'), tooltip: vscode.l10n.t('Copy the SQL') };
+    const REMOVE_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('trash'), tooltip: vscode.l10n.t('Remove from the history') };
     const pick = vscode.window.createQuickPick<HistoryItem>();
-    pick.title = 'DBX query history';
-    pick.placeholder = 'Search what was run; Enter opens it in a new editor';
+    pick.title = vscode.l10n.t('DBX query history');
+    pick.placeholder = vscode.l10n.t('Search what was run; Enter opens it in a new editor');
     pick.matchOnDescription = true;
     pick.matchOnDetail = true;
     const refresh = (): void => {
       const now = Date.now();
       pick.items = history.all().map((entry) => ({
         label: `$(${STATUS_ICON[entry.status]}) ${summarize(entry.sql, 90)}`,
-        description: [entry.connName, formatDuration(entry.ms), entry.rows !== undefined ? `${entry.rows.toLocaleString('en')} ${entry.rows === 1 ? 'row' : 'rows'}` : undefined].filter(Boolean).join(' · '),
+        description: [entry.connName, formatDuration(entry.ms), entry.rows !== undefined ? `${entry.rows.toLocaleString('en')} ${vscode.l10n.t(entry.rows === 1 ? 'row' : 'rows')}` : undefined].filter(Boolean).join(' · '),
         detail: `${ago(entry.at, now)}${entry.error ? ` · ${entry.error.split('\n')[0]}` : ''} — ${entry.sql.replace(/\s+/g, ' ').slice(0, 200)}`,
         buttons: [COPY_BUTTON, REMOVE_BUTTON],
         entry,

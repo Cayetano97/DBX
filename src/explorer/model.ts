@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import type { Pin } from '../core/pinStore.ts';
 import { quoteIdent } from '../sql/dialect.ts';
 import type { EngineKind } from '../worker/protocol.ts';
@@ -94,7 +95,7 @@ export function formatRows(rows: number | null): string | undefined {
   else if (rows < 1_000_000) text = short(rows / 1_000, 'K', rows < 10_000 ? 1 : 0);
   else if (rows < 1_000_000_000) text = short(rows / 1_000_000, 'M', rows < 10_000_000 ? 1 : 0);
   else text = short(rows / 1_000_000_000, 'B', 1);
-  return `~${text} ${rows === 1 ? 'row' : 'rows'}`;
+  return tr('~{0} {1}', text, tr(rows === 1 ? 'row' : 'rows'));
 }
 
 // The tree is narrow: PostgreSQL's long type names are shown with the aliases people actually type.
@@ -114,7 +115,7 @@ export function shortType(type: string): string {
 
 export const describeColumn = (column: ColumnInfo): string => {
   const type = shortType(column.type);
-  return column.nullable ? type : `${type} · not null`;
+  return column.nullable ? type : `${type} · ${tr('not null')}`;
 };
 
 export const quoteIdentifier = (engine: EngineKind, name: string): string => quoteIdent(engine, name);

@@ -31,6 +31,7 @@ import { registerTableViewer, type TableEditorProvider } from './table/provider.
 import { registerThemeCommands } from './theme/commands.ts';
 import { registerSettingsPanel } from './settings/panel.ts';
 import { ThemeService } from './theme/service.ts';
+import { setTranslator } from './shared/translate.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface ExtensionApi {
@@ -60,7 +61,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi | undef
   markActivateStart();
   const log = vscode.window.createOutputChannel('DBX', { log: true });
   const store = new ConnectionStore(context.secrets, log);
-  const worker = new WorkerClient(path.join(context.extensionPath, 'dist', 'dataWorker.js'), (reason) => manager.workerExited(reason), path.join(context.globalStorageUri.fsPath, 'compile-cache'));
+  const worker = new WorkerClient(path.join(context.extensionPath, 'dist', 'dataWorker.js'), (reason) => manager.workerExited(reason), path.join(context.globalStorageUri.fsPath, 'compile-cache'), vscode.l10n.bundle as Record<string, unknown> | undefined);
   const manager = new ConnectionManager(store, worker, log, { hostKeys: new HostKeyTrust(context.globalState), file: path.join(context.extensionPath, 'dist', 'ssh.js') });
   const metadata = new MetadataStore(manager, { ttlMs: cacheMs(), onRefreshed: (ref) => explorer.refreshConnection(ref.conn) });
   mark('worker and manager');

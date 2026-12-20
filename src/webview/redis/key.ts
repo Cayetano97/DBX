@@ -36,7 +36,7 @@ const button = (iconName: string, label: string, title: string, onClick: () => v
 const cellNode = (c: Cell, className = ''): HTMLElement => {
   const node = el('span', `dbx-rk-cell ${c.b ? 'dbx-rk-bin' : ''} ${className}`.trim(), c.t.length > 2000 ? `${c.t.slice(0, 2000)}…` : c.t);
   if (c.b) node.title = t('Not text: shown as bytes');
-  else if (c.t.length > 2000) node.title = `${fmt(c.t.length)} characters; the first 2,000 are shown`;
+  else if (c.t.length > 2000) node.title = t('{0} characters; the first 2,000 are shown', fmt(c.t.length));
   return node;
 };
 
@@ -159,7 +159,7 @@ class KeyPage {
     this.search.hidden = body.type === 'string' || body.type === 'none' || body.type === 'unsupported';
     switch (body.type) {
       case 'none':
-        this.content.append(el('p', 'dbx-rk-empty', 'This key does not exist (it may have expired or been deleted).'));
+        this.content.append(el('p', 'dbx-rk-empty', t('This key does not exist (it may have expired or been deleted).')));
         return;
       case 'unsupported':
         this.content.append(el('p', 'dbx-rk-empty', t('This key is of type "{0}", which has no viewer here. Use the console to read it.', body.what)));
@@ -178,7 +178,7 @@ class KeyPage {
     const readOnly = this.init?.readOnly || body.truncated;
     const area = el('textarea', 'dbx-rk-text');
     area.spellcheck = false;
-    area.setAttribute('aria-label', `Value of ${this.head?.key}`);
+    area.setAttribute('aria-label', t('Value of {0}', this.head?.key ?? ''));
     area.value = body.cell.t;
     area.readOnly = readOnly || body.cell.b;
     const actions = el('div', 'dbx-rk-actions');
@@ -207,7 +207,7 @@ class KeyPage {
     if (body.cell.b) this.say(t('The value is not text: the bytes are shown as \\xNN. Replace it to edit.'), false);
     if (body.truncated) this.say(t('The value is {0}: only the first {1} are shown, and it cannot be saved from here.', formatBytes(body.size), formatBytes(1_048_576)), false);
     this.content.append(actions, area);
-    this.status.textContent = `${fmt(body.size)} bytes`;
+    this.status.textContent = t('{0} bytes', fmt(body.size));
   }
 
   // ---- the others ----
@@ -218,7 +218,7 @@ class KeyPage {
     const table = el('table', 'dbx-rk-table');
     table.setAttribute('aria-label', `Contents of ${this.head?.key}`);
     const head = el('tr');
-    const cols = body.type === 'hash' ? ['Field', 'Value'] : body.type === 'list' ? ['#', 'Value'] : body.type === 'set' ? ['Member'] : body.type === 'zset' ? ['Member', 'Score'] : ['Id', 'Fields'];
+    const cols = (body.type === 'hash' ? ['Field', 'Value'] : body.type === 'list' ? ['#', 'Value'] : body.type === 'set' ? ['Member'] : body.type === 'zset' ? ['Member', 'Score'] : ['Id', 'Fields']).map((c) => t(c));
     for (const c of cols) head.append(el('th', '', c));
     head.append(el('th', 'dbx-rk-actcol', ''));
     const thead = el('thead');
@@ -313,7 +313,7 @@ class KeyPage {
     if (body.more) {
       this.content.append(button('chevron-down', 'Load more', 'Read the next rows', () => post({ type: 'more' }), 'more'));
     }
-    this.status.textContent = `${fmt(body.rows.length)} loaded${this.head?.length !== undefined ? ` of ${fmt(this.head.length)}` : ''}${this.query ? ` · ${fmt(shown)} match` : ''}`;
+    this.status.textContent = t('{0} loaded', fmt(body.rows.length)) + (this.head?.length !== undefined ? ` ${t('of {0}', fmt(this.head.length))}` : '') + (this.query ? ` · ${t('{0} match', fmt(shown))}` : '');
   }
 
   private addForm(type: Rows['type']): HTMLElement {
@@ -355,7 +355,7 @@ class KeyPage {
       }
       case 'stream': {
         const f = el('textarea', 'dbx-rk-input dbx-rk-pairs');
-        f.placeholder = 'one field per line: name=value';
+        f.placeholder = t('one field per line: name=value');
         f.rows = 2;
         f.setAttribute('aria-label', t('Fields of the new entry'));
         form.append(f, add);

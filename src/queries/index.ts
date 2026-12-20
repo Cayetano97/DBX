@@ -89,7 +89,7 @@ class QueriesProvider implements vscode.TreeDataProvider<Entry>, vscode.Disposab
     item.contextValue = 'query.file';
     item.resourceUri = entry.uri;
     item.iconPath = new vscode.ThemeIcon('file-code');
-    item.command = { command: 'dbx.queries.open', title: 'Open', arguments: [entry] };
+    item.command = { command: 'dbx.queries.open', title: vscode.l10n.t('Open'), arguments: [entry] };
     try {
       // only the first line is read: the connection is there
       const handle = await fs.open(entry.uri.fsPath, 'r');
@@ -99,7 +99,7 @@ class QueriesProvider implements vscode.TreeDataProvider<Entry>, vscode.Disposab
         const connection = readHeader(buffer.subarray(0, bytesRead).toString('utf8')).connection;
         if (connection) {
           item.description = connection;
-          item.tooltip = `${entry.uri.fsPath}\nOpens on ${connection}`;
+          item.tooltip = vscode.l10n.t('{0}\nOpens on {1}', entry.uri.fsPath, connection);
         } else item.tooltip = entry.uri.fsPath;
       } finally {
         await handle.close();
@@ -159,11 +159,11 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     let target = uriOf(arg) && arg?.folder ? arg.uri : undefined;
     if (!target) {
       const choices = await folders(root);
-      const picked = choices.length === 1 ? choices[0] : await showPick(choices, { placeHolder: 'Folder to save the query in' });
+      const picked = choices.length === 1 ? choices[0] : await showPick(choices, { placeHolder: vscode.l10n.t('Folder to save the query in') });
       if (!picked) return;
       target = picked.uri;
     }
-    const name = await showInput({ title: 'Save query', prompt: 'Name of the query', value: titleOf(text), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
+    const name = await showInput({ title: vscode.l10n.t('Save query'), prompt: vscode.l10n.t('Name of the query'), value: titleOf(text), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const existing = (await fs.readdir(target.fsPath).catch(() => [])) as string[];
     const file = freeName(fileNameFor(name), existing);
@@ -178,7 +178,7 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
   async function newFolder(arg?: Entry): Promise<void> {
     const root = await provider.root();
     const parent = arg?.folder ? arg.uri : root;
-    const name = await showInput({ title: 'New folder', prompt: 'Name of the folder', validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
+    const name = await showInput({ title: vscode.l10n.t('New folder'), prompt: vscode.l10n.t('Name of the folder'), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const dest = vscode.Uri.joinPath(parent, name.trim());
     try {
@@ -193,7 +193,7 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
     const uri = uriOf(arg);
     if (!uri || !arg) return;
     const old = path.basename(uri.fsPath);
-    const name = await showInput({ title: 'Rename', prompt: 'New name', value: arg.folder ? old : old.replace(/\.sql$/i, ''), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
+    const name = await showInput({ title: vscode.l10n.t('Rename'), prompt: vscode.l10n.t('New name'), value: arg.folder ? old : old.replace(/\.sql$/i, ''), validateInput: (v) => { const problem = nameProblem(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } });
     if (name === undefined) return;
     const next = vscode.Uri.joinPath(vscode.Uri.file(path.dirname(uri.fsPath)), arg.folder ? name.trim() : fileNameFor(name));
     if (next.fsPath !== uri.fsPath) {
@@ -228,7 +228,7 @@ export function registerQueries(deps: QueriesDeps): vscode.Disposable[] {
   }
 
   async function chooseFolder(): Promise<void> {
-    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, title: 'Folder for saved queries' });
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, title: vscode.l10n.t('Folder for saved queries') });
     if (!picked?.[0]) return;
     await vscode.workspace.getConfiguration('dbx').update('savedQueries.folder', picked[0].fsPath, vscode.ConfigurationTarget.Global);
     provider.refresh();

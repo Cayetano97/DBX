@@ -1,3 +1,4 @@
+import { tr } from '../../shared/translate.ts';
 // What clicking and choosing do to the sort of a table: which columns the rows are sorted by, and which way. Pure.
 import { MAX_SORT_COLUMNS } from '../../shared/view.ts';
 import type { SortKey } from '../../worker/protocol.ts';
@@ -45,4 +46,4 @@ export function sortMarks(sort: readonly SortKey[], indexOf: (column: string) =>
   return marks;
 }
 
-export const sortSummary = (sort: readonly SortKey[]): string => (sort.length === 0 ? 'not sorted' : `sorted by ${sort.map((s) => `${s.column} ${s.desc ? 'descending' : 'ascending'}`).join(', ')}`);
+export const sortSummary = (sort: readonly SortKey[]): string => sort.length === 0 ? tr('not sorted') : tr('sorted by {0}', sort.map((s) => `${s.column} ${tr(s.desc ? 'descending' : 'ascending')}`).join(', '));

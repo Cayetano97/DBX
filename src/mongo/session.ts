@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // A connection to a MongoDB server and what DBX does with it: list databases and collections, read documents a page at a time, change them, manage
 // indexes, run what the console is given. Built on the official driver, which is pure JavaScript. Documents leave here as Extended JSON (canonical, so a
 // number keeps its type) and come back the same way. This file is loaded when the first MongoDB connection opens (a bundle of its own); nothing in it needs
@@ -83,7 +84,7 @@ const RAW = { promoteValues: false, promoteLongs: false } as const;
 
 const asDoc = (value: Json | undefined, what: string): Document => {
   if (value === undefined) return {};
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`The ${what} must be an object like { field: value }`);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(tr('The {0} must be an object like { field: value }', what));
   return toBson(value) as Document;
 };
 
@@ -92,7 +93,7 @@ const num = (value: Json | undefined, what: string): number => {
     const inner = (value.$numberInt ?? value.$numberLong ?? value.$numberDouble) as Json | undefined;
     if (typeof inner === 'string') return Number(inner);
   }
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error(`${what} must be a number, zero or more`);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error(tr('{0} must be a number, zero or more', what));
   return value;
 };
 
@@ -141,7 +142,7 @@ export class MongoSession {
       await client.connect();
       const admin = client.db('admin');
       const [build, hello] = await Promise.all([admin.command({ buildInfo: 1 }), admin.command({ hello: 1 })]);
-      const topology = hello.msg === 'isdbgrid' ? 'sharded cluster' : hello.setName ? `replica set ${hello.setName}` : 'standalone';
+      const topology = hello.msg === 'isdbgrid' ? tr('sharded cluster') : hello.setName ? tr('replica set {0}', hello.setName) : tr('standalone');
       return new MongoSession(client, { version: String(build.version ?? 'unknown'), topology }, o.commandTimeoutMs ?? 60_000);
     } catch (err) {
       await client.close().catch(() => undefined);
@@ -159,7 +160,7 @@ export class MongoSession {
   }
 
   private db(name: string): Db {
-    if (this.closed) throw new Error('Not connected.');
+    if (this.closed) throw new Error(tr('Not connected.'));
     return this.client.db(name);
   }
 
@@ -309,7 +310,7 @@ export class MongoSession {
     return this.guard(async () => {
       const maxTimeMS = o.maxTimeMS ?? this.timeout;
       if (s.kind === 'db') return this.runDb(dbName, s.method, s.args, maxTimeMS);
-      if (s.kind !== 'collection') throw new Error('Nothing to run.');
+      if (s.kind !== 'collection') throw new Error(tr('Nothing to run.'));
       return this.runCollection(dbName, s.collection, s.method, s.args, s.chain, o.maxDocs, maxTimeMS);
     });
   }
@@ -327,17 +328,17 @@ export class MongoSession {
       case 'version': return { kind: 'value', value: this.info.version };
       case 'getName': return { kind: 'value', value: dbName };
       case 'createCollection': {
-        if (typeof args[0] !== 'string') throw new Error('createCollection takes the name: db.createCollection("name")');
+        if (typeof args[0] !== 'string') throw new Error(tr('createCollection takes the name: db.createCollection("name")'));
         await db.createCollection(args[0], args[1] === undefined ? undefined : (asDoc(args[1], 'options') as never));
         return { kind: 'value', value: { ok: 1 } };
       }
-      default: throw new Error(`db.${method}() is not supported in the console.`);
+      default: throw new Error(tr('db.{0}() is not supported in the console.', method));
     }
   }
 
   private async runCollection(dbName: string, name: string, method: string, args: Json[], chain: ChainCall[], maxDocs: number, maxTimeMS: number): Promise<RunResult> {
     const c = this.coll(dbName, name);
-    for (const ch of chain) if (!CHAIN_METHODS.includes(ch.name)) throw new Error(`.${ch.name}() is not supported.`);
+    for (const ch of chain) if (!CHAIN_METHODS.includes(ch.name)) throw new Error(tr('.{0}() is not supported.', ch.name));
     const chained = (n: string): ChainCall | undefined => chain.find((x) => x.name === n);
     const filter = (i = 0): Document => asDoc(args[i], 'filter');
     switch (method) {
@@ -371,7 +372,7 @@ export class MongoSession {
       }
       case 'aggregate': {
         const pipeline = args[0];
-        if (!Array.isArray(pipeline)) throw new Error('aggregate takes a list of stages: db.coll.aggregate([{ $match: {} }])');
+        if (!Array.isArray(pipeline)) throw new Error(tr('aggregate takes a list of stages: db.coll.aggregate([{ $match: {} }])'));
         const options = args[1] === undefined ? {} : asDoc(args[1], 'options');
         const explain = chained('explain');
         const cursor = c.aggregate(toBson(pipeline) as Document[], { ...options, maxTimeMS, ...RAW, ...(chained('allowDiskUse') ? { allowDiskUse: true } : {}) });
@@ -392,7 +393,7 @@ export class MongoSession {
       case 'count': return { kind: 'value', value: await c.countDocuments(filter(), { maxTimeMS }) };
       case 'estimatedDocumentCount': return { kind: 'value', value: await c.estimatedDocumentCount({ maxTimeMS }) };
       case 'distinct': {
-        if (typeof args[0] !== 'string') throw new Error('distinct takes the field name: db.coll.distinct("field")');
+        if (typeof args[0] !== 'string') throw new Error(tr('distinct takes the field name: db.coll.distinct("field")'));
         const values = await c.distinct(args[0], filter(1), { maxTimeMS });
         return { kind: 'docs', docs: values.slice(0, maxDocs).map(fromBson), more: values.length > maxDocs };
       }
@@ -403,7 +404,7 @@ export class MongoSession {
         return { kind: 'value', value: { acknowledged: r.acknowledged, insertedId: fromBson(r.insertedId) } };
       }
       case 'insertMany': {
-        if (!Array.isArray(args[0])) throw new Error('insertMany takes a list of documents: db.coll.insertMany([{ … }, { … }])');
+        if (!Array.isArray(args[0])) throw new Error(tr('insertMany takes a list of documents: db.coll.insertMany([{ … }, { … }])'));
         const r = await c.insertMany(args[0].map((d) => asDoc(d, 'document')));
         return { kind: 'value', value: { acknowledged: r.acknowledged, insertedCount: r.insertedCount, insertedIds: Object.values(r.insertedIds).map(fromBson) } };
       }
@@ -442,11 +443,11 @@ export class MongoSession {
         return { kind: 'value', value: { ok: 1 } };
       }
       case 'renameCollection': {
-        if (typeof args[0] !== 'string') throw new Error('renameCollection takes the new name: db.coll.renameCollection("new")');
+        if (typeof args[0] !== 'string') throw new Error(tr('renameCollection takes the new name: db.coll.renameCollection("new")'));
         await c.rename(args[0]);
         return { kind: 'value', value: { ok: 1 } };
       }
-      default: throw new Error(`${method}() is not supported in the console.`);
+      default: throw new Error(tr('{0}() is not supported in the console.', method));
     }
   }
 }

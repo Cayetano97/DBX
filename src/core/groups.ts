@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Folders for the connection list. A connection has an optional `group`: a name, or a path of names separated by `/` for a folder inside a
 // folder (`Clients/Acme`). Nothing here knows about VS Code, so it runs the same under a test. Pure.
 
@@ -68,8 +69,8 @@ export function allGroups(groups: Iterable<string | undefined>): string[] {
 
 /** Why a folder name cannot be used, if it cannot. A name is one level: the `/` is what nests them. */
 export function validateGroupName(name: string): string | undefined {
-  if (name.trim() === '') return 'A name is required';
-  if (name.includes(GROUP_SEPARATOR)) return 'The name cannot contain "/"';
-  if (name.trim().length > MAX_GROUP_LENGTH) return 'The name is too long';
+  if (name.trim() === '') return tr('A name is required');
+  if (name.includes(GROUP_SEPARATOR)) return tr('The name cannot contain "/"');
+  if (name.trim().length > MAX_GROUP_LENGTH) return tr('The name is too long');
   return undefined;
 }

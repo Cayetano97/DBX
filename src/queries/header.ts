@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Saved queries are .sql files in a folder. The connection a query belongs to is the first line of the file, a comment, so the file stays plain
 // SQL that any tool can open: `-- @dbx connection: Local PostgreSQL`. Pure.
 
@@ -36,11 +37,11 @@ export function fileNameFor(name: string): string {
 /** Why this is not a name for a file or a folder, or undefined when it is. */
 export function nameProblem(name: string): string | undefined {
   const text = name.trim();
-  if (text === '') return 'A name is required';
+  if (text === '') return tr('A name is required');
   // eslint-disable-next-line no-control-regex
-  if (/[\\/:*?"<>|\u0000-\u001F]/.test(text)) return 'A name cannot have any of \\ / : * ? " < > |';
-  if (/^\.+$/.test(text)) return 'That is not a name';
-  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(text)) return 'That name is reserved by Windows';
+  if (/[\\/:*?"<>|\u0000-\u001F]/.test(text)) return tr('A name cannot have any of \\ / : * ? " < > |');
+  if (/^\.+$/.test(text)) return tr('That is not a name');
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(text)) return tr('That name is reserved by Windows');
   return undefined;
 }
 

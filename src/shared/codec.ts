@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // RowBlock v1: little-endian flat layout, row-major cells, shared by the data worker and the webview.
 //   u32 magic | u32 rows | u32 cols | u32 payloadBytes
 //   u32 offsets[rows * cols + 1]            byte offsets into the payload
@@ -92,7 +93,7 @@ export class RowBlock {
 
   constructor(buffer: ArrayBuffer) {
     const header = new Uint32Array(buffer, 0, 4);
-    if (header[0] !== MAGIC) throw new Error('Not a RowBlock buffer');
+    if (header[0] !== MAGIC) throw new Error(tr('Not a RowBlock buffer'));
     this.rows = header[1];
     this.cols = header[2];
     this.byteLength = buffer.byteLength;

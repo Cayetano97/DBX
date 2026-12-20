@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What was run, kept between sessions: the text, where, how it ended and how long it took. Pure apart from the storage it
 // is given (VS Code's global state in the extension, a plain object in the tests).
 import type { EngineKind } from '../worker/protocol.ts';
@@ -95,13 +96,13 @@ export class HistoryStore {
 /** "3 min ago", "yesterday", "12 Mar": how long ago, in the fewest words. */
 export function ago(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 45) return 'just now';
+  if (seconds < 45) return tr('just now');
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return tr('{0} min ago', minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return tr('{0} h ago', hours);
   const days = Math.round(hours / 24);
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return tr('yesterday');
+  if (days < 7) return tr('{0} days ago', days);
   return new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined });
 }

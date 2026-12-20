@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // From the table as it is in the database and the table as the designer has edited it, to the statements that turn the first
 // into the second. Every element the person can edit carries the name it has in the database (`origin`), which is how a
 // rename is told from a drop and an add; whatever has no origin is new. The statements are written for what each engine allows
@@ -58,93 +59,93 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === 
 export function validate(table: TableDef, dialect: Dialect): string[] {
   const problems: string[] = [];
   const fold = (name: string): string => foldName(dialect, name);
-  if (table.name.trim() === '') problems.push('The table needs a name.');
-  if (table.columns.length === 0) problems.push('The table needs at least one column.');
+  if (table.name.trim() === '') problems.push(tr('The table needs a name.'));
+  if (table.columns.length === 0) problems.push(tr('The table needs at least one column.'));
 
   const names = new Set<string>();
   let identities = 0;
   for (const column of table.columns) {
-    const label = column.name.trim() === '' ? 'A column' : `Column "${column.name}"`;
-    if (column.name.trim() === '') problems.push('A column has no name.');
-    else if (names.has(fold(column.name))) problems.push(`There are two columns called "${column.name}".`);
+    const label = column.name.trim() === '' ? tr('A column') : tr('Column "{0}"', column.name);
+    if (column.name.trim() === '') problems.push(tr('A column has no name.'));
+    else if (names.has(fold(column.name))) problems.push(tr('There are two columns called "{0}".', column.name));
     names.add(fold(column.name));
-    if (!column.generated && column.type.trim() === '') problems.push(`${label} has no type.`);
-    if (column.generated && column.generated.expr.trim() === '') problems.push(`${label} is computed and has no expression.`);
+    if (!column.generated && column.type.trim() === '') problems.push(tr('{0} has no type.', label));
+    if (column.generated && column.generated.expr.trim() === '') problems.push(tr('{0} is computed and has no expression.', label));
     if (column.identity) {
       identities++;
-      if (column.generated) problems.push(`${label} cannot be both computed and an identity.`);
-      else if (!canBeIdentity(dialect, column.type)) problems.push(`${label} is an identity, which needs ${dialect === 'sqlite' ? 'the type INTEGER' : 'a whole-number type'}.`);
-      if (column.default !== undefined) problems.push(`${label} is an identity, so it cannot have a default.`);
-      if (column.nullable && dialect !== 'sqlite') problems.push(`${label} is an identity, so it cannot be NULL.`);
+      if (column.generated) problems.push(tr('{0} cannot be both computed and an identity.', label));
+      else if (!canBeIdentity(dialect, column.type)) problems.push(tr('{0} is an identity, which needs {1}.', label, dialect === 'sqlite' ? tr('the type INTEGER') : tr('a whole-number type')));
+      if (column.default !== undefined) problems.push(tr('{0} is an identity, so it cannot have a default.', label));
+      if (column.nullable && dialect !== 'sqlite') problems.push(tr('{0} is an identity, so it cannot be NULL.', label));
     }
-    if (column.generated && column.default !== undefined) problems.push(`${label} is computed, so it cannot have a default.`);
-    if (dialect === 'sqlite' && column.comment) problems.push(`${label} has a comment, and SQLite keeps none.`);
+    if (column.generated && column.default !== undefined) problems.push(tr('{0} is computed, so it cannot have a default.', label));
+    if (dialect === 'sqlite' && column.comment) problems.push(tr('{0} has a comment, and SQLite keeps none.', label));
   }
-  if (dialect === 'sqlite' && table.comment) problems.push('SQLite keeps no comment on a table.');
-  if (dialect === 'mssql' && identities > 1) problems.push('SQL Server allows one identity column per table.');
-  if (dialect === 'mysql' && identities > 1) problems.push('MySQL allows one AUTO_INCREMENT column per table.');
-  if (dialect === 'oracle' && identities > 1) problems.push('Oracle allows one identity column per table.');
+  if (dialect === 'sqlite' && table.comment) problems.push(tr('SQLite keeps no comment on a table.'));
+  if (dialect === 'mssql' && identities > 1) problems.push(tr('SQL Server allows one identity column per table.'));
+  if (dialect === 'mysql' && identities > 1) problems.push(tr('MySQL allows one AUTO_INCREMENT column per table.'));
+  if (dialect === 'oracle' && identities > 1) problems.push(tr('Oracle allows one identity column per table.'));
 
   const has = (name: string): boolean => names.has(fold(name));
   const columnsExist = (what: string, list: readonly string[]): void => {
-    for (const name of list) if (!has(name)) problems.push(`${what} uses the column "${name}", which the table does not have.`);
+    for (const name of list) if (!has(name)) problems.push(tr('{0} uses the column "{1}", which the table does not have.', what, name));
   };
   const taken = new Map<string, string>();
   const named = (kind: string, item: { name: string }): void => {
-    if (item.name.trim() === '') return void problems.push(`A ${kind} has no name.`);
+    if (item.name.trim() === '') return void problems.push(tr('A {0} has no name.', tr(kind)));
     const key = fold(item.name);
-    if (taken.has(key)) problems.push(`The name "${item.name}" is used by a ${taken.get(key)} and by a ${kind}.`);
+    if (taken.has(key)) problems.push(tr('The name "{0}" is used by a {1} and by a {2}.', item.name, tr(taken.get(key)!), tr(kind)));
     taken.set(key, kind);
   };
 
   if (table.primaryKey) {
     // (a MySQL primary key is always called PRIMARY)
     if (dialect !== 'mysql') named('primary key', table.primaryKey);
-    if (table.primaryKey.columns.length === 0) problems.push('The primary key has no columns.');
-    columnsExist('The primary key', table.primaryKey.columns.map((c) => c.name));
-    if (new Set(table.primaryKey.columns.map((c) => fold(c.name))).size !== table.primaryKey.columns.length) problems.push('The primary key names a column twice.');
-    if (dialect === 'mssql') for (const key of table.primaryKey.columns) if (table.columns.find((c) => fold(c.name) === fold(key.name))?.nullable) problems.push(`The column "${key.name}" is in the primary key, so it cannot be NULL.`);
+    if (table.primaryKey.columns.length === 0) problems.push(tr('The primary key has no columns.'));
+    columnsExist(tr('The primary key'), table.primaryKey.columns.map((c) => c.name));
+    if (new Set(table.primaryKey.columns.map((c) => fold(c.name))).size !== table.primaryKey.columns.length) problems.push(tr('The primary key names a column twice.'));
+    if (dialect === 'mssql') for (const key of table.primaryKey.columns) if (table.columns.find((c) => fold(c.name) === fold(key.name))?.nullable) problems.push(tr('The column "{0}" is in the primary key, so it cannot be NULL.', key.name));
   }
   const identityColumn = table.columns.find((c) => c.identity);
   if (identityColumn && dialect === 'sqlite' && !(table.primaryKey?.columns.length === 1 && fold(table.primaryKey.columns[0].name) === fold(identityColumn.name))) {
-    problems.push(`Column "${identityColumn.name}" is an identity, which in SQLite means it is the whole primary key.`);
+    problems.push(tr('Column "{0}" is an identity, which in SQLite means it is the whole primary key.', identityColumn.name));
   }
   if (identityColumn && dialect === 'mysql') {
     const first = (columns: readonly KeyColumn[]): boolean => columns.length > 0 && fold(columns[0].name) === fold(identityColumn.name);
     if (!(table.primaryKey && first(table.primaryKey.columns)) && !table.uniques.some((k) => first(k.columns)) && !table.indexes.some((i) => first(i.columns))) {
-      problems.push(`Column "${identityColumn.name}" is AUTO_INCREMENT, so it has to be the first column of a key or an index.`);
+      problems.push(tr('Column "{0}" is AUTO_INCREMENT, so it has to be the first column of a key or an index.', identityColumn.name));
     }
   }
   for (const key of table.uniques) {
     named('unique constraint', key);
-    if (key.columns.length === 0) problems.push(`The unique constraint "${key.name}" has no columns.`);
-    columnsExist(`The unique constraint "${key.name}"`, key.columns.map((c) => c.name));
+    if (key.columns.length === 0) problems.push(tr('The unique constraint "{0}" has no columns.', key.name));
+    columnsExist(tr('The unique constraint "{0}"', key.name), key.columns.map((c) => c.name));
   }
   for (const check of table.checks) {
     named('check', check);
-    if (check.expr.trim() === '') problems.push(`The check "${check.name}" has no condition.`);
+    if (check.expr.trim() === '') problems.push(tr('The check "{0}" has no condition.', check.name));
   }
   for (const key of table.foreignKeys) {
     named('foreign key', key);
-    if (key.columns.length === 0) problems.push(`The foreign key "${key.name}" has no columns.`);
-    columnsExist(`The foreign key "${key.name}"`, key.columns);
-    if (key.refTable.trim() === '') problems.push(`The foreign key "${key.name}" does not say which table it points to.`);
-    else if (key.refColumns.length !== key.columns.length) problems.push(`The foreign key "${key.name}" has ${key.columns.length} column(s) and points to ${key.refColumns.length}.`);
-    if (dialect === 'oracle' && key.onUpdate !== 'no action') problems.push(`Oracle has no ON UPDATE for the foreign key "${key.name}".`);
-    if (dialect === 'oracle' && (key.onDelete === 'restrict' || key.onDelete === 'set default')) problems.push(`Oracle's foreign key "${key.name}" can only be NO ACTION, CASCADE or SET NULL on delete.`);
-    if (dialect === 'mysql' && (key.onDelete === 'set default' || key.onUpdate === 'set default')) problems.push(`MySQL does not accept SET DEFAULT in the foreign key "${key.name}".`);
+    if (key.columns.length === 0) problems.push(tr('The foreign key "{0}" has no columns.', key.name));
+    columnsExist(tr('The foreign key "{0}"', key.name), key.columns);
+    if (key.refTable.trim() === '') problems.push(tr('The foreign key "{0}" does not say which table it points to.', key.name));
+    else if (key.refColumns.length !== key.columns.length) problems.push(tr('The foreign key "{0}" has {1} column(s) and points to {2}.', key.name, key.columns.length, key.refColumns.length));
+    if (dialect === 'oracle' && key.onUpdate !== 'no action') problems.push(tr('Oracle has no ON UPDATE for the foreign key "{0}".', key.name));
+    if (dialect === 'oracle' && (key.onDelete === 'restrict' || key.onDelete === 'set default')) problems.push(tr('Oracle\'s foreign key "{0}" can only be NO ACTION, CASCADE or SET NULL on delete.', key.name));
+    if (dialect === 'mysql' && (key.onDelete === 'set default' || key.onUpdate === 'set default')) problems.push(tr('MySQL does not accept SET DEFAULT in the foreign key "{0}".', key.name));
   }
   for (const other of table.others) named('constraint', other);
   const indexNames = new Set<string>();
   for (const index of table.indexes) {
-    if (index.name.trim() === '') problems.push('An index has no name.');
-    else if (indexNames.has(fold(index.name))) problems.push(`There are two indexes called "${index.name}".`);
+    if (index.name.trim() === '') problems.push(tr('An index has no name.'));
+    else if (indexNames.has(fold(index.name))) problems.push(tr('There are two indexes called "{0}".', index.name));
     indexNames.add(fold(index.name));
     if (index.raw !== undefined) continue;
-    if (index.columns.length === 0) problems.push(`The index "${index.name}" has no columns.`);
-    columnsExist(`The index "${index.name}"`, [...index.columns.map((c) => c.name), ...index.include]);
-    if (index.include.length > 0 && dialect !== 'pg' && dialect !== 'mssql') problems.push(`The index "${index.name}" has included columns, which ${dialectInfo(dialect).label} does not have.`);
-    if (index.where !== undefined && (dialect === 'mysql' || dialect === 'oracle')) problems.push(`The index "${index.name}" has a filter, which ${dialectInfo(dialect).label} does not have.`);
+    if (index.columns.length === 0) problems.push(tr('The index "{0}" has no columns.', index.name));
+    columnsExist(tr('The index "{0}"', index.name), [...index.columns.map((c) => c.name), ...index.include]);
+    if (index.include.length > 0 && dialect !== 'pg' && dialect !== 'mssql') problems.push(tr('The index "{0}" has included columns, which {1} does not have.', index.name, dialectInfo(dialect).label));
+    if (index.where !== undefined && (dialect === 'mysql' || dialect === 'oracle')) problems.push(tr('The index "{0}" has a filter, which {1} does not have.', index.name, dialectInfo(dialect).label));
   }
   return problems;
 }
@@ -236,7 +237,7 @@ class Planner {
 
   run(): void {
     const { o, c } = this;
-    if (o.schema !== c.schema) this.problems.push('Moving a table to another schema is not supported here.');
+    if (o.schema !== c.schema) this.problems.push(tr('Moving a table to another schema is not supported here.'));
     if (this.d === 'sqlite') {
       this.sqlite();
       return;
@@ -333,14 +334,14 @@ class Planner {
     }
     dropIndexes.push(...indexes.removed);
     addIndexes.push(...indexes.added);
-    if (others.added.length > 0) this.problems.push('A constraint of that kind cannot be added here.');
+    if (others.added.length > 0) this.problems.push(tr('A constraint of that kind cannot be added here.'));
     const dropOthers = others.removed;
 
     // 1. out of the way: what depends on columns that change or go
-    for (const key of dropForeign) this.dropConstraint('foreign', key.name, `Drop the foreign key ${key.name}`);
-    for (const check of dropChecks) this.dropConstraint('check', check.name, `Drop the check ${check.name}`);
-    for (const other of dropOthers) this.dropConstraint('other', other.name, `Drop the constraint ${other.name}`);
-    for (const key of dropKeys) this.dropConstraint(o.primaryKey === key ? 'primary' : 'unique', key.name, `Drop the ${o.primaryKey === key ? 'primary key' : 'unique constraint'} ${key.name}`);
+    for (const key of dropForeign) this.dropConstraint('foreign', key.name, tr('Drop the foreign key {0}', key.name));
+    for (const check of dropChecks) this.dropConstraint('check', check.name, tr('Drop the check {0}', check.name));
+    for (const other of dropOthers) this.dropConstraint('other', other.name, tr('Drop the constraint {0}', other.name));
+    for (const key of dropKeys) this.dropConstraint(o.primaryKey === key ? 'primary' : 'unique', key.name, o.primaryKey === key ? tr('Drop the primary key {0}', key.name) : tr('Drop the unique constraint {0}', key.name));
     for (const index of dropIndexes) this.dropIndex(index.name);
 
     // 2. the columns
@@ -354,11 +355,11 @@ class Planner {
     for (const { before, after } of renameChecks) this.renameConstraint(before.name, after.name);
     for (const { before, after } of renameForeign) this.renameConstraint(before.name, after.name);
     // (the table still has the name it had: it is renamed last)
-    for (const { kind, key } of addKeys) this.add(addConstraintSql(this.d, this.oldRel, keySql(this.d, kind, key)), `Add the ${kind === 'PRIMARY KEY' ? 'primary key' : 'unique constraint'} ${key.name}`);
-    for (const check of addChecks) this.add(addConstraintSql(this.d, this.oldRel, checkSql(this.d, check), check.unchecked), `Add the check ${check.name}`);
-    for (const key of addForeign) this.add(addConstraintSql(this.d, this.oldRel, foreignKeySql(this.d, key), key.unchecked), `Add the foreign key ${key.name}`);
+    for (const { kind, key } of addKeys) this.add(addConstraintSql(this.d, this.oldRel, keySql(this.d, kind, key)), kind === 'PRIMARY KEY' ? tr('Add the primary key {0}', key.name) : tr('Add the unique constraint {0}', key.name));
+    for (const check of addChecks) this.add(addConstraintSql(this.d, this.oldRel, checkSql(this.d, check), check.unchecked), tr('Add the check {0}', check.name));
+    for (const key of addForeign) this.add(addConstraintSql(this.d, this.oldRel, foreignKeySql(this.d, key), key.unchecked), tr('Add the foreign key {0}', key.name));
     for (const { before, after } of renameIndexes) this.renameIndex(before.name, after.name);
-    for (const index of addIndexes) this.add(indexSql(this.d, o, index), `Create the index ${index.name}`);
+    for (const index of addIndexes) this.add(indexSql(this.d, o, index), tr('Create the index {0}', index.name));
 
     // 4. the table itself, and its comments (under the names they have now)
     if (o.name !== c.name) this.renameTable();
@@ -387,7 +388,7 @@ class Planner {
       return;
     }
     for (const { before, after } of this.columns.kept) {
-      if (before.name !== after.name) this.add(`ALTER TABLE ${this.oldRel} RENAME COLUMN ${ident(this.d, before.name)} TO ${ident(this.d, after.name)};`, `Rename the column ${before.name} to ${after.name}`);
+      if (before.name !== after.name) this.add(`ALTER TABLE ${this.oldRel} RENAME COLUMN ${ident(this.d, before.name)} TO ${ident(this.d, after.name)};`, tr('Rename the column {0} to {1}', before.name, after.name));
     }
     const indexes = matchUp(o.indexes, c.indexes);
     const gone = [...indexes.removed];
@@ -399,8 +400,8 @@ class Planner {
       }
     }
     for (const index of gone) this.dropIndex(index.name);
-    for (const column of this.columns.added) this.add(`ALTER TABLE ${this.oldRel} ADD COLUMN ${columnSql(this.d, column)};`, `Add the column ${column.name}`);
-    for (const index of made) this.add(indexSql(this.d, o, index), `Create the index ${index.name}`);
+    for (const column of this.columns.added) this.add(`ALTER TABLE ${this.oldRel} ADD COLUMN ${columnSql(this.d, column)};`, tr('Add the column {0}', column.name));
+    for (const index of made) this.add(indexSql(this.d, o, index), tr('Create the index {0}', index.name));
     if (o.name !== c.name) this.renameTable();
   }
 
@@ -432,33 +433,33 @@ class Planner {
     const stageRel = qualified(this.d, c.schema, stage.name);
     const risks: string[] = [];
     for (const { before, after } of this.columns.kept) {
-      if (typeChange(this.d, before.type, after.type) === 'other') risks.push(`"${after.name}" changes from ${before.type} to ${after.type}, and SQLite converts what is stored as it copies it`);
-      if (before.nullable && !after.nullable) risks.push(`"${after.name}" becomes NOT NULL, which fails if a row has no value there`);
+      if (typeChange(this.d, before.type, after.type) === 'other') risks.push(tr('"{0}" changes from {1} to {2}, and SQLite converts what is stored as it copies it', after.name, before.type, after.type));
+      if (before.nullable && !after.nullable) risks.push(tr('"{0}" becomes NOT NULL, which fails if a row has no value there', after.name));
     }
-    for (const column of this.columns.added) if (!column.nullable && column.default === undefined && !column.generated && !column.identity) risks.push(`"${column.name}" is new and NOT NULL with no default, which fails if the table has rows`);
-    for (const column of this.columns.removed) risks.push(`"${column.name}" is dropped with its data`);
-    this.add('PRAGMA defer_foreign_keys = ON;', 'Let foreign keys be checked when the changes are committed, not while the table is made again');
-    this.add(createTableList(stage, this.d)[0], `Make the table again as ${stage.name}, as it should be`);
+    for (const column of this.columns.added) if (!column.nullable && column.default === undefined && !column.generated && !column.identity) risks.push(tr('"{0}" is new and NOT NULL with no default, which fails if the table has rows', column.name));
+    for (const column of this.columns.removed) risks.push(tr('"{0}" is dropped with its data', column.name));
+    this.add('PRAGMA defer_foreign_keys = ON;', tr('Let foreign keys be checked when the changes are committed, not while the table is made again'));
+    this.add(createTableList(stage, this.d)[0], tr('Make the table again as {0}, as it should be', stage.name));
     if (copied.length > 0) {
-      this.add(`INSERT INTO ${stageRel} (${keeps}) SELECT ${from} FROM ${this.oldRel};`, `Copy the rows of ${o.name} over`, risks.length > 0 ? `${risks.join('; ')}.` : undefined);
-    } else if (risks.length > 0) this.add('SELECT 1;', 'No column is kept', `${risks.join('; ')}.`);
-    this.add(`DROP TABLE ${this.oldRel};`, `Drop the old ${o.name}`, `This drops the triggers on ${o.name} with it, and indexes: the indexes are made again below; a trigger is not (open its definition first if it has to be kept).`);
-    this.add('PRAGMA legacy_alter_table = ON;', 'Rename without checking views and triggers that say the table by name');
-    this.add(`ALTER TABLE ${stageRel} RENAME TO ${ident(this.d, c.name)};`, `Name the new table ${c.name}`);
-    this.add('PRAGMA legacy_alter_table = OFF;', 'Check renames again');
-    for (const index of c.indexes) this.add(indexSql(this.d, c, index), `Create the index ${index.name}`);
+      this.add(`INSERT INTO ${stageRel} (${keeps}) SELECT ${from} FROM ${this.oldRel};`, tr('Copy the rows of {0} over', o.name), risks.length > 0 ? `${risks.join('; ')}.` : undefined);
+    } else if (risks.length > 0) this.add('SELECT 1;', tr('No column is kept'), `${risks.join('; ')}.`);
+    this.add(`DROP TABLE ${this.oldRel};`, tr('Drop the old {0}', o.name), tr('This drops the triggers on {0} with it, and indexes: the indexes are made again below; a trigger is not (open its definition first if it has to be kept).', o.name));
+    this.add('PRAGMA legacy_alter_table = ON;', tr('Rename without checking views and triggers that say the table by name'));
+    this.add(`ALTER TABLE ${stageRel} RENAME TO ${ident(this.d, c.name)};`, tr('Name the new table {0}', c.name));
+    this.add('PRAGMA legacy_alter_table = OFF;', tr('Check renames again'));
+    for (const index of c.indexes) this.add(indexSql(this.d, c, index), tr('Create the index {0}', index.name));
   }
 
   private analyseColumns(): void {
     for (const { before, after } of this.columns.kept) {
-      const label = `column "${before.name}"`;
-      if (!same(before.generated, after.generated)) this.problems.push(`The expression of the ${label} cannot be changed here (or the column made computed or not): drop it and add it again.`);
-      if (this.mssql && !this.sameIdentity(before.identity, after.identity)) this.problems.push(`SQL Server cannot add or remove IDENTITY on a column that exists: the ${label} would have to be added again.`);
-      if (isSerialType(after.type) && canonicalType(this.d, after.type) !== canonicalType(this.d, before.type)) this.problems.push(`serial is only for new columns: the ${label} cannot become one.`);
+      const label = tr('column "{0}"', before.name);
+      if (!same(before.generated, after.generated)) this.problems.push(tr('The expression of the {0} cannot be changed here (or the column made computed or not): drop it and add it again.', label));
+      if (this.mssql && !this.sameIdentity(before.identity, after.identity)) this.problems.push(tr('SQL Server cannot add or remove IDENTITY on a column that exists: the {0} would have to be added again.', label));
+      if (isSerialType(after.type) && canonicalType(this.d, after.type) !== canonicalType(this.d, before.type)) this.problems.push(tr('serial is only for new columns: the {0} cannot become one.', label));
       if (!this.pg && before.name !== after.name) {
         // an expression that is stored with the name in it blocks the rename (a check is taken off and put back, a computed column is not)
         const computed = this.o.columns.find((other) => other.generated && mentionsColumn(other.generated.expr, before.name));
-        if (computed) this.problems.push(`The ${label} cannot be renamed here: the computed column "${computed.name}" is made from it.`);
+        if (computed) this.problems.push(tr('The {0} cannot be renamed here: the computed column "{1}" is made from it.', label, computed.name));
       }
       if (this.mssql) {
         const inPlace = lengthensInPlace(before.type, after.type) && (before.collation ?? '') === (after.collation ?? '');
@@ -489,7 +490,7 @@ class Planner {
 
   private dropIndex(name: string): void {
     const sql = this.d === 'pg' || this.d === 'oracle' ? `DROP INDEX ${qualified(this.d, this.o.schema, name)};` : this.d === 'sqlite' ? `DROP INDEX ${ident(this.d, name)};` : `DROP INDEX ${ident(this.d, name)} ON ${this.oldRel};`;
-    this.add(sql, `Drop the index ${name}`);
+    this.add(sql, tr('Drop the index {0}', name));
   }
 
   private renameConstraint(from: string, to: string): void {
@@ -497,16 +498,16 @@ class Planner {
       this.d === 'mssql'
         ? `EXEC sp_rename ${literal(this.d, `${ident(this.d, this.o.schema)}.${ident(this.d, from)}`)}, ${literal(this.d, to)}, N'OBJECT';`
         : `ALTER TABLE ${this.oldRel} RENAME CONSTRAINT ${ident(this.d, from)} TO ${ident(this.d, to)};`;
-    this.add(sql, `Rename the constraint ${from} to ${to}`);
+    this.add(sql, tr('Rename the constraint {0} to {1}', from, to));
   }
 
   /** A key that is renamed: a unique constraint of MySQL is an index, and an index is what is renamed; the others rename a constraint. */
   private renameKey(from: string, to: string): void {
-    if (this.d === 'mysql') this.renameIndex(from, to, `Rename the unique constraint ${from} to ${to}`);
+    if (this.d === 'mysql') this.renameIndex(from, to, tr('Rename the unique constraint {0} to {1}', from, to));
     else this.renameConstraint(from, to);
   }
 
-  private renameIndex(from: string, to: string, note = `Rename the index ${from} to ${to}`): void {
+  private renameIndex(from: string, to: string, note = tr('Rename the index {0} to {1}', from, to)): void {
     const sql =
       this.d === 'mssql'
         ? `EXEC sp_rename ${literal(this.d, `${this.oldRel}.${ident(this.d, from)}`)}, ${literal(this.d, to)}, N'INDEX';`
@@ -519,15 +520,15 @@ class Planner {
   private renameTable(): void {
     this.add(
       this.mssql ? `EXEC sp_rename ${literal(this.d, this.oldRel)}, ${literal(this.d, this.c.name)};` : `ALTER TABLE ${this.oldRel} RENAME TO ${ident(this.d, this.c.name)};`,
-      `Rename the table ${this.o.name} to ${this.c.name}`,
+      tr('Rename the table {0} to {1}', this.o.name, this.c.name),
     );
   }
 
   private dropColumns(): void {
     for (const column of this.columns.removed) {
       // SQL Server will not drop a column while its default is there
-      if (this.mssql && column.default !== undefined && column.defaultName) this.dropConstraint('default', column.defaultName, `Drop the default of ${column.name}`);
-      this.add(`ALTER TABLE ${this.oldRel} DROP COLUMN ${ident(this.d, column.name)};`, `Drop the column ${column.name}`, `Dropping the column "${column.name}" deletes its data.`);
+      if (this.mssql && column.default !== undefined && column.defaultName) this.dropConstraint('default', column.defaultName, tr('Drop the default of {0}', column.name));
+      this.add(`ALTER TABLE ${this.oldRel} DROP COLUMN ${ident(this.d, column.name)};`, tr('Drop the column {0}', column.name), tr('Dropping the column "{0}" deletes its data.', column.name));
     }
   }
 
@@ -536,7 +537,7 @@ class Planner {
       if (before.name === after.name) continue;
       this.add(
         this.mssql ? `EXEC sp_rename ${literal(this.d, `${this.oldRel}.${ident(this.d, before.name)}`)}, ${literal(this.d, after.name)}, N'COLUMN';` : `ALTER TABLE ${this.oldRel} RENAME COLUMN ${ident(this.d, before.name)} TO ${ident(this.d, after.name)};`,
-        `Rename the column ${before.name} to ${after.name}`,
+        tr('Rename the column {0} to {1}', before.name, after.name),
       );
     }
   }
@@ -551,7 +552,7 @@ class Planner {
   }
 
   private typeRisk(before: ColumnDef, after: ColumnDef): string | undefined {
-    return typeChange(this.d, before.type, after.type) === 'other' ? `Changing "${after.name}" from ${before.type} to ${after.type} can fail, or lose values.` : undefined;
+    return typeChange(this.d, before.type, after.type) === 'other' ? tr('Changing "{0}" from {1} to {2} can fail, or lose values.', after.name, before.type, after.type) : undefined;
   }
 
   private alterPgColumn(before: ColumnDef, after: ColumnDef): void {
@@ -562,26 +563,26 @@ class Planner {
     // converted stops it: it is taken off while the type changes, and put back
     const recast = retype && change === 'other';
     // an identity that goes first: a default cannot be set while the column is one
-    if (before.identity && !after.identity) this.add(`${col} DROP IDENTITY;`, `Make ${after.name} an ordinary column`);
-    if (recast && before.default !== undefined) this.add(`${col} DROP DEFAULT;`, `Drop the default of ${after.name} while its type changes`);
+    if (before.identity && !after.identity) this.add(`${col} DROP IDENTITY;`, tr('Make {0} an ordinary column', after.name));
+    if (recast && before.default !== undefined) this.add(`${col} DROP DEFAULT;`, tr('Drop the default of {0} while its type changes', after.name));
     if (retype) {
       const collate = after.collation ? ` COLLATE ${after.collation}` : '';
       // without USING, lengthening a text and the like is not a rewrite of the table; a change that is not that needs the conversion spelt out
       const using = change === 'other' ? ` USING ${ident(this.d, after.name)}::${after.type}` : '';
-      this.add(`${col} TYPE ${after.type}${collate}${using};`, `Change the type of ${after.name} from ${before.type} to ${after.type}`, this.typeRisk(before, after));
+      this.add(`${col} TYPE ${after.type}${collate}${using};`, tr('Change the type of {0} from {1} to {2}', after.name, before.type, after.type), this.typeRisk(before, after));
     }
     const defaultChanged = before.default !== after.default;
-    if (after.default !== undefined && (defaultChanged || (recast && before.default !== undefined))) this.add(`${col} SET DEFAULT ${after.default};`, `Set the default of ${after.name}`);
-    else if (after.default === undefined && defaultChanged && !recast) this.add(`${col} DROP DEFAULT;`, `Drop the default of ${after.name}`);
-    if (before.nullable !== after.nullable) this.add(`${col} ${after.nullable ? 'DROP' : 'SET'} NOT NULL;`, after.nullable ? `Allow NULL in ${after.name}` : `Make ${after.name} NOT NULL`);
-    if (!before.identity && after.identity) this.add(`${col} ADD ${identitySql(after.identity)};`, `Make ${after.name} an identity`);
+    if (after.default !== undefined && (defaultChanged || (recast && before.default !== undefined))) this.add(`${col} SET DEFAULT ${after.default};`, tr('Set the default of {0}', after.name));
+    else if (after.default === undefined && defaultChanged && !recast) this.add(`${col} DROP DEFAULT;`, tr('Drop the default of {0}', after.name));
+    if (before.nullable !== after.nullable) this.add(`${col} ${after.nullable ? 'DROP' : 'SET'} NOT NULL;`, after.nullable ? tr('Allow NULL in {0}', after.name) : tr('Make {0} NOT NULL', after.name));
+    if (!before.identity && after.identity) this.add(`${col} ADD ${identitySql(after.identity)};`, tr('Make {0} an identity', after.name));
     else if (before.identity && after.identity) this.pgIdentity(col, after.name, before.identity, after.identity);
   }
 
   private pgIdentity(col: string, name: string, before: IdentityDef, after: IdentityDef): void {
-    if (before.mode !== after.mode) this.add(`${col} SET GENERATED ${after.mode === 'always' ? 'ALWAYS' : 'BY DEFAULT'};`, `Set ${name} to be generated ${after.mode}`);
+    if (before.mode !== after.mode) this.add(`${col} SET GENERATED ${after.mode === 'always' ? 'ALWAYS' : 'BY DEFAULT'};`, tr('Set {0} to be generated {1}', name, after.mode));
     const option = (changed: boolean, sql: string): void => {
-      if (changed) this.add(`${col} ${sql};`, `Change the sequence of ${name}`);
+      if (changed) this.add(`${col} ${sql};`, tr('Change the sequence of {0}', name));
     };
     option(before.increment !== after.increment, `SET INCREMENT BY ${after.increment}`);
     option(before.start !== after.start, `SET START WITH ${after.start}`);
@@ -596,14 +597,14 @@ class Planner {
     const released = this.retyped.has(before.name);
     const defaultChanged = before.default !== after.default;
     // a default constraint is named: it goes, by that name, when it changes or when the type under it does
-    if (before.default !== undefined && before.defaultName && (defaultChanged || released)) this.dropConstraint('default', before.defaultName, `Drop the default of ${after.name}`);
+    if (before.default !== undefined && before.defaultName && (defaultChanged || released)) this.dropConstraint('default', before.defaultName, tr('Drop the default of {0}', after.name));
     if (retype || before.nullable !== after.nullable) {
       const collate = after.collation ? ` COLLATE ${after.collation}` : '';
-      this.add(`ALTER TABLE ${this.oldRel} ALTER COLUMN ${ident(this.d, after.name)} ${after.type}${collate} ${after.nullable ? 'NULL' : 'NOT NULL'};`, retype ? `Change the type of ${after.name} from ${before.type} to ${after.type}` : after.nullable ? `Allow NULL in ${after.name}` : `Make ${after.name} NOT NULL`, retype ? this.typeRisk(before, after) : undefined);
+      this.add(`ALTER TABLE ${this.oldRel} ALTER COLUMN ${ident(this.d, after.name)} ${after.type}${collate} ${after.nullable ? 'NULL' : 'NOT NULL'};`, retype ? tr('Change the type of {0} from {1} to {2}', after.name, before.type, after.type) : after.nullable ? tr('Allow NULL in {0}', after.name) : tr('Make {0} NOT NULL', after.name), retype ? this.typeRisk(before, after) : undefined);
     }
     if (after.default !== undefined && (defaultChanged || (released && before.default !== undefined))) {
       const name = after.defaultName && !after.defaultSystemNamed ? after.defaultName : `DF_${this.c.name}_${after.name}`;
-      this.add(`ALTER TABLE ${this.oldRel} ADD CONSTRAINT ${ident(this.d, name)} DEFAULT ${after.default} FOR ${ident(this.d, after.name)};`, `Set the default of ${after.name}`);
+      this.add(`ALTER TABLE ${this.oldRel} ADD CONSTRAINT ${ident(this.d, name)} DEFAULT ${after.default} FOR ${ident(this.d, after.name)};`, tr('Set the default of {0}', after.name));
     }
   }
 
@@ -616,14 +617,14 @@ class Planner {
     const restated = retype || before.nullable !== after.nullable || Boolean(before.identity) !== Boolean(after.identity) || (before.comment ?? '') !== (after.comment ?? '');
     if (restated) {
       // (the default is part of the definition: it is said again, so that a change of type does not drop it)
-      const note = retype ? `Change the type of ${after.name} from ${before.type} to ${after.type}` : before.nullable !== after.nullable ? (after.nullable ? `Allow NULL in ${after.name}` : `Make ${after.name} NOT NULL`) : `Change ${after.name}`;
-      const risk = retype ? this.typeRisk(before, after) : before.nullable && !after.nullable ? `Making "${after.name}" NOT NULL fails, or turns NULL into a default, if a row has no value there.` : undefined;
+      const note = retype ? tr('Change the type of {0} from {1} to {2}', after.name, before.type, after.type) : before.nullable !== after.nullable ? (after.nullable ? tr('Allow NULL in {0}', after.name) : tr('Make {0} NOT NULL', after.name)) : tr('Change {0}', after.name);
+      const risk = retype ? this.typeRisk(before, after) : before.nullable && !after.nullable ? tr('Making "{0}" NOT NULL fails, or turns NULL into a default, if a row has no value there.', after.name) : undefined;
       this.add(`ALTER TABLE ${this.oldRel} MODIFY COLUMN ${columnSql(this.d, after)};`, note, risk);
       return;
     }
     if (before.default !== after.default) {
       const col = `ALTER TABLE ${this.oldRel} ALTER COLUMN ${ident(this.d, after.name)}`;
-      this.add(after.default === undefined ? `${col} DROP DEFAULT;` : `${col} SET DEFAULT ${after.default};`, after.default === undefined ? `Drop the default of ${after.name}` : `Set the default of ${after.name}`);
+      this.add(after.default === undefined ? `${col} DROP DEFAULT;` : `${col} SET DEFAULT ${after.default};`, after.default === undefined ? tr('Drop the default of {0}', after.name) : tr('Set the default of {0}', after.name));
     }
   }
 
@@ -631,19 +632,19 @@ class Planner {
   private alterOracleColumn(before: ColumnDef, after: ColumnDef): void {
     const col = ident(this.d, after.name);
     const modify = (clause: string, note: string, risky?: string): void => this.add(`ALTER TABLE ${this.oldRel} MODIFY (${col} ${clause});`, note, risky);
-    if (before.identity && !after.identity) modify('DROP IDENTITY', `Make ${after.name} an ordinary column`);
+    if (before.identity && !after.identity) modify('DROP IDENTITY', tr('Make {0} an ordinary column', after.name));
     if (this.retypes(before, after)) {
       const collate = after.collation ? ` COLLATE ${after.collation}` : '';
-      modify(`${after.type}${collate}`, `Change the type of ${after.name} from ${before.type} to ${after.type}`, this.typeRisk(before, after));
+      modify(`${after.type}${collate}`, tr('Change the type of {0} from {1} to {2}', after.name, before.type, after.type), this.typeRisk(before, after));
     }
-    if (before.default !== after.default && !after.identity) modify(after.default === undefined ? 'DEFAULT NULL' : `DEFAULT ${after.default}`, after.default === undefined ? `Drop the default of ${after.name}` : `Set the default of ${after.name}`);
-    if (before.nullable !== after.nullable) modify(after.nullable ? 'NULL' : 'NOT NULL', after.nullable ? `Allow NULL in ${after.name}` : `Make ${after.name} NOT NULL`, after.nullable ? undefined : `Making "${after.name}" NOT NULL fails if a row has no value there.`);
-    if (after.identity && (!before.identity || before.identity.mode !== after.identity.mode)) modify(identitySql(after.identity), `Make ${after.name} an identity`, before.identity ? undefined : `"${after.name}" must have no default, and Oracle asks that the column has no NULL.`);
+    if (before.default !== after.default && !after.identity) modify(after.default === undefined ? 'DEFAULT NULL' : `DEFAULT ${after.default}`, after.default === undefined ? tr('Drop the default of {0}', after.name) : tr('Set the default of {0}', after.name));
+    if (before.nullable !== after.nullable) modify(after.nullable ? 'NULL' : 'NOT NULL', after.nullable ? tr('Allow NULL in {0}', after.name) : tr('Make {0} NOT NULL', after.name), after.nullable ? undefined : tr('Making "{0}" NOT NULL fails if a row has no value there.', after.name));
+    if (after.identity && (!before.identity || before.identity.mode !== after.identity.mode)) modify(identitySql(after.identity), tr('Make {0} an identity', after.name), before.identity ? undefined : tr('"{0}" must have no default, and Oracle asks that the column has no NULL.', after.name));
   }
 
   private addColumns(): void {
     for (const column of this.columns.added) {
-      this.add(`ALTER TABLE ${this.oldRel} ADD ${this.pg || this.d === 'mysql' ? 'COLUMN ' : ''}${columnSql(this.d, column)};`, `Add the column ${column.name}`);
+      this.add(`ALTER TABLE ${this.oldRel} ADD ${this.pg || this.d === 'mysql' ? 'COLUMN ' : ''}${columnSql(this.d, column)};`, tr('Add the column {0}', column.name));
     }
   }
 
@@ -652,13 +653,13 @@ class Planner {
     const target = { schema: c.schema, name: c.name };
     const before = o.comment ?? '';
     const after = c.comment ?? '';
-    if (before !== after) this.comment(target, undefined, o.comment, c.comment, `Change the comment of the table ${c.name}`);
+    if (before !== after) this.comment(target, undefined, o.comment, c.comment, tr('Change the comment of the table {0}', c.name));
     // (MySQL says a column's comment in the column's definition, which was restated when it changed)
     if (this.d === 'mysql') return;
     for (const { before: was, after: is } of this.columns.kept) {
-      if ((was.comment ?? '') !== (is.comment ?? '')) this.comment(target, is.name, was.comment, is.comment, `Change the comment of ${is.name}`);
+      if ((was.comment ?? '') !== (is.comment ?? '')) this.comment(target, is.name, was.comment, is.comment, tr('Change the comment of {0}', is.name));
     }
-    for (const column of this.columns.added) if (column.comment) this.comment(target, column.name, undefined, column.comment, `Comment on ${column.name}`);
+    for (const column of this.columns.added) if (column.comment) this.comment(target, column.name, undefined, column.comment, tr('Comment on {0}', column.name));
   }
 
   private comment(table: { schema: string; name: string }, column: string | undefined, was: string | undefined, is: string | undefined, note: string): void {
@@ -684,11 +685,11 @@ export function planChanges(original: TableDef | undefined, current: TableDef, d
   const problems = validate(current, dialect);
   if (!original) {
     const note = (sql: string): string => {
-      if (/^CREATE (UNLOGGED )?TABLE/.test(sql)) return `Create the table ${current.name}`;
-      if (/^CREATE (UNIQUE |BITMAP |FULLTEXT |SPATIAL )?(CLUSTERED |NONCLUSTERED )?INDEX/.test(sql)) return `Create the index ${/INDEX (\S+)/.exec(sql)?.[1] ?? ''}`.trim();
-      if (/^ALTER TABLE .* COMMENT =/.test(sql) || /^COMMENT ON/.test(sql) || /^EXEC sp_addextendedproperty/.test(sql)) return 'Add a comment';
-      if (/^ALTER TABLE/.test(sql)) return 'Add a constraint';
-      return 'Add a comment';
+      if (/^CREATE (UNLOGGED )?TABLE/.test(sql)) return tr('Create the table {0}', current.name);
+      if (/^CREATE (UNIQUE |BITMAP |FULLTEXT |SPATIAL )?(CLUSTERED |NONCLUSTERED )?INDEX/.test(sql)) return tr('Create the index {0}', /INDEX (\S+)/.exec(sql)?.[1] ?? '').trim();
+      if (/^ALTER TABLE .* COMMENT =/.test(sql) || /^COMMENT ON/.test(sql) || /^EXEC sp_addextendedproperty/.test(sql)) return tr('Add a comment');
+      if (/^ALTER TABLE/.test(sql)) return tr('Add a constraint');
+      return tr('Add a comment');
     };
     return { problems, steps: problems.length > 0 ? [] : createTableList(current, dialect).map((sql) => ({ sql, note: note(sql) })) };
   }

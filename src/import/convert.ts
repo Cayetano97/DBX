@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What happens to a value between the file and the table: which column of the file goes to which column of the table, whether the text fits the
 // column (a number, a yes/no, a date, JSON, a UUID, hex) and the form the database reads it in, and, for a file that has no table yet, the table it
 // suggests. A value that does not fit is a problem to report, never something silently turned into another value. Pure.
@@ -48,10 +49,10 @@ export function autoMap(fileColumns: string[], target: readonly TargetColumn[], 
     });
   }
   fileColumns.forEach((c, i) => {
-    if (targets[i] === null) notes.push(`"${c}" has no column to go to`);
+    if (targets[i] === null) notes.push(tr('"{0}" has no column to go to', c));
   });
   const taken = new Set(targets.filter((t): t is string => t !== null));
-  for (const t of writable) if (!taken.has(t.name) && !t.nullable && !t.hasDefault && !t.identity) notes.push(`"${t.name}" cannot be NULL and nothing in the file goes to it`);
+  for (const t of writable) if (!taken.has(t.name) && !t.nullable && !t.hasDefault && !t.identity) notes.push(tr('"{0}" cannot be NULL and nothing in the file goes to it', t.name));
   return { targets, notes };
 }
 
@@ -79,13 +80,13 @@ export function convertValue(kind: TypeKind, raw: string, options: ConvertOption
     case 'number': {
       let n = text;
       if (options.decimalComma) n = n.replace(/\./g, '').replace(',', '.');
-      return NUMBER.test(n) ? { value: n } : { problem: `"${shown(raw)}" is not a number` };
+      return NUMBER.test(n) ? { value: n } : { problem: tr('"{0}" is not a number', shown(raw)) };
     }
     case 'boolean': {
       const w = text.toLowerCase();
       if (TRUE_WORDS.has(w)) return { value: 'true' };
       if (FALSE_WORDS.has(w)) return { value: 'false' };
-      return { problem: `"${shown(raw)}" is not yes or no (true/false, yes/no, 1/0)` };
+      return { problem: tr('"{0}" is not yes or no (true/false, yes/no, 1/0)', shown(raw)) };
     }
     case 'datetime': {
       if (ISO.test(text)) return { value: text };
@@ -95,21 +96,21 @@ export function convertValue(kind: TypeKind, raw: string, options: ConvertOption
         const [a, b, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
         const [day, month] = options.dateOrder === 'dmy' ? [a, b] : [b, a];
         if (validDate(y, month, day)) return { value: `${String(y).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}${m[4] ? ` ${m[4].length === 4 ? `0${m[4]}` : m[4]}` : ''}` };
-        return { problem: `"${shown(raw)}" is not a date (${options.dateOrder === 'dmy' ? 'day/month/year' : 'month/day/year'})` };
+        return { problem: tr('"{0}" is not a date ({1})', shown(raw), options.dateOrder === 'dmy' ? tr('day/month/year') : tr('month/day/year')) };
       }
-      return { problem: `"${shown(raw)}" is not a date in the form 2024-03-31 or 2024-03-31 12:30:00${options.dateOrder === 'iso' ? '' : ` or ${options.dateOrder === 'dmy' ? '31/03/2024' : '03/31/2024'}`}` };
+      return { problem: tr('"{0}" is not a date in the form 2024-03-31 or 2024-03-31 12:30:00{1}', shown(raw), options.dateOrder === 'iso' ? '' : options.dateOrder === 'dmy' ? ' or 31/03/2024' : ' or 03/31/2024') };
     }
     case 'uuid':
-      return UUID.test(text) ? { value: text.replace(/[{}]/g, '') } : { problem: `"${shown(raw)}" is not a UUID` };
+      return UUID.test(text) ? { value: text.replace(/[{}]/g, '') } : { problem: tr('"{0}" is not a UUID', shown(raw)) };
     case 'json':
       try {
         JSON.parse(raw);
         return { value: raw };
       } catch {
-        return { problem: `"${shown(raw)}" is not valid JSON` };
+        return { problem: tr('"{0}" is not valid JSON', shown(raw)) };
       }
     case 'binary':
-      return /^(0x)?[0-9a-fA-F]*$/.test(text) && text.replace(/^0x/i, '').length % 2 === 0 ? { value: text.replace(/^0x/i, '') } : { problem: `"${shown(raw)}" is not hexadecimal` };
+      return /^(0x)?[0-9a-fA-F]*$/.test(text) && text.replace(/^0x/i, '').length % 2 === 0 ? { value: text.replace(/^0x/i, '') } : { problem: tr('"{0}" is not hexadecimal', shown(raw)) };
     default:
       return { value: raw };
   }
@@ -135,13 +136,13 @@ export function makeConverter(fileColumns: string[], targets: (string | null)[],
     columns: written.map((w) => w.column),
     convert(row) {
       const problems: string[] = [];
-      if (row.length > fileColumns.length && row.slice(fileColumns.length).some((v) => v !== null && v !== '')) problems.push(`has ${row.length} fields and the file has ${fileColumns.length} columns`);
+      if (row.length > fileColumns.length && row.slice(fileColumns.length).some((v) => v !== null && v !== '')) problems.push(tr('has {0} fields and the file has {1} columns', row.length, fileColumns.length));
       const cells = written.map(({ column, at }) => {
         const raw = row[at] ?? null;
         if (raw === null) {
           // an empty text in a column that cannot be NULL is the empty text
           if (!column.nullable && column.kind === 'text') return '';
-          if (!column.nullable) problems.push(`"${column.name}" cannot be NULL and the field is empty`);
+          if (!column.nullable) problems.push(tr('"{0}" cannot be NULL and the field is empty', column.name));
           return null;
         }
         const result = convertValue(column.kind, raw, options);

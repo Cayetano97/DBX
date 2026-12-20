@@ -23,16 +23,18 @@ export class WorkerClient {
   private readonly workerPath: string;
   private readonly onExit: (reason: string) => void;
   private readonly compileCacheDir: string | undefined;
+  private readonly bundle: Record<string, unknown> | undefined;
   private worker: Worker | undefined;
   private readonly pending = new Map<number, Pending>();
   private readonly listeners = new Set<(event: WorkerEvent) => void>();
   private nextId = 1;
 
   /** `compileCacheDir`: where the worker keeps what V8 compiled of its 2 MB bundle, so that the next start does not compile it again. */
-  constructor(workerPath: string, onExit: (reason: string) => void = () => {}, compileCacheDir?: string) {
+  constructor(workerPath: string, onExit: (reason: string) => void = () => {}, compileCacheDir?: string, bundle?: Record<string, unknown>) {
     this.workerPath = workerPath;
     this.onExit = onExit;
     this.compileCacheDir = compileCacheDir;
+    this.bundle = bundle;
   }
 
   call<K extends CallName>(type: K, params: Calls[K]['params']): Promise<Calls[K]['result']> {
@@ -62,7 +64,8 @@ export class WorkerClient {
 
   private start(): Worker {
     if (this.worker) return this.worker;
-    const worker = new Worker(this.workerPath, this.compileCacheDir ? { workerData: { compileCacheDir: this.compileCacheDir } } : undefined);
+    const data = { ...(this.compileCacheDir ? { compileCacheDir: this.compileCacheDir } : {}), ...(this.bundle ? { l10n: this.bundle } : {}) };
+    const worker = new Worker(this.workerPath, Object.keys(data).length > 0 ? { workerData: data } : undefined);
     this.worker = worker;
     worker.on('message', (message: WorkerMessage) => {
       if ('event' in message) {

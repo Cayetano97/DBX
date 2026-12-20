@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Reads what is typed in a MongoDB console or in the filter box of a collection: `db.users.find({ age: { $gt: 30 } }).sort({ name: 1 }).limit(5)`,
 // `use shop`, `show collections`, or only a document `{ _id: ObjectId("…"), when: ISODate("2024-01-01") }`. It is a reader of data, not of code: objects, arrays,
 // strings, numbers, regular expressions and the constructors a shell offers for BSON types (ObjectId, ISODate, NumberLong…). Nothing is ever evaluated.
@@ -38,7 +39,7 @@ class Reader {
     const before = this.src.slice(0, at);
     const line = before.split('\n').length;
     const col = at - before.lastIndexOf('\n');
-    throw new Fail(`${message} (line ${line}, column ${col})`);
+    throw new Fail(tr('{0} (line {1}, column {2})', tr(message), line, col));
   }
 
   get done(): boolean {
@@ -60,7 +61,7 @@ class Reader {
         while (!this.done && this.peek() !== '\n') this.pos++;
       } else if (c === '/' && this.src[this.pos + 1] === '*') {
         const end = this.src.indexOf('*/', this.pos + 2);
-        if (end < 0) this.fail('A comment is not closed');
+        if (end < 0) this.fail(tr('A comment is not closed'));
         if (this.src.slice(this.pos, end).includes('\n')) newline = true;
         this.pos = end + 2;
       } else return newline;
@@ -77,7 +78,7 @@ class Reader {
   }
 
   expect(c: string, what = `"${c}"`): void {
-    if (!this.eat(c)) this.fail(`Expected ${what}${this.done ? ' but the text ends' : ` but found "${this.peek()}"`}`);
+    if (!this.eat(c)) this.fail(this.done ? tr('Expected {0} but the text ends', what) : tr('Expected {0} but found "{1}"', what, this.peek()));
   }
 
   ident(): string | undefined {
@@ -92,7 +93,7 @@ class Reader {
     const quote = this.src[this.pos++];
     let out = '';
     for (;;) {
-      if (this.done) this.fail('A string is not closed');
+      if (this.done) this.fail(tr('A string is not closed'));
       const c = this.src[this.pos++];
       if (c === quote) return out;
       if (c !== '\\') {
@@ -110,19 +111,19 @@ class Reader {
         case '0': out += '\0'; break;
         case 'u': {
           const hex = this.src.slice(this.pos, this.pos + 4);
-          if (!/^[0-9a-fA-F]{4}$/.test(hex)) this.fail('A \\u escape needs four hexadecimal digits');
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) this.fail(tr('A \\u escape needs four hexadecimal digits'));
           out += String.fromCharCode(parseInt(hex, 16));
           this.pos += 4;
           break;
         }
         case 'x': {
           const hex = this.src.slice(this.pos, this.pos + 2);
-          if (!/^[0-9a-fA-F]{2}$/.test(hex)) this.fail('A \\x escape needs two hexadecimal digits');
+          if (!/^[0-9a-fA-F]{2}$/.test(hex)) this.fail(tr('A \\x escape needs two hexadecimal digits'));
           out += String.fromCharCode(parseInt(hex, 16));
           this.pos += 2;
           break;
         }
-        case undefined: this.fail('A string is not closed'); break;
+        case undefined: this.fail(tr('A string is not closed')); break;
         case '\n': break;
         default: out += e;
       }
@@ -136,7 +137,7 @@ const num = (s: string): Json => ({ $numberDouble: s });
 const CONSTRUCTORS: Record<string, (args: Json[], fail: (m: string) => never) => Json> = {
   ObjectId: (a, fail) => {
     if (a.length === 0) return { $oid: generateObjectId() };
-    if (typeof a[0] !== 'string' || !/^[0-9a-fA-F]{24}$/.test(a[0])) fail('ObjectId takes a string of 24 hexadecimal characters');
+    if (typeof a[0] !== 'string' || !/^[0-9a-fA-F]{24}$/.test(a[0])) fail(tr('ObjectId takes a string of 24 hexadecimal characters'));
     return { $oid: (a[0] as string).toLowerCase() };
   },
   ISODate: (a, fail) => date(a, fail),
@@ -145,43 +146,43 @@ const CONSTRUCTORS: Record<string, (args: Json[], fail: (m: string) => never) =>
     const v = a[0];
     if (typeof v === 'number' && Number.isInteger(v)) return { $numberLong: String(v) };
     if (typeof v === 'string' && /^-?\d+$/.test(v)) return { $numberLong: v };
-    return fail('NumberLong takes a whole number or a string of digits');
+    return fail(tr('NumberLong takes a whole number or a string of digits'));
   },
   Long: (a, fail) => CONSTRUCTORS.NumberLong(a, fail),
   NumberInt: (a, fail) => {
     const v = typeof a[0] === 'string' ? Number(a[0]) : a[0];
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < -2147483648 || v > 2147483647) fail('NumberInt takes a whole number that fits in 32 bits');
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < -2147483648 || v > 2147483647) fail(tr('NumberInt takes a whole number that fits in 32 bits'));
     return { $numberInt: String(v) };
   },
   Int32: (a, fail) => CONSTRUCTORS.NumberInt(a, fail),
   NumberDecimal: (a, fail) => {
     const v = a[0];
     if (typeof v === 'number') return { $numberDecimal: String(v) };
-    if (typeof v !== 'string' || !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$|^[-+]?(Infinity|NaN)$/.test(v)) fail('NumberDecimal takes a number as a string, like NumberDecimal("12.50")');
+    if (typeof v !== 'string' || !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$|^[-+]?(Infinity|NaN)$/.test(v)) fail(tr('NumberDecimal takes a number as a string, like NumberDecimal("12.50")'));
     return { $numberDecimal: v as string };
   },
   Decimal128: (a, fail) => CONSTRUCTORS.NumberDecimal(a, fail),
   Double: (a, fail) => {
-    if (typeof a[0] !== 'number') fail('Double takes a number');
+    if (typeof a[0] !== 'number') fail(tr('Double takes a number'));
     return num(String(a[0]));
   },
   UUID: (a, fail) => {
-    if (typeof a[0] !== 'string' || !/^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(a[0])) fail('UUID takes a string like "123e4567-e89b-12d3-a456-426614174000"');
+    if (typeof a[0] !== 'string' || !/^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(a[0])) fail(tr('UUID takes a string like "123e4567-e89b-12d3-a456-426614174000"'));
     const h = (a[0] as string).replaceAll('-', '').toLowerCase();
     return { $uuid: `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` };
   },
   BinData: (a, fail) => {
-    if (typeof a[0] !== 'number' || typeof a[1] !== 'string') fail('BinData takes a subtype and a base64 string: BinData(0, "…")');
+    if (typeof a[0] !== 'number' || typeof a[1] !== 'string') fail(tr('BinData takes a subtype and a base64 string: BinData(0, "…")'));
     return { $binary: { base64: a[1] as string, subType: (a[0] as number).toString(16).padStart(2, '0') } };
   },
   Timestamp: (a, fail) => {
-    if (typeof a[0] !== 'number' || typeof a[1] !== 'number') fail('Timestamp takes seconds and an increment: Timestamp(1700000000, 1)');
+    if (typeof a[0] !== 'number' || typeof a[1] !== 'number') fail(tr('Timestamp takes seconds and an increment: Timestamp(1700000000, 1)'));
     return { $timestamp: { t: a[0] as number, i: a[1] as number } };
   },
   MinKey: () => ({ $minKey: 1 }),
   MaxKey: () => ({ $maxKey: 1 }),
   RegExp: (a, fail) => {
-    if (typeof a[0] !== 'string') fail('RegExp takes a pattern string and optional flags');
+    if (typeof a[0] !== 'string') fail(tr('RegExp takes a pattern string and optional flags'));
     return { $regularExpression: { pattern: a[0] as string, options: typeof a[1] === 'string' ? a[1] : '' } };
   },
 };
@@ -203,15 +204,15 @@ function date(a: Json[], fail: (m: string) => never): Json {
     // a date without a zone is UTC, as in mongosh's ISODate
     const text = /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00.000Z` : /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v) ? `${v.replace(' ', 'T')}Z` : v;
     const t = Date.parse(text);
-    if (Number.isNaN(t)) fail(`"${v}" is not a date. Write it as ISODate("2024-01-31") or ISODate("2024-01-31T10:30:00Z")`);
+    if (Number.isNaN(t)) fail(tr('"{0}" is not a date. Write it as ISODate("2024-01-31") or ISODate("2024-01-31T10:30:00Z")', v));
     return { $date: new Date(t).toISOString() };
   }
   if (typeof v === 'object' && v !== null && !Array.isArray(v) && '$date' in v) return v;
-  return fail('A date is a string or a number of milliseconds');
+  return fail(tr('A date is a string or a number of milliseconds'));
 }
 
 function readValue(r: Reader, depth = 0): Json {
-  if (depth > 64) r.fail('The value is nested too deeply');
+  if (depth > 64) r.fail(tr('The value is nested too deeply'));
   r.skip();
   const c = r.peek();
   if (c === '{') return readObject(r, depth);
@@ -228,14 +229,14 @@ function readValue(r: Reader, depth = 0): Json {
     }
   }
   if (c === '"' || c === "'") return r.string();
-  if (c === '`') r.fail('Template strings are not supported: use "…" or \'…\'');
+  if (c === '`') r.fail(tr('Template strings are not supported: use "…" or \'…\''));
   if (c === '/') return readRegex(r);
   if (/[0-9.+-]/.test(c)) return readNumber(r);
   if (IDENT_START.test(c)) {
     const at = r.pos;
     let name = r.ident() as string;
     if (name === 'new') {
-      name = r.ident() ?? r.fail('Expected a type after "new"');
+      name = r.ident() ?? r.fail(tr('Expected a type after "new"'));
     }
     switch (name) {
       case 'true': return true;
@@ -248,15 +249,15 @@ function readValue(r: Reader, depth = 0): Json {
     r.skip();
     if (r.peek() === '(') {
       const ctor = Object.hasOwn(CONSTRUCTORS, name) ? CONSTRUCTORS[name] : undefined;
-      if (!ctor) r.fail(`"${name}" is not supported: only data can be written here, not code. Supported: ${Object.keys(CONSTRUCTORS).join(', ')}`, at);
+      if (!ctor) r.fail(tr('"{0}" is not supported: only data can be written here, not code. Supported: {1}', name, Object.keys(CONSTRUCTORS).join(', ')), at);
       r.pos++;
       const args = readArgs(r, depth + 1);
       return ctor(args, (m) => r.fail(m, at));
     }
     // a date written `Date` without parentheses is not data
-    return r.fail(`"${name}" is not a value: strings need quotes, and code (functions, variables) cannot be run here`, at);
+    return r.fail(tr('"{0}" is not a value: strings need quotes, and code (functions, variables) cannot be run here', name), at);
   }
-  return r.fail(r.done ? 'A value is missing' : `Unexpected "${c}"`);
+  return r.fail(r.done ? tr('A value is missing') : tr('Unexpected "{0}"', c));
 }
 
 /** The arguments after "(": up to and including ")". */
@@ -292,9 +293,9 @@ function readObject(r: Reader, depth: number): Json {
       const start = r.pos;
       while (/[0-9.]/.test(r.peek())) r.pos++;
       key = r.src.slice(start, r.pos);
-    } else key = r.ident() ?? r.fail(r.done ? 'A field name is missing' : `Expected a field name but found "${c}"`);
+    } else key = r.ident() ?? r.fail(r.done ? tr('A field name is missing') : tr('Expected a field name but found "{0}"', c));
     r.expect(':', '":" after the field name');
-    if (key === '__proto__') r.fail('"__proto__" cannot be a field name', at);
+    if (key === '__proto__') r.fail(tr('"__proto__" cannot be a field name'), at);
     out[key] = readValue(r, depth + 1);
   }
 }
@@ -308,11 +309,11 @@ function readNumber(r: Reader): Json {
       r.pos += inf[0].length;
       return num(inf[0][0] === '-' ? '-Infinity' : 'Infinity');
     }
-    return r.fail('Not a number');
+    return r.fail(tr('Not a number'));
   }
   r.pos += m[0].length;
   const n = Number(m[0].replace(/^\+/, ''));
-  if (!Number.isFinite(n)) r.fail('The number is too large');
+  if (!Number.isFinite(n)) r.fail(tr('The number is too large'));
   return n;
 }
 
@@ -321,7 +322,7 @@ function readRegex(r: Reader): Json {
   let pattern = '';
   let inClass = false;
   for (;;) {
-    if (r.done || r.peek() === '\n') r.fail('A regular expression is not closed', start);
+    if (r.done || r.peek() === '\n') r.fail(tr('A regular expression is not closed'), start);
     const c = r.src[r.pos++];
     if (c === '\\') {
       const next = r.src[r.pos++] ?? '';
@@ -346,7 +347,7 @@ export function parseValue(text: string): Parsed<Json> {
     const value = readValue(r);
     r.skip();
     if (r.eat(';')) r.skip();
-    if (!r.done) r.fail(`Unexpected "${r.peek()}" after the value`);
+    if (!r.done) r.fail(tr('Unexpected "{0}" after the value', r.peek()));
     return { ok: true, value };
   } catch (err) {
     if (err instanceof Fail) return { ok: false, error: err.message };
@@ -372,16 +373,16 @@ export function parseDocuments(text: string): Parsed<{ [key: string]: Json }[]> 
     if (r.peek() === '[') {
       const value = readValue(r);
       r.skip();
-      if (!r.done) r.fail(`Unexpected "${r.peek()}" after the list`);
+      if (!r.done) r.fail(tr('Unexpected "{0}" after the list', r.peek()));
       for (const v of value as Json[]) {
-        if (typeof v !== 'object' || v === null || Array.isArray(v)) r.fail('Every item of the list must be an object');
+        if (typeof v !== 'object' || v === null || Array.isArray(v)) r.fail(tr('Every item of the list must be an object'));
         docs.push(v as { [key: string]: Json });
       }
     } else {
       while (!r.done) {
         r.skip();
         if (r.done) break;
-        if (r.peek() !== '{') r.fail(`Expected a document but found "${r.peek()}"`);
+        if (r.peek() !== '{') r.fail(tr('Expected a document but found "{0}"', r.peek()));
         docs.push(readValue(r) as { [key: string]: Json });
         r.skip();
         while (r.peek() === ',' || r.peek() === ';') {
@@ -390,7 +391,7 @@ export function parseDocuments(text: string): Parsed<{ [key: string]: Json }[]> 
         }
       }
     }
-    if (docs.length === 0) r.fail('There is no document in the text');
+    if (docs.length === 0) r.fail(tr('There is no document in the text'));
     return { ok: true, value: docs };
   } catch (err) {
     if (err instanceof Fail) return { ok: false, error: err.message };
@@ -412,31 +413,31 @@ function readStatement(r: Reader): Statement {
   r.skip();
   const start = r.pos;
   const first = r.ident();
-  if (first === undefined) r.fail(`Expected a command like db.collection.find() but found "${r.peek()}"`);
+  if (first === undefined) r.fail(tr('Expected a command like db.collection.find() but found "{0}"', r.peek()));
   const finish = (s: NoText<Statement>): Statement => ({ ...s, text: r.src.slice(start, r.pos).trim() }) as Statement;
   if (first === 'use') {
     r.skip();
-    const name = r.peek() === '"' || r.peek() === "'" ? r.string() : (r.ident() ?? r.fail('Expected a database name: use shop'));
+    const name = r.peek() === '"' || r.peek() === "'" ? r.string() : (r.ident() ?? r.fail(tr('Expected a database name: use shop')));
     return finish({ kind: 'use', database: name });
   }
   if (first === 'show') {
     const what = (r.ident() ?? '').toLowerCase();
     if (what === 'dbs' || what === 'databases') return finish({ kind: 'show', what: 'dbs' });
     if (what === 'collections' || what === 'tables') return finish({ kind: 'show', what: 'collections' });
-    r.fail('Only "show dbs" and "show collections" are supported');
+    r.fail(tr('Only "show dbs" and "show collections" are supported'));
   }
-  if (first !== 'db') r.fail(`A command starts with db (db.collection.find()), use or show; found "${first}"`, start);
+  if (first !== 'db') r.fail(tr('A command starts with db (db.collection.find()), use or show; found "{0}"', first), start);
   r.expect('.', '"." after db');
   r.skip();
   const at = r.pos;
-  const name = r.ident() ?? r.fail('Expected a collection or a method after "db."');
+  const name = r.ident() ?? r.fail(tr('Expected a collection or a method after "db."'));
   // db.getCollection("a.b").find() and db.name.find() are the same thing
   let collection: string | undefined;
   r.skip();
   if (name === 'getCollection' && r.peek() === '(') {
     r.pos++;
     const args = readArgs(r);
-    if (typeof args[0] !== 'string' || args.length !== 1) r.fail('getCollection takes the name of the collection as a string', at);
+    if (typeof args[0] !== 'string' || args.length !== 1) r.fail(tr('getCollection takes the name of the collection as a string'), at);
     collection = args[0];
   } else if (r.peek() === '(') {
     r.pos++;
@@ -445,13 +446,13 @@ function readStatement(r: Reader): Statement {
     const chain = readChain(r);
     return finish({ kind: 'db', method: name, args, chain });
   } else if (r.peek() === '[') {
-    r.fail('Write db.getCollection("name") for a collection whose name has special characters', r.pos);
+    r.fail(tr('Write db.getCollection("name") for a collection whose name has special characters'), r.pos);
   } else collection = name;
   r.expect('.', `"." and a method after the collection (db.${collection}.find())`);
   r.skip();
-  const method = r.ident() ?? r.fail('Expected a method like find');
+  const method = r.ident() ?? r.fail(tr('Expected a method like find'));
   r.skip();
-  if (r.peek() !== '(') r.fail(`Expected "(" after ${method}`, r.pos);
+  if (r.peek() !== '(') r.fail(tr('Expected "(" after {0}', method), r.pos);
   r.pos++;
   const args = readArgs(r);
   const chain = readChain(r);
@@ -468,9 +469,9 @@ function readChain(r: Reader): ChainCall[] {
       return chain;
     }
     r.pos++;
-    const name = r.ident() ?? r.fail('Expected a method after "."');
+    const name = r.ident() ?? r.fail(tr('Expected a method after "."'));
     r.skip();
-    if (r.peek() !== '(') r.fail(`Expected "(" after .${name}`);
+    if (r.peek() !== '(') r.fail(tr('Expected "(" after .{0}', name));
     r.pos++;
     chain.push({ name, args: readArgs(r) });
   }
@@ -492,8 +493,8 @@ export function parseStatements(text: string): Parsed<Statement[]> {
       // the next statement starts after `;` or on another line
       const before = r.pos;
       const newline = r.skip();
-      if (!r.done && r.peek() !== ';' && !newline && r.pos === before) r.fail(`Unexpected "${r.peek()}" after the command`);
-      if (!r.done && r.peek() !== ';' && !newline) r.fail(`Unexpected "${r.peek()}" after the command: separate commands with ";" or a new line`);
+      if (!r.done && r.peek() !== ';' && !newline && r.pos === before) r.fail(tr('Unexpected "{0}" after the command', r.peek()));
+      if (!r.done && r.peek() !== ';' && !newline) r.fail(tr('Unexpected "{0}" after the command: separate commands with ";" or a new line', r.peek()));
     }
     if (out.length === 0) return { ok: false, error: 'Nothing to run.' };
     return { ok: true, value: out };

@@ -1,3 +1,4 @@
+import { getBundle, tr } from '../shared/translate.ts';
 // One SQLite connection, kept in a thread of its own (sqliteWorker.ts). This is the side the data worker talks to: requests are
 // queued and run one at a time, rows come back in batches, and Cancel is a flag the thread sees between rows. node:sqlite cannot be
 // interrupted, so a statement that takes a long time to give its next row is stopped by abandoning its thread: the handle then opens
@@ -123,13 +124,13 @@ export class SqliteHandle {
     this.worker.postMessage({ type: 'cancel' } satisfies Control);
     clearTimeout(this.grace);
     this.grace = setTimeout(() => {
-      if (this.running === running) this.abandon('The statement was stopped.');
+      if (this.running === running) this.abandon(tr('The statement was stopped.'));
     }, GRACE_MS);
   }
 
   /** Gives the thread up now, whatever it is doing (the next request starts a new one). */
   interrupt(): void {
-    this.abandon('The statement was stopped.');
+    this.abandon(tr('The statement was stopped.'));
   }
 
   async close(): Promise<void> {
@@ -137,7 +138,7 @@ export class SqliteHandle {
     this.closed = true;
     const worker = this.worker;
     if (!worker) return;
-    if (this.running) return this.abandon('The connection was closed.');
+    if (this.running) return this.abandon(tr('The connection was closed.'));
     try {
       await Promise.race([this.send(worker, { op: 'close' }), new Promise((resolve) => setTimeout(resolve, CLOSE_MS))]);
     } catch {
@@ -155,7 +156,7 @@ export class SqliteHandle {
 
   private call<T>(request: Without<Request>, onEvent?: (event: StreamEvent) => void): Promise<T> {
     return this.enqueue(async () => {
-      if (this.closed) throw new Error('The connection is closed.');
+      if (this.closed) throw new Error(tr('The connection is closed.'));
       const worker = this.worker ?? (await this.start()).worker;
       Atomics.store(this.flag, 0, 0);
       return this.send(worker, request, onEvent) as Promise<T>;
@@ -164,7 +165,8 @@ export class SqliteHandle {
 
   /** A thread with the database open (a new one after the last was given up on). */
   private async start(): Promise<{ worker: Worker; version: string }> {
-    const worker = new Worker(workerFile(), { workerData: { flag: this.flag.buffer }, env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    const l10n = getBundle();
+    const worker = new Worker(workerFile(), { workerData: { flag: this.flag.buffer, ...(l10n ? { l10n } : {}) }, env: { ...process.env, NODE_NO_WARNINGS: '1' } });
     worker.unref();
     this.worker = worker;
     worker.on('message', (message: FromWorker) => {
@@ -179,7 +181,7 @@ export class SqliteHandle {
       if (worker === this.worker) this.lose(worker, err);
     });
     worker.on('exit', () => {
-      if (worker === this.worker) this.lose(worker, new Error('The SQLite thread ended unexpectedly.'));
+      if (worker === this.worker) this.lose(worker, new Error(tr('The SQLite thread ended unexpectedly.')));
     });
     try {
       const { version } = (await this.send(worker, { op: 'open', ...this.params })) as { version: string };

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What a command does, by its name (and its first word after it where that decides: CONFIG GET reads, CONFIG SET changes the server). Used by a
 // read-only connection (only reads go through), by the console (what is dangerous asks first, what cannot be run in a console is refused) and by
 // the key viewer. A command that is not known counts as a write: a refusal costs a retry, a missed write costs a key. Pure.
@@ -89,7 +90,7 @@ export function classify(args: readonly (string | Buffer)[]): Classified {
       reset: 'To reset the connection, disconnect it in the tree.',
       hello: 'The protocol is chosen by DBX.',
     };
-    return { kind: 'unsupported', name: cmd, reason: why[cmd] ?? `${cmd.toUpperCase()} waits or streams: a console runs one command and shows its reply.` };
+    return { kind: 'unsupported', name: cmd, reason: why[cmd] !== undefined ? tr(why[cmd]) : tr('{0} waits or streams: a console runs one command and shows its reply.', cmd.toUpperCase()) };
   }
   if (DANGEROUS_SUB[cmd]?.has(sub)) return { kind: 'dangerous', name };
   if (DANGEROUS.has(cmd)) return { kind: 'dangerous', name };
@@ -105,5 +106,5 @@ export function classify(args: readonly (string | Buffer)[]): Classified {
 export function readOnlyProblem(args: readonly (string | Buffer)[]): string | undefined {
   const c = classify(args);
   if (c.kind === 'read' || c.kind === 'unsupported') return undefined;
-  return `${c.name.toUpperCase()} can change data or the server, and this connection is read only.`;
+  return tr('{0} can change data or the server, and this connection is read only.', c.name.toUpperCase());
 }

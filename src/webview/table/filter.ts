@@ -1,3 +1,4 @@
+import { tr } from '../../shared/translate.ts';
 // The filter of a table is a condition the person writes. These make the ones a click can: "only this value" and "not this value" for a
 // cell, written in the SQL of the engine the table is in. Pure.
 import { isSortable } from '../../shared/view.ts';
@@ -31,8 +32,8 @@ const text = (dialect: Dialect, value: string): string => {
 
 /** The value of a cell as a literal, or why it cannot be one. */
 function literal(dialect: Dialect, column: FilterColumn, raw: string): string | { reason: string } {
-  if (column.kind === 'json' || column.kind === 'binary' || !isSortable(dialect, column.type)) return { reason: `"${column.name}" is ${column.type}: its values cannot be compared, only NULL can be filtered by.` };
-  if (raw.includes('\0')) return { reason: 'The value has a character that cannot be written in a condition.' };
+  if (column.kind === 'json' || column.kind === 'binary' || !isSortable(dialect, column.type)) return { reason: tr('"{0}" is {1}: its values cannot be compared, only NULL can be filtered by.', column.name, column.type) };
+  if (raw.includes('\0')) return { reason: tr('The value has a character that cannot be written in a condition.') };
   switch (column.kind) {
     case 'number':
       return PLAIN_NUMBER.test(raw) ? raw : text(dialect, raw);

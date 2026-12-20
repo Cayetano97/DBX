@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What the data worker keeps of a query while it runs and afterwards: the rows of each result set, packed into RowBlocks
 // of CHUNK_ROWS rows (the size of a viewer window), so a window is one buffer copy; and the running account of the run
 // (statements, result sets, messages) that is reported to the host as it happens. Engine-neutral and pure.
@@ -152,7 +153,7 @@ export class ResultSpool {
 
   /** The whole value of one cell. */
   cell(row: number, col: number): Cell {
-    if (row < 0 || row >= this.count || col < 0 || col >= this.cols) throw new Error(`No cell at row ${row}, column ${col}`);
+    if (row < 0 || row >= this.count || col < 0 || col >= this.cols) throw new Error(tr('No cell at row {0}, column {1}', row, col));
     return this.rowAt(row)[col];
   }
 
@@ -285,8 +286,8 @@ export class QueryRecorder {
    */
   setView(set: number, spec: ResultViewSpec): number {
     const state = this.sets[set];
-    if (!state) throw new Error(`No result set ${set}`);
-    if (!state.done) throw new Error('The rows are still arriving');
+    if (!state) throw new Error(tr('No result set {0}', set));
+    if (!state.done) throw new Error(tr('The rows are still arriving'));
     if (!isShaped(spec)) {
       state.view = undefined;
       return state.spool.rows;
@@ -297,8 +298,8 @@ export class QueryRecorder {
 
   private shown(set: number, viewed: boolean): { state: SetState; view: Uint32Array | undefined } {
     const state = this.sets[set];
-    if (!state) throw new Error(`No result set ${set}`);
-    if (viewed && !state.view) throw new Error('This result is no longer sorted or filtered');
+    if (!state) throw new Error(tr('No result set {0}', set));
+    if (viewed && !state.view) throw new Error(tr('This result is no longer sorted or filtered'));
     return { state, view: viewed ? state.view : undefined };
   }
 
@@ -310,7 +311,7 @@ export class QueryRecorder {
   cell(set: number, row: number, col: number, viewed = false): Cell {
     const { state, view } = this.shown(set, viewed);
     if (!view) return state.spool.cell(row, col);
-    if (row < 0 || row >= view.length) throw new Error(`No cell at row ${row}, column ${col}`);
+    if (row < 0 || row >= view.length) throw new Error(tr('No cell at row {0}, column {1}', row, col));
     return state.spool.cell(view[row], col);
   }
 

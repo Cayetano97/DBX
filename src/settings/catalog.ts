@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The settings hub's catalogue: every `dbx.*` setting the page edits, in the order it shows them.
 // Pure (no `vscode` import) so the unit tests can hold it against `package.json`: a setting declared
 // there but missing here would be invisible in the hub, and one listed here but not there could not
@@ -133,22 +134,22 @@ export const CONNECTION_OVERRIDES: Readonly<Record<string, string>> = {
 export function validateSettingValue(def: SettingDef, value: unknown): string | undefined {
   switch (def.control) {
     case 'boolean':
-      return typeof value === 'boolean' ? undefined : 'Expected on or off';
+      return typeof value === 'boolean' ? undefined : tr('Expected on or off');
     case 'number': {
-      if (typeof value !== 'number' || !Number.isFinite(value)) return 'Enter a number';
-      if (def.integer === true && !Number.isInteger(value)) return 'Enter a whole number';
-      if (def.min !== undefined && value < def.min) return `Must be at least ${def.min}${def.unit ? ` ${def.unit}` : ''}`;
-      if (def.max !== undefined && value > def.max) return `Must be at most ${def.max}${def.unit ? ` ${def.unit}` : ''}`;
+      if (typeof value !== 'number' || !Number.isFinite(value)) return tr('Enter a number');
+      if (def.integer === true && !Number.isInteger(value)) return tr('Enter a whole number');
+      if (def.min !== undefined && value < def.min) return def.unit ? tr('Must be at least {0} {1}', def.min, def.unit) : tr('Must be at least {0}', def.min);
+      if (def.max !== undefined && value > def.max) return def.unit ? tr('Must be at most {0} {1}', def.max, def.unit) : tr('Must be at most {0}', def.max);
       return undefined;
     }
     case 'select':
     case 'segments':
-      return typeof value === 'string' && (def.options ?? []).some((o) => o.value === value) ? undefined : 'Choose one of the options';
+      return typeof value === 'string' && (def.options ?? []).some((o) => o.value === value) ? undefined : tr('Choose one of the options');
     case 'theme':
-      return typeof value === 'string' && value.trim() !== '' ? undefined : 'Choose a theme';
+      return typeof value === 'string' && value.trim() !== '' ? undefined : tr('Choose a theme');
     case 'text': {
-      if (typeof value !== 'string') return 'Expected text';
-      if (def.key === 'dbx.export.nullText' && /["\r\n]/.test(value)) return 'NULL text cannot contain quotes or line breaks';
+      if (typeof value !== 'string') return tr('Expected text');
+      if (def.key === 'dbx.export.nullText' && /["\r\n]/.test(value)) return tr('NULL text cannot contain quotes or line breaks');
       return undefined;
     }
   }

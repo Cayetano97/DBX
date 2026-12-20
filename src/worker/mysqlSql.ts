@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // SQL fragments and type mapping for MySQL and MariaDB. Pure functions, so they can be tested without a database.
 //
 // A value reaches the viewer as the text the server writes: the driver is told to hand over strings (see mysqlConnection.ts), and
@@ -200,7 +201,7 @@ export function mysqlKeyEquals(keyColumns: readonly MysqlColumn[], values: reado
 
 /** A count or a position, written into the text of a statement: only a whole number gets through. */
 export function mysqlInt(n: number): string {
-  if (!Number.isSafeInteger(n) || n < 0) throw new Error(`Not a position or a count: ${n}`);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error(tr('Not a position or a count: {0}', n));
   return String(n);
 }
 

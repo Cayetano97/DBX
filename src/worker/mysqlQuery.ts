@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Ad-hoc SQL on MySQL and MariaDB: a connection of its own, one statement at a time, rows streamed as the driver parses them (the first of
 // them show at once and a limit can stop the statement), and Cancel as KILL QUERY from another connection.
 import type { Cell } from '../shared/codec.ts';
@@ -121,7 +122,7 @@ export async function openMysqlQuery(deps: MysqlQueryDeps): Promise<QuerySession
 
   return {
     async run(units, rec): Promise<RunSummary> {
-      if (running) throw new Error('A query is already running in this editor.');
+      if (running) throw new Error(tr('A query is already running in this editor.'));
       running = true;
       cancelled = false;
       const started = performance.now();

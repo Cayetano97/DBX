@@ -180,8 +180,8 @@ export class QueryService implements vscode.Disposable {
       const writes = pieces.filter((p) => !isReadOnlyStatement(p.text));
       if (writes.length > 0) {
         const shown = writes.slice(0, 3).map((p) => p.text.trim().replace(/\s+/g, ' ').slice(0, 120));
-        const detail = `${shown.join('\n')}${writes.length > 3 ? `\n… and ${writes.length - 3} more` : ''}`;
-        if (!(await confirmWrite(profile, writes.length === 1 ? 'Run a statement that can change data or structure' : `Run ${writes.length} statements that can change data or structure`, detail))) return session;
+        const detail = `${shown.join('\n')}${writes.length > 3 ? '\n' + vscode.l10n.t('… and {0} more', writes.length - 3) : ''}`;
+        if (!(await confirmWrite(profile, writes.length === 1 ? vscode.l10n.t('Run a statement that can change data or structure') : vscode.l10n.t('Run {0} statements that can change data or structure', writes.length), detail))) return session;
       }
     }
     session.running = true;
@@ -282,8 +282,8 @@ export class QueryService implements vscode.Disposable {
     const values = new Map<string, string>();
     for (const [index, name] of names.entries()) {
       const value = await showInput({
-        title: `Parameters of this query (${index + 1} of ${names.length})`,
-        prompt: `Value of ${marker}${name}. Numbers, null and true/false are used as they are, anything else as text; start with = to write SQL (=now()).`,
+        title: vscode.l10n.t('Parameters of this query ({0} of {1})', index + 1, names.length),
+        prompt: vscode.l10n.t('Value of {0}{1}. Numbers, null and true/false are used as they are, anything else as text; start with = to write SQL (=now()).', marker, name),
         value: session.paramValues.get(name) ?? '',
         ignoreFocusOut: true,
       });

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What the export page asks for, turned into what the worker is given. Pure: no VS Code, so that it is tested without it.
 import type { Node } from '../explorer/model.ts';
 import { DEFAULT_CSV } from '../worker/csv.ts';
@@ -37,12 +38,12 @@ export function targetOf(node: Node): { conn: string; target: ExportTarget } | u
 
 /** Why a request cannot be run, or undefined when it can. */
 export function checkRequest(request: PageRequest): string | undefined {
-  if (request.items.length === 0) return 'Choose at least one table or view.';
-  if (!request.data && !request.structure) return 'Choose the data, the structure or both.';
-  if (request.path.trim() === '') return request.layout === 'folder' ? 'Choose the folder to write the files in.' : 'Choose the file to write.';
-  if (request.layout === 'file' && request.format !== 'sql' && request.data && request.items.length > 1) return 'One file holds one table in this format: choose a folder, or SQL.';
-  if (request.layout === 'file' && request.format !== 'sql' && request.data && request.structure) return 'The structure is SQL: write it with SQL, or in a folder.';
-  if (request.nullText !== '' && (/["\r\n]/.test(request.nullText) || request.nullText.includes(request.format === 'csv-excel' ? ';' : request.format === 'tsv' ? '\t' : ','))) return 'What NULL is written as cannot have the delimiter, quotes or line breaks in it.';
+  if (request.items.length === 0) return tr('Choose at least one table or view.');
+  if (!request.data && !request.structure) return tr('Choose the data, the structure or both.');
+  if (request.path.trim() === '') return request.layout === 'folder' ? tr('Choose the folder to write the files in.') : tr('Choose the file to write.');
+  if (request.layout === 'file' && request.format !== 'sql' && request.data && request.items.length > 1) return tr('One file holds one table in this format: choose a folder, or SQL.');
+  if (request.layout === 'file' && request.format !== 'sql' && request.data && request.structure) return tr('The structure is SQL: write it with SQL, or in a folder.');
+  if (request.nullText !== '' && (/["\r\n]/.test(request.nullText) || request.nullText.includes(request.format === 'csv-excel' ? ';' : request.format === 'tsv' ? '\t' : ','))) return tr('What NULL is written as cannot have the delimiter, quotes or line breaks in it.');
   return undefined;
 }
 

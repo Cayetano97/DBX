@@ -48,7 +48,7 @@ export class TableEditorProvider implements vscode.CustomEditorProvider<TableDoc
   async openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext): Promise<TableDocument> {
     // Only DBX's own addresses: a file of a folder opened "with" this viewer must not be read as a connection, a schema and a table.
     const target = uri.scheme === TABLE_SCHEME ? parseTablePath(uri.path) : undefined;
-    if (!target) throw new Error(`Not a DBX table address: ${uri.toString()}`);
+    if (!target) throw new Error(vscode.l10n.t('Not a DBX table address: {0}', uri.toString()));
     const document = new TableDocument(uri, target);
     // VS Code is restoring unsaved work (a crash, or closing with hot exit): the pending changes come back from the backup.
     if (openContext.backupId) {

@@ -40,13 +40,13 @@ export class PlanPanels implements vscode.Disposable {
       // Explain Analyze runs the statement for real, so a read-only connection only takes it when it is a query.
       if (profile.readOnly && !reads) return void showError(vscode.l10n.t('{0} is read only: only queries can be run to measure them.', profile.name));
       const answer = await showWarning(
-        `Run the statement on ${labelOf(profile)} to measure it?`,
+        vscode.l10n.t('Run the statement on {0} to measure it?', labelOf(profile)),
         {
           modal: true,
           detail: `${summarize(statement, 160)}\n\n${
             reads
-              ? 'The statement runs for real, so it takes as long as it takes and reads what it reads.'
-              : 'The statement can change data: it runs inside a transaction that is rolled back, but things a rollback does not undo (sequences, triggers that call outside, locks held meanwhile, and in MySQL the statements that commit by themselves) still happen.'
+              ? vscode.l10n.t('The statement runs for real, so it takes as long as it takes and reads what it reads.')
+              : vscode.l10n.t('The statement can change data: it runs inside a transaction that is rolled back, but things a rollback does not undo (sequences, triggers that call outside, locks held meanwhile, and in MySQL the statements that commit by themselves) still happen.')
           }`,
         },
         'Run and Explain',
@@ -55,7 +55,7 @@ export class PlanPanels implements vscode.Disposable {
     }
     let plan: Plan;
     try {
-      plan = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: analyze ? 'Running the statement to measure it…' : 'Asking the server for the plan…' }, () => fetchPlan(manager, profile, statement, analyze));
+      plan = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: analyze ? vscode.l10n.t('Running the statement to measure it…') : vscode.l10n.t('Asking the server for the plan…') }, () => fetchPlan(manager, profile, statement, analyze));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn(`Explain on ${profile.name} failed: ${message}`);
@@ -79,7 +79,7 @@ export class PlanPanels implements vscode.Disposable {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
           break;
         case 'log':
           this.deps.log.warn(`[plan] ${m.message}`);

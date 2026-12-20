@@ -1,5 +1,6 @@
 import type { ConnectionConfig, EngineKind, SslMode } from '../worker/protocol.ts';
 import { normalizeGroup } from './groups.ts';
+import { tr } from '../shared/translate.ts';
 
 export interface ConnectionProfile {
   id: string;
@@ -142,7 +143,7 @@ function readExtras(entry: Record<string, unknown>, profile: ConnectionProfile):
   const group = normalizeGroup(entry.group);
   if (group) profile.group = group;
   if (entry.color !== undefined) {
-    if (!PROFILE_COLORS.includes(entry.color as ProfileColor)) return `"color" must be one of ${PROFILE_COLORS.join(', ')}`;
+    if (!PROFILE_COLORS.includes(entry.color as ProfileColor)) return tr('"color" must be one of {0}', PROFILE_COLORS.join(', '));
     profile.color = entry.color as ProfileColor;
   }
   const raw = entry.limits;
@@ -159,33 +160,33 @@ function readExtras(entry: Record<string, unknown>, profile: ConnectionProfile):
 
 // Validates one entry of the `dbx.connections` setting. Hand-edited JSON is the main source of bad input.
 export function parseProfile(raw: unknown): ParseResult {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, error: 'not an object' };
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, error: tr('not an object') };
   const entry = raw as Record<string, unknown>;
-  const label = text(entry, 'name') ?? '(unnamed)';
+  const label = text(entry, 'name') ?? tr('(unnamed)');
   const fail = (error: string): ParseResult => ({ ok: false, error: `${label}: ${error}` });
 
   const name = text(entry, 'name');
-  if (!name) return fail('missing "name"');
+  if (!name) return fail(tr('missing "name"'));
   const engine = ENGINE_ALIASES[String(entry.engine ?? '').toLowerCase()];
-  if (!engine) return fail('"engine" must be "pg", "mssql", "mysql", "sqlite" or "oracle"');
+  if (!engine) return fail(tr('"engine" must be "pg", "mssql", "mysql", "sqlite" or "oracle"'));
   const database = text(entry, 'database');
-  if (!database) return fail(engine === 'sqlite' ? 'missing "database" (the path of the file)' : 'missing "database"');
+  if (!database) return fail(engine === 'sqlite' ? tr('missing "database" (the path of the file)') : tr('missing "database"'));
   if (engine === 'sqlite') {
     const profile: ConnectionProfile = { id: text(entry, 'id') ?? name, name, engine, host: '', port: 0, database, user: '' };
     const bad = readExtras(entry, profile);
     return bad ? fail(bad) : { ok: true, profile };
   }
   const host = text(entry, 'host');
-  if (!host) return fail('missing "host"');
+  if (!host) return fail(tr('missing "host"'));
   const port = entry.port === undefined ? DEFAULT_PORT[engine] : entry.port;
-  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return fail('"port" must be an integer between 1 and 65535');
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return fail(tr('"port" must be an integer between 1 and 65535'));
   const user = text(entry, 'user');
-  if (!user) return fail('missing "user"');
+  if (!user) return fail(tr('missing "user"'));
 
   const profile: ConnectionProfile = { id: text(entry, 'id') ?? name, name, engine, host, port, database, user };
   if (SECURITY[engine] === 'ssl') {
     const ssl = entry.ssl === undefined ? 'disable' : entry.ssl;
-    if (!SSL_MODES.includes(ssl as SslMode)) return fail('"ssl" must be "disable", "verify" or "no-verify"');
+    if (!SSL_MODES.includes(ssl as SslMode)) return fail(tr('"ssl" must be "disable", "verify" or "no-verify"'));
     profile.ssl = ssl as SslMode;
   } else {
     profile.encrypt = typeof entry.encrypt === 'boolean' ? entry.encrypt : true;
@@ -201,9 +202,9 @@ export function parseProfile(raw: unknown): ParseResult {
     const s = ssh as Record<string, unknown>;
     const sshHost = text(s, 'host');
     const sshUser = text(s, 'user');
-    if (!sshHost || !sshUser) return fail('"ssh" needs "host" and "user"');
+    if (!sshHost || !sshUser) return fail(tr('"ssh" needs "host" and "user"'));
     const sshPort = s.port === undefined ? 22 : s.port;
-    if (typeof sshPort !== 'number' || !Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) return fail('"ssh.port" must be an integer between 1 and 65535');
+    if (typeof sshPort !== 'number' || !Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) return fail(tr('"ssh.port" must be an integer between 1 and 65535'));
     const privateKey = text(s, 'privateKey');
     profile.ssh = { host: sshHost, port: sshPort, user: sshUser, ...(privateKey ? { privateKey } : {}) };
   }
@@ -290,7 +291,7 @@ export function uniqueName(name: string, taken: Iterable<string>): string {
 }
 
 export function validateRequired(label: string): (value: string) => string | undefined {
-  return (value) => (value.trim() === '' ? `${label} is required` : undefined);
+  return (value) => (value.trim() === '' ? tr('{0} is required', tr(label)) : undefined);
 }
 
 export function validatePort(value: string): string | undefined {

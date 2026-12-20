@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // SQLite's share of the SQL fragments and the type mapping: pure functions, so they can be tested without a database. SQLite is
 // dynamically typed: a column has a declared type (any text) that only gives it an "affinity", and each value has a storage class of
 // its own. So the viewer's kind comes from the declared type, and what a cell looks like from the value it holds.
@@ -199,8 +200,8 @@ export function keyCandidates(columns: readonly XInfoRow[], indexes: readonly { 
 export function keyProblem(keyColumns: readonly XInfoRow[]): string | undefined {
   for (const c of keyColumns) {
     const affinity = sqliteAffinity(c.type);
-    if (affinity === 'real') return `The key column "${c.name}" is ${sqliteTypeDisplay(c.type)}, which cannot identify a row reliably.`;
-    if (affinity === 'blob') return `The key column "${c.name}" ${c.type.trim() === '' ? 'has no declared type' : `is ${sqliteTypeDisplay(c.type)}`}, so a row cannot be found by its text.`;
+    if (affinity === 'real') return tr('The key column "{0}" is {1}, which cannot identify a row reliably.', c.name, sqliteTypeDisplay(c.type));
+    if (affinity === 'blob') return tr('The key column "{0}" {1}, so a row cannot be found by its text.', c.name, c.type.trim() === '' ? tr('has no declared type') : tr('is {0}', sqliteTypeDisplay(c.type)));
   }
   return undefined;
 }
@@ -274,4 +275,4 @@ const TAG_TWO = new Set(['CREATE', 'DROP', 'ALTER']);
 const TAG_NOISE = new Set(['TEMP', 'TEMPORARY', 'UNIQUE', 'VIRTUAL']);
 
 /** `2 rows affected`. */
-export const affectedText = (n: number): string => `${n} ${n === 1 ? 'row' : 'rows'} affected`;
+export const affectedText = (n: number): string => tr('{0} {1} affected', n, n === 1 ? tr('row') : tr('rows'));

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import type { ErrorKind } from './protocol.ts';
 
 export interface ClassifiedError {
@@ -12,7 +13,7 @@ const NETWORK_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'ECONNRESET', 'EHOST
 // Drivers append advice aimed at Node.js developers ("try running Node.js with --use-system-ca"); users need the cause only.
 export function certificateMessage(raw: string): string {
   const cause = raw.split(';')[0].replace(/^Failed to connect to \S+ - /i, '').trim();
-  return `The server's certificate is not trusted (${cause.charAt(0).toLowerCase()}${cause.slice(1)}).`;
+  return tr("The server's certificate is not trusted ({0}).", `${cause.charAt(0).toLowerCase()}${cause.slice(1)}`);
 }
 
 /** What a driver's error says. tedious reports a batch that failed in several ways as one error with no message of its own, and the messages in a list. */

@@ -90,12 +90,12 @@ export class RedisTree {
         item.contextValue = `redis.connection.${state.kind}`;
         item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
         if (profile) {
-          item.description = state.kind === 'connecting' ? 'connecting…' : [profile.environment, `Redis · ${profile.host}:${profile.port}`].filter(Boolean).join(' · ');
+          item.description = state.kind === 'connecting' ? vscode.l10n.t('connecting…') : [profile.environment, `Redis · ${profile.host}:${profile.port}`].filter(Boolean).join(' · ');
           item.tooltip = [
             `Redis · ${describeRedis(profile)}`,
-            ...(profile.ssh ? [`Through SSH: ${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`] : []),
-            ...(profile.readOnly ? ['Read only: nothing can be changed'] : profile.confirmWrites ? ['Asks before changing anything'] : []),
-            state.kind === 'connected' ? `Connected · Redis ${state.serverVersion}` : state.kind === 'error' ? `Error: ${state.message}` : 'Not connected',
+            ...(profile.ssh ? [vscode.l10n.t('Through SSH: {0}', `${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`)] : []),
+            ...(profile.readOnly ? [vscode.l10n.t('Read only: nothing can be changed')] : profile.confirmWrites ? [vscode.l10n.t('Asks before changing anything')] : []),
+            state.kind === 'connected' ? vscode.l10n.t('Connected · Redis {0}', state.serverVersion) : state.kind === 'error' ? vscode.l10n.t('Error: {0}', state.message) : vscode.l10n.t('Not connected'),
           ].join('\n');
         }
         item.iconPath =
@@ -108,8 +108,8 @@ export class RedisTree {
       }
       case 'redisDb':
         item.label = `db${node.db}`;
-        item.description = `${formatCount(node.keys)} ${node.keys === 1 ? 'key' : 'keys'}`;
-        item.tooltip = `Database ${node.db}: ${formatCount(node.keys)} ${node.keys === 1 ? 'key' : 'keys'}`;
+        item.description = `${formatCount(node.keys)} ${vscode.l10n.t(node.keys === 1 ? 'key' : 'keys')}`;
+        item.tooltip = vscode.l10n.t('Database {0}: {1} {2}', node.db, formatCount(node.keys), vscode.l10n.t(node.keys === 1 ? 'key' : 'keys'));
         item.iconPath = new vscode.ThemeIcon('database');
         item.contextValue = 'redis.db';
         item.collapsibleState = node.keys > 0 ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None;
@@ -117,18 +117,18 @@ export class RedisTree {
       case 'redisFolder':
         item.label = node.name;
         item.description = formatCount(node.count);
-        item.tooltip = `${node.prefix}* · ${formatCount(node.count)} ${node.count === 1 ? 'key' : 'keys'}`;
+        item.tooltip = `${node.prefix}* · ${vscode.l10n.t('{0} {1}', formatCount(node.count), vscode.l10n.t(node.count === 1 ? 'key' : 'keys'))}`;
         item.iconPath = new vscode.ThemeIcon('folder');
         item.contextValue = 'redis.folder';
         item.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
         break;
       case 'redisKey':
         item.label = node.label;
-        item.description = [node.type, node.ttl >= 0 ? `expires in ${formatTtl(node.ttl)}` : undefined].filter(Boolean).join(' · ');
-        item.tooltip = `${node.key}\n${node.type}${node.ttl >= 0 ? ` · expires in ${formatTtl(node.ttl)}` : ''}`;
+        item.description = [node.type, node.ttl >= 0 ? vscode.l10n.t('expires in {0}', formatTtl(node.ttl)) : undefined].filter(Boolean).join(' · ');
+        item.tooltip = `${node.key}\n${node.type}${node.ttl >= 0 ? ` · ${vscode.l10n.t('expires in {0}', formatTtl(node.ttl))}` : ''}`;
         item.iconPath = new vscode.ThemeIcon(TYPE_ICON[node.type] ?? 'key');
         item.contextValue = 'redis.key';
-        item.command = { command: 'dbx.redis.openKey', title: 'Open Key', arguments: [node, { preview: true }] };
+        item.command = { command: 'dbx.redis.openKey', title: vscode.l10n.t('Open Key'), arguments: [node, { preview: true }] };
         break;
     }
     item.id = nodeId(node);
@@ -139,7 +139,7 @@ export class RedisTree {
     // A failure or a deliberate disconnect stays that way until the user acts: every state change redraws this node,
     // and retrying here would turn one wrong password into an endless stream of failed logins.
     if (state.kind === 'error') return [{ kind: 'message', id: `${node.conn}/error`, text: state.message, severity: 'error', conn: node.conn }];
-    if (state.kind === 'disconnected' && this.idle.has(node.conn)) return [{ kind: 'message', id: `${node.conn}/idle`, text: 'Disconnected. Use Connect to open it again.', severity: 'info', conn: node.conn }];
+    if (state.kind === 'disconnected' && this.idle.has(node.conn)) return [{ kind: 'message', id: `${node.conn}/idle`, text: vscode.l10n.t('Disconnected. Use Connect to open it again.'), severity: 'info', conn: node.conn }];
     const session = await vscode.window.withProgress({ location: { viewId: VIEW_ID } }, () => this.redis.session(node.conn));
     const databases = await session.databases();
     const own = this.store.getRedis(node.conn)?.database ?? 0;
@@ -172,9 +172,9 @@ export class RedisTree {
       const described = await session.describe(db, shown);
       for (const k of described) out.push({ kind: 'redisKey', conn, db, key: k.key, label: shortName(k.key, prefix), type: k.type, ttl: k.ttl });
     }
-    if (leaves.length > shown.length) out.push({ kind: 'message', id: `${conn}/${db}/${prefix}/more`, text: `${formatCount(leaves.length - shown.length)} more keys here: use Search Keys to find them`, severity: 'info', conn });
-    if (prefix === '' && !complete) out.push({ kind: 'message', id: `${conn}/${db}/partial`, text: `Only the first ${formatCount(keys.length)} keys were read: use Search Keys, or raise scanLimit`, severity: 'info', conn });
-    if (out.length === 0) return [{ kind: 'message', id: `${conn}/${db}/${prefix}/empty`, text: 'No keys', severity: 'info', conn }];
+    if (leaves.length > shown.length) out.push({ kind: 'message', id: `${conn}/${db}/${prefix}/more`, text: vscode.l10n.t('{0} more keys here: use Search Keys to find them', formatCount(leaves.length - shown.length)), severity: 'info', conn });
+    if (prefix === '' && !complete) out.push({ kind: 'message', id: `${conn}/${db}/partial`, text: vscode.l10n.t('Only the first {0} keys were read: use Search Keys, or raise scanLimit', formatCount(keys.length)), severity: 'info', conn });
+    if (out.length === 0) return [{ kind: 'message', id: `${conn}/${db}/${prefix}/empty`, text: vscode.l10n.t('No keys'), severity: 'info', conn }];
     return out;
   }
 }

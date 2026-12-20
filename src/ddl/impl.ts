@@ -74,7 +74,7 @@ export function create(deps: DdlDeps): Implementation {
     const profile = store.get(conn)!;
     const info: DefinitionInfo = await manager.definition(conn, schema, name, kind, id);
     const text = definitionScript(profile.engine, { kind, schema, name }, info, mode, serverMajor(conn));
-    if (text === undefined) throw new Unavailable(info.note ?? `The server gave no definition for ${schema}.${name}.`);
+    if (text === undefined) throw new Unavailable(info.note ?? vscode.l10n.t('The server gave no definition for {0}.{1}.', schema, name));
     return text;
   }
 
@@ -87,14 +87,14 @@ export function create(deps: DdlDeps): Implementation {
   }
 
   async function scriptFor(what: ScriptKind, node: Node): Promise<string> {
-    if (!('conn' in node) || !node.conn) throw new Unavailable('Nothing to script here.');
+    if (!('conn' in node) || !node.conn) throw new Unavailable(vscode.l10n.t('Nothing to script here.'));
     const profile = store.get(node.conn);
-    if (!profile) throw new Unavailable('That connection no longer exists.');
+    if (!profile) throw new Unavailable(vscode.l10n.t('That connection no longer exists.'));
     const dialect = profile.engine;
     switch (node.kind) {
       case 'schema':
         // an Oracle schema is a user (made with CREATE USER, which is not for a script made here), and a SQLite connection has its one file
-        if (dialect === 'oracle' || dialect === 'sqlite') throw new Unavailable(dialect === 'oracle' ? 'An Oracle schema is a user: create and drop it with CREATE USER and DROP USER.' : 'A SQLite connection is one database file: there is no schema to create or drop.');
+        if (dialect === 'oracle' || dialect === 'sqlite') throw new Unavailable(dialect === 'oracle' ? vscode.l10n.t('An Oracle schema is a user: create and drop it with CREATE USER and DROP USER.') : vscode.l10n.t('A SQLite connection is one database file: there is no schema to create or drop.'));
         if (what === 'create') return schemaScript(dialect, node.schema);
         if (what === 'drop') return dropScript(dialect, { kind: 'schema', schema: node.schema, name: node.schema });
         break;
@@ -106,9 +106,9 @@ export function create(deps: DdlDeps): Implementation {
           if (objectKind === 'table') return createTableScript(await manager.tableDefinition(conn, schema, name), dialect);
           if (objectKind === 'view') return definition(conn, schema, name, 'view', undefined, 'create');
           if (objectKind === 'matview') return matview(conn, schema, name);
-          throw new Unavailable('Foreign tables cannot be scripted yet.');
+          throw new Unavailable(vscode.l10n.t('Foreign tables cannot be scripted yet.'));
         }
-        if (objectKind !== 'table') throw new Unavailable(`Only tables can be scripted as ${what.toUpperCase()}.`);
+        if (objectKind !== 'table') throw new Unavailable(vscode.l10n.t('Only tables can be scripted as {0}.', what.toUpperCase()));
         const table = await manager.tableDefinition(conn, schema, name);
         if (what === 'insert') return insertScript(table, dialect);
         if (what === 'update') return updateScript(table, dialect);
@@ -131,7 +131,7 @@ export function create(deps: DdlDeps): Implementation {
       default:
         break;
     }
-    throw new Unavailable(`There is no ${what.toUpperCase()} script for this.`);
+    throw new Unavailable(vscode.l10n.t('There is no {0} script for this.', what.toUpperCase()));
   }
 
   async function script(what: ScriptKind, node: Node | undefined): Promise<void> {
@@ -160,7 +160,7 @@ export function create(deps: DdlDeps): Implementation {
         applicable = false;
       } else if (node.kind === 'routine') text = await definition(node.conn, node.schema, node.routine.name, node.routine.kind, node.routine.id, 'alter');
       else if (node.kind === 'trigger') text = await definition(node.conn, node.schema, node.trigger.name, 'trigger', node.trigger.id, 'alter');
-      else throw new Unavailable('Only views, routines and triggers have a definition to edit.');
+      else throw new Unavailable(vscode.l10n.t('Only views, routines and triggers have a definition to edit.'));
       const editor = await sql.openQuery(node.conn, text);
       if (applicable) {
         deps.definitions.add(docKey(editor.document));
@@ -195,7 +195,7 @@ export function create(deps: DdlDeps): Implementation {
       return;
     }
     const session = await sql.service.execute(doc, profile, pieces, text);
-    if (session.run?.status === 'done') vscode.window.setStatusBarMessage(`$(check) Applied to ${profile.name}`, 4000);
+    if (session.run?.status === 'done') vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) Applied to {0}', profile.name), 4000);
   }
 
   const designers = new Designers({

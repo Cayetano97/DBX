@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import { Connection, Request, TYPES } from 'tedious';
 import { checkCsvOptions, insist, writeCsv, type RowSource } from './csv.ts';
 import { RowQueue, rowChars } from './rowQueue.ts';
@@ -397,7 +398,7 @@ export async function connectMssql(config: ConnectionConfig): Promise<DbConnecti
           throw err;
         });
       const base = await guard(mssqlColumns(schema, table));
-      if (base.length === 0) return guard(Promise.reject(new Error(`Invalid object name '${schema}.${table}'.`))); // PostgreSQL's regclass cast already fails like this
+      if (base.length === 0) return guard(Promise.reject(new Error(tr("Invalid object name '{0}.{1}'.", schema, table)))); // PostgreSQL's regclass cast already fails like this
       const [typeRow, estimate, keyIndex, writeRows, privRows] = await guard(Promise.all([
         meta.rows('SELECT type FROM sys.objects WHERE object_id = OBJECT_ID(@rel)', [relParam]),
         meta.rows('SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJECT_ID(@rel) AND index_id IN (0, 1)', [relParam]),
@@ -428,7 +429,7 @@ export async function connectMssql(config: ConnectionConfig): Promise<DbConnecti
       const write: WriteInfo = {
         privileges: { insert: grant(0), update: grant(1), delete: grant(2) },
         columns: writeColumns,
-        blocked: badKey ? `The key column "${badKey.name}" is ${badKey.type}, which cannot identify a row reliably.` : undefined,
+        blocked: badKey ? tr('The key column "{0}" is {1}, which cannot identify a row reliably.', badKey.name, badKey.type) : undefined,
       };
       const shape: WriteShape = { engine: 'mssql', rel, columns: cols, write: writeColumns, keyColumns: keyNames, cap };
       const list = cols.map((c) => mssqlSelectExpr(c, cap)).join(', ');
@@ -613,7 +614,7 @@ export async function connectMssql(config: ConnectionConfig): Promise<DbConnecti
           if (refusal) throw new Error(refusal);
           const infos = job.columns.map((name) => {
             const info = cols.find((c) => c.name === name);
-            if (!info) throw new Error(`No column named ${name}`);
+            if (!info) throw new Error(tr('No column named {0}', name));
             return info;
           });
           const sql = views.currentSql();
@@ -628,8 +629,8 @@ export async function connectMssql(config: ConnectionConfig): Promise<DbConnecti
         },
         async cell(key, column): Promise<Cell> {
           const col = cols.find((c) => c.name === column);
-          if (!col) throw new Error(`No column named ${column}`);
-          if (keyCols.length === 0) throw new Error('This table has no key to find the row by');
+          if (!col) throw new Error(tr('No column named {0}', column));
+          if (keyCols.length === 0) throw new Error(tr('This table has no key to find the row by'));
           const connection = await sideConnection();
           const res = await connection.rows(`SELECT ${mssqlSelectExpr(col, FULL_CELL_CHARS)} FROM ${rel} WHERE ${mssqlKeyEquals(keyNames, keyParamNames)}`, keyParams(key));
           return res[0]?.[0] ?? null;

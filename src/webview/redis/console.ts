@@ -37,7 +37,7 @@ class ConsolePage {
     this.log.setAttribute('aria-label', t('Commands and replies'));
     this.input.rows = 2;
     this.input.spellcheck = false;
-    this.input.placeholder = 'GET key · HGETALL key · SCAN 0 MATCH user:* COUNT 100   (Enter runs, Shift+Enter adds a line, Up and Down walk the history)';
+    this.input.placeholder = t('GET key · HGETALL key · SCAN 0 MATCH user:* COUNT 100   (Enter runs, Shift+Enter adds a line, Up and Down walk the history)');
     this.input.setAttribute('aria-label', t('Command'));
     this.cancel.hidden = true;
     this.run.addEventListener('click', () => this.submit());

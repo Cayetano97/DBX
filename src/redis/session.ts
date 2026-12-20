@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // A connection to a Redis server and what DBX does with it: list databases and keys, read a key of any type a page at a time, change keys, run any
 // command, delete the keys of a pattern. Built on ioredis, which is pure JavaScript. One connection is kept for each database that is looked at (SELECT
 // changes a connection, so two databases cannot share one without racing). Keys are text; values are bytes until a viewer decides how to show them.
@@ -92,7 +93,7 @@ export class RedisSession {
 
   /** The connection of a database: opened the first time it is asked for. */
   private async client(db: number): Promise<Redis> {
-    if (this.closed) throw new Error('Not connected.');
+    if (this.closed) throw new Error(tr('Not connected.'));
     let c = this.clients.get(db);
     if (!c || c.status === 'end') {
       c = this.base.duplicate(ioOptions(this.options, db));
@@ -118,7 +119,7 @@ export class RedisSession {
       const limit = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           timedOut = true;
-          reject(new Error(`The server did not answer in ${Math.max(1, Math.round(timeoutMs / 1000))} s.`));
+          reject(new Error(tr('The server did not answer in {0} s.', Math.max(1, Math.round(timeoutMs / 1000)))));
         }, timeoutMs);
       });
       return await Promise.race([run, limit]);
@@ -375,11 +376,11 @@ function ioOptions(o: RedisConnectOptions, db: number): RedisOptions {
 function describeConnectError(err: unknown, o: RedisConnectOptions): Error {
   const e = err as { code?: string; message?: string; name?: string };
   const where = `${o.host}:${o.port}`;
-  if (e.code === 'ECONNREFUSED') return new Error(`${where} refused the connection: is Redis running there?`);
-  if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') return new Error(`${o.host} was not found.`);
-  if (e.code === 'ETIMEDOUT' || /timed out|Connection is closed/i.test(e.message ?? '')) return new Error(`No answer from ${where} in ${Math.round(o.connectTimeoutMs / 1000)} s.`);
-  if (/WRONGPASS|invalid username-password/i.test(e.message ?? '')) return Object.assign(new Error('Wrong user or password.'), { auth: true });
-  if (/NOAUTH|Authentication required/i.test(e.message ?? '')) return Object.assign(new Error('The server needs a password.'), { auth: true });
-  if (/self[- ]signed|certificate|CERT_|unable to verify|altnames/i.test(e.message ?? '')) return Object.assign(new Error(e.message ?? 'The certificate was refused.'), { certificate: true });
+  if (e.code === 'ECONNREFUSED') return new Error(tr('{0} refused the connection: is Redis running there?', where));
+  if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') return new Error(tr('{0} was not found.', o.host));
+  if (e.code === 'ETIMEDOUT' || /timed out|Connection is closed/i.test(e.message ?? '')) return new Error(tr('No answer from {0} in {1} s.', where, Math.round(o.connectTimeoutMs / 1000)));
+  if (/WRONGPASS|invalid username-password/i.test(e.message ?? '')) return Object.assign(new Error(tr('Wrong user or password.')), { auth: true });
+  if (/NOAUTH|Authentication required/i.test(e.message ?? '')) return Object.assign(new Error(tr('The server needs a password.')), { auth: true });
+  if (/self[- ]signed|certificate|CERT_|unable to verify|altnames/i.test(e.message ?? '')) return Object.assign(new Error(e.message ?? tr('The certificate was refused.')), { certificate: true });
   return err instanceof Error ? err : new Error(String(err));
 }

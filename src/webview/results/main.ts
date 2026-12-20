@@ -429,7 +429,7 @@ class ResultsViewer implements TestSurface {
 
   private addMessagesTab(): void {
     if (this.tabEls.has('messages')) return;
-    this.ui.tabs.append(this.makeTab('messages', 'Messages').button);
+    this.ui.tabs.append(this.makeTab('messages', t('Messages')).button);
     this.updateTabCount('messages');
   }
 
@@ -548,7 +548,7 @@ class ResultsViewer implements TestSurface {
       rowCount: total,
       rowHeight: ROW_HEIGHT,
       headerHeight: HEADER_HEIGHT,
-      label: `Result ${set.id + 1}`,
+      label: t('Result {0}', set.id + 1),
       getCell: (row, col) => this.store?.getCell(row, col),
       onViewport: (first, last) => {
         if (this.store && this.store.rowCount > 0) this.store.want(first, Math.min(last, this.store.rowCount - 1));
@@ -709,8 +709,8 @@ class ResultsViewer implements TestSurface {
     banner.hidden = false;
     banner.textContent =
       set.truncated === 'rows'
-        ? `Showing the first ${fmt(set.rows)} rows: the limit was reached and the query was stopped. Narrow it with WHERE or LIMIT, or raise dbx.sql.maxRows.`
-        : `Showing the first ${fmt(set.rows)} rows: the result reached the size limit (dbx.sql.maxResultMB) and the query was stopped.`;
+        ? t('Showing the first {0} rows: the limit was reached and the query was stopped. Narrow it with WHERE or LIMIT, or raise dbx.sql.maxRows.', fmt(set.rows))
+        : t('Showing the first {0} rows: the result reached the size limit (dbx.sql.maxResultMB) and the query was stopped.', fmt(set.rows));
   }
 
   private updateEmpty(set: SetModel): void {
@@ -812,7 +812,14 @@ class ResultsViewer implements TestSurface {
       lines(statement.index);
       const error = run.error;
       if (error && error.statement === statement.index) {
-        for (const [label, text] of [['Detail', error.detail], ['Hint', error.hint], ['Position', error.position === undefined ? undefined : `character ${error.position}`], ['Line', error.line === undefined ? undefined : String(error.line)], ['Code', error.code]] as const) {
+        const facts: [string, string | undefined][] = [
+          [t('Detail'), error.detail],
+          [t('Hint'), error.hint],
+          [t('Position'), error.position === undefined ? undefined : t('character {0}', error.position)],
+          [t('Line'), error.line === undefined ? undefined : String(error.line)],
+          [t('Code'), error.code],
+        ];
+        for (const [label, text] of facts) {
           if (text) messages.append(el('div', 'dbx-m-line dbx-m-fact', `${label}: ${text}`));
         }
       }
@@ -824,7 +831,7 @@ class ResultsViewer implements TestSurface {
       line.append(icon(message.severity === 'error' ? 'error' : 'info'), el('span', 'dbx-m-text', message.text));
       messages.prepend(line);
     }
-    if (messages.childElementCount === 0) messages.append(el('div', 'dbx-m-line dbx-m-fact', 'No messages.'));
+    if (messages.childElementCount === 0) messages.append(el('div', 'dbx-m-line dbx-m-fact', t('No messages.')));
   }
 
   // ---- status ----
@@ -838,7 +845,7 @@ class ResultsViewer implements TestSurface {
     const { status, statusIcon, cancel } = this.ui;
     const run = this.run;
     if (!run) {
-      status.textContent = this.state?.doc ? 'Ready' : '';
+      status.textContent = this.state?.doc ? t('Ready') : '';
       statusIcon.className = 'codicon codicon-circle-outline';
       statusIcon.hidden = !this.state?.doc;
       cancel.hidden = true;
@@ -846,7 +853,7 @@ class ResultsViewer implements TestSurface {
     }
     statusIcon.hidden = false;
     statusIcon.className = `codicon codicon-${STATUS_ICON[run.status]} dbx-s-${run.status}`;
-    status.textContent = this.cancelling && run.status === 'running' ? 'Cancelling…' : describeRun(run, Date.now() - run.startedAt);
+    status.textContent = this.cancelling && run.status === 'running' ? t('Cancelling…') : describeRun(run, Date.now() - run.startedAt);
     cancel.hidden = run.status !== 'running';
     cancel.disabled = this.cancelling;
   }
@@ -861,12 +868,12 @@ class ResultsViewer implements TestSurface {
       return;
     }
     const shown = this.viewRows ?? set.rows;
-    footerRows.textContent = this.viewRows !== undefined && this.viewRows !== set.rows ? t('{0} of {1} rows', fmt(this.viewRows), fmt(set.rows)) : `${fmt(set.rows)} ${set.rows === 1 ? 'row' : 'rows'}${set.done ? '' : '…'}`;
+    footerRows.textContent = this.viewRows !== undefined && this.viewRows !== set.rows ? t('{0} of {1} rows', fmt(this.viewRows), fmt(set.rows)) : `${fmt(set.rows)} ${t(set.rows === 1 ? 'row' : 'rows')}${set.done ? '' : '…'}`;
     footerRows.dataset.shown = String(shown);
     const active = this.grid?.activeCell();
     const parts: string[] = [];
-    if (active) parts.push(`Row ${fmt(active.row + 1)}`, this.views[active.col]?.name ?? '');
-    if (this.selection) parts.push(`${fmt(this.selection.to - this.selection.from + 1)} selected`);
+    if (active) parts.push(t('Row {0}', fmt(active.row + 1)), this.views[active.col]?.name ?? '');
+    if (this.selection) parts.push(t('{0} selected', fmt(this.selection.to - this.selection.from + 1)));
     footerPos.textContent = parts.filter(Boolean).join(' · ');
     const sort = this.shapeOf(set.id)?.sort ?? [];
     const notes = [set.truncated ? t('Not all rows are shown') : '', sort.length > 0 ? t('Sorted by {0}', sort.map((s) => `${this.views[Number(s.column)]?.name ?? ''} ${s.desc ? '↓' : '↑'}`).join(', ')) : ''];
@@ -922,7 +929,7 @@ class ResultsViewer implements TestSurface {
         }
         post({ type: 'copy', text: toTsv(rows, withHeaders ? this.views.map((view) => view.name) : undefined) });
         const total = range.to - range.from + 1;
-        this.setMessage(last < range.to ? `Copied the first ${fmt(last - range.from + 1)} of ${fmt(total)} selected rows` : `Copied ${fmt(rows.length)} ${rows.length === 1 ? 'row' : 'rows'}`, 'info');
+        this.setMessage(last < range.to ? t('Copied the first {0} of {1} selected rows', fmt(last - range.from + 1), fmt(total)) : t('Copied {0} {1}', fmt(rows.length), t(rows.length === 1 ? 'row' : 'rows')), 'info');
       } else if (active) {
         const value = await this.fullValue(active.row, active.col);
         const view = this.views[active.col];
@@ -1011,13 +1018,13 @@ class ResultsViewer implements TestSurface {
       return;
     }
     const view = this.views[active.col];
-    ui.peekTitle.textContent = `${view.name} · ${view.type} · row ${fmt(active.row + 1)}`;
+    ui.peekTitle.textContent = t('{0} · {1} · row {2}', view.name, view.type, fmt(active.row + 1));
     this.syncPeekMode(view);
     try {
       const value = await this.fullValue(active.row, active.col);
       if (token !== this.peekToken) return;
       if (value === null) {
-        ui.peekBody.textContent = 'NULL';
+        ui.peekBody.textContent = t('NULL');
         ui.peekBody.classList.add('dbx-null');
       } else {
         const content = peekContent(value, view);
@@ -1025,7 +1032,7 @@ class ResultsViewer implements TestSurface {
         ui.peekNote.textContent = content.note;
       }
     } catch (error) {
-      if (token === this.peekToken) ui.peekBody.textContent = `Could not read the value: ${describe(error)}`;
+      if (token === this.peekToken) ui.peekBody.textContent = t('Could not read the value: {0}', describe(error));
     }
   }
 
@@ -1145,9 +1152,9 @@ class ResultsViewer implements TestSurface {
       this.closePeek();
     });
     window.addEventListener('error', (e) => {
-      if (!/^ResizeObserver loop/.test(e.message)) post({ type: 'log', message: `Unhandled error: ${e.message}` });
+      if (!/^ResizeObserver loop/.test(e.message)) post({ type: 'log', message: t('Unhandled error: {0}', e.message) });
     });
-    window.addEventListener('unhandledrejection', (e) => post({ type: 'log', message: `Unhandled rejection: ${describe(e.reason)}` }));
+    window.addEventListener('unhandledrejection', (e) => post({ type: 'log', message: t('Unhandled rejection: {0}', describe(e.reason)) }));
   }
 
   // ---- test surface ----

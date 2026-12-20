@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import { accessSync, constants, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
@@ -37,7 +38,7 @@ interface Location {
  */
 export function resolveLocation(config: ConnectionConfig): Location {
   const text = config.database.trim();
-  if (text === '') throw new Error('No SQLite file was given.');
+  if (text === '') throw new Error(tr('No SQLite file was given.'));
   if (text === ':memory:') return { location: `file:dbx-memory-${randomUUID()}?mode=memory&cache=shared`, readOnly: false, label: ':memory:' };
   if (/^file:/i.test(text)) {
     const memory = /[?&]mode=memory\b/.test(text);
@@ -60,9 +61,9 @@ function checkFile(path: string): void {
   try {
     stats = statSync(path);
   } catch {
-    throw new Error(`unable to open database file: ${path} does not exist`);
+    throw new Error(tr('unable to open database file: {0} does not exist', path));
   }
-  if (!stats.isFile()) throw new Error(`unable to open database file: ${path} is not a file`);
+  if (!stats.isFile()) throw new Error(tr('unable to open database file: {0} is not a file', path));
 }
 
 /** Runs a SELECT on a handle of its own (its own thread) and hands its rows over as the file takes them. Closing the source closes the handle. */
@@ -146,7 +147,7 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
     },
     async columns(schema, object) {
       const info = await sqliteTableInfo(rows, schema, object);
-      if (!info) throw new Error(`no such table: ${schema}.${object}`);
+      if (!info) throw new Error(tr('no such table: {0}.{1}', schema, object));
       return info.columns.map((c) => sqliteColumnInfo(c, info.columns, info.withoutRowid, c.pk > 0));
     },
     async context() {
@@ -194,7 +195,7 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
         throw err;
       };
       const info = await sqliteTableInfo(rows, schema, table).catch(failed);
-      if (!info) return failed(new Error(`no such table: ${schema}.${table}`));
+      if (!info) return failed(new Error(tr('no such table: {0}.{1}', schema, table)));
       const rel = `${quote(schema)}.${quote(table)}`;
       const isView = info.type === 'view';
 
@@ -246,7 +247,7 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
       const write: WriteInfo = {
         privileges: { insert: canWrite, update: canWrite, delete: canWrite },
         columns: writeColumns,
-        blocked: isView ? undefined : keyNames.length === 0 ? 'This table has no primary key and no unique index without NULLs, so its rows cannot be told apart.' : problem,
+        blocked: isView ? undefined : keyNames.length === 0 ? tr('This table has no primary key and no unique index without NULLs, so its rows cannot be told apart.') : problem,
       };
       const shape: WriteShape = { engine: 'sqlite', rel, columns: cols, write: writeColumns, keyColumns: keyNames, cap, valueExpr: (c) => sqliteValueExpr(c, cap) };
       const list = cols.map((c) => sqliteSelectExpr(c, cap)).join(', ');
@@ -407,7 +408,7 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
           if (refusal) throw new Error(refusal);
           const infos = job.columns.map((name) => {
             const found = cols.find((c) => c.name === name);
-            if (!found) throw new Error(`No column named ${name}`);
+            if (!found) throw new Error(tr('No column named {0}', name));
             return found;
           });
           const sql = views.currentSql();
@@ -423,8 +424,8 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
         },
         async cell(key, column): Promise<Cell> {
           const col = cols.find((c) => c.name === column);
-          if (!col) throw new Error(`No column named ${column}`);
-          if (keyNames.length === 0) throw new Error('This table has no key to find the row by');
+          if (!col) throw new Error(tr('No column named {0}', column));
+          if (keyNames.length === 0) throw new Error(tr('This table has no key to find the row by'));
           if (problem) throw new Error(problem);
           const handle = await sideHandle();
           const res = await handle.rows(`SELECT ${sqliteValueExpr(col, FULL_CELL_CHARS)} FROM ${rel} WHERE ${sqliteKeyEquals(keyNames)}`, key);
@@ -451,7 +452,7 @@ export async function connectSqlite(config: ConnectionConfig): Promise<DbConnect
     },
     async openRows(schema, object, wanted, signal, where): Promise<TableRows> {
       const info = await sqliteTableInfo(rows, schema, object);
-      if (!info) throw new Error(`no such table: ${schema}.${object}`);
+      if (!info) throw new Error(tr('no such table: {0}.{1}', schema, object));
       const found = pickColumns(info.columns.map((c) => sqliteColumnInfo(c, info.columns, info.withoutRowid, c.pk > 0)), wanted, `${schema}.${object}`);
       const source = await sqliteRowSource(open, `SELECT ${found.map((c) => quote(c.name)).join(', ')} FROM ${quote(schema)}.${quote(object)}${where ? ` WHERE ${where}` : ''}`, signal);
       return { columns: found, ...source };

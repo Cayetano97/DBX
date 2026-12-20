@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The statements an export writes besides the rows: the schemas, the tables, and what has to wait until the rows are in (foreign keys,
 // indexes, comments) so that tables can be created and filled in any order. Built on the scripts of the table designer (src/ddl/script.ts).
 // Pure: no drivers.
@@ -45,6 +46,6 @@ export function tableStructure(table: TableDef, dialect: Dialect): TableStructur
 /** What creates a view (SQL Server wants its CREATE VIEW alone in its batch); a comment saying why when the server gave no text. */
 export function viewStatement(dialect: Dialect, kind: 'view' | 'matview', schema: string, name: string, info: DefinitionInfo, serverMajor: number): string {
   const text = definitionScript(dialect, { kind, schema, name }, info, 'create', serverMajor);
-  if (text === undefined) return commentLine(`${schema}.${name}: ${info.note ?? 'the server gave no definition'}`);
+  if (text === undefined) return commentLine(`${schema}.${name}: ${info.note ?? tr('the server gave no definition')}`);
   return dialect === 'mssql' ? `GO\n${text.trimEnd()}\nGO` : text.trimEnd();
 }

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // MySQL and MariaDB (one driver for both: mysql2). Dedicated connections as in pg/mssql: window reads never queue behind catalog
 // calls, positioning data builds on its own, and writes, exports and sort/filter views have connections of their own.
 import net from 'node:net';
@@ -208,7 +209,7 @@ async function open(config: ConnectionConfig, own = true): Promise<Link> {
 
 /** Stops the statement a thread is running, from a connection of its own: any other may be busy with a statement that takes as long. */
 export async function killQuery(config: ConnectionConfig, threadId: number): Promise<void> {
-  if (!Number.isSafeInteger(threadId)) throw new Error('Not a thread');
+  if (!Number.isSafeInteger(threadId)) throw new Error(tr('Not a thread'));
   const link = await open(config, false);
   try {
     await link.rows(`KILL QUERY ${threadId}`);
@@ -350,7 +351,7 @@ export async function connectMysql(config: ConnectionConfig): Promise<DbConnecti
         meta.rows(KEY_INDEXES, [schema, table]),
         meta.rows('SELECT table_type, table_rows FROM information_schema.tables WHERE table_schema = ? AND table_name = ?', [schema, table]),
       ]);
-      if (base.length === 0 || !tableRow) throw new Error(`Table '${schema}.${table}' doesn't exist`); // what the server itself says
+      if (base.length === 0 || !tableRow) throw new Error(tr("Table '{0}.{1}' doesn't exist", schema, table)); // what the server itself says
     } catch (err) {
       await opening.then(([d, a]) => Promise.all([quiet(d), quiet(a)]), () => {});
       throw err;
@@ -376,7 +377,7 @@ export async function connectMysql(config: ConnectionConfig): Promise<DbConnecti
     const write: WriteInfo = {
       privileges,
       columns: writeColumns,
-      blocked: badKey ? `The key column "${badKey.name}" is ${badKey.type}, which cannot identify a row reliably.` : undefined,
+      blocked: badKey ? tr('The key column "{0}" is {1}, which cannot identify a row reliably.', badKey.name, badKey.type) : undefined,
     };
     // The statements see a boolean as the number it is (what is written is `1` or `0`: the viewer's `true` is turned into it).
     const shape: WriteShape = {
@@ -564,7 +565,7 @@ export async function connectMysql(config: ConnectionConfig): Promise<DbConnecti
         if (refusal) throw new Error(refusal);
         const infos = job.columns.map((name) => {
           const info = cols.find((c) => c.name === name);
-          if (!info) throw new Error(`No column named ${name}`);
+          if (!info) throw new Error(tr('No column named {0}', name));
           return info;
         });
         const sql = views.currentSql();
@@ -579,8 +580,8 @@ export async function connectMysql(config: ConnectionConfig): Promise<DbConnecti
       },
       async cell(key, column): Promise<Cell> {
         const col = cols.find((c) => c.name === column);
-        if (!col) throw new Error(`No column named ${column}`);
-        if (keyCols.length === 0) throw new Error('This table has no key to find the row by');
+        if (!col) throw new Error(tr('No column named {0}', column));
+        if (keyCols.length === 0) throw new Error(tr('This table has no key to find the row by'));
         const where = mysqlKeyEquals(keyCols, key);
         const link = await sideLink();
         const res = await link.rows(`SELECT ${mysqlSelectExpr(col, FULL_CELL_CHARS)} FROM ${rel} WHERE ${where.sql}`, where.params);

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Colour arithmetic for the themes: hex in, hex out, nothing else. A value that is not a hex colour never gets past `parseHex`,
 // so whatever a theme file says, what reaches a page's stylesheet is made of digits and letters a-f only.
 
@@ -28,7 +29,7 @@ export function toHex({ r, g, b, a }: Rgba): string {
 export function mix(a: string, b: string, amount: number): string {
   const x = parseHex(a);
   const y = parseHex(b);
-  if (!x || !y) throw new Error(`mix needs two hex colours, got ${a} and ${b}`);
+  if (!x || !y) throw new Error(tr('mix needs two hex colours, got {0} and {1}', a, b));
   const k = Math.min(1, Math.max(0, amount));
   return toHex({ r: x.r + (y.r - x.r) * k, g: x.g + (y.g - x.g) * k, b: x.b + (y.b - x.b) * k, a: 1 });
 }
@@ -36,7 +37,7 @@ export function mix(a: string, b: string, amount: number): string {
 /** The same colour with an alpha channel (0 to 1). */
 export function withAlpha(color: string, alpha: number): string {
   const c = parseHex(color);
-  if (!c) throw new Error(`withAlpha needs a hex colour, got ${color}`);
+  if (!c) throw new Error(tr('withAlpha needs a hex colour, got {0}', color));
   return toHex({ ...c, a: Math.min(1, Math.max(0, alpha)) });
 }
 
@@ -48,7 +49,7 @@ const channel = (v: number): number => {
 /** WCAG relative luminance of an opaque colour. */
 export function luminance(color: string): number {
   const c = parseHex(color);
-  if (!c) throw new Error(`luminance needs a hex colour, got ${color}`);
+  if (!c) throw new Error(tr('luminance needs a hex colour, got {0}', color));
   return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
 }
 

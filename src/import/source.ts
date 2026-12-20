@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The rows of a file to import: CSV and TSV (any delimiter, the encodings Excel writes), JSON (an array of objects) and JSON Lines. A file is read in
 // chunks and its rows come out one at a time, so the size of a file is not a limit (a JSON array is the exception: it is parsed whole). The first rows
 // are read separately, for a preview and for guessing the settings. Node only (files); no VS Code.
@@ -122,18 +123,18 @@ export async function openRows(file: string, options: SourceOptions): Promise<Op
   let stream: ReturnType<typeof createReadStream> | undefined;
 
   if (options.format === 'json') {
-    if (size > MAX_JSON_BYTES) throw new Error(`A JSON file of ${(size / 1_048_576).toFixed(0)} MB is too big to read whole (the limit is ${MAX_JSON_BYTES / 1_048_576} MB). Write it as JSON Lines (one object a line) and it is read in a stream.`);
+    if (size > MAX_JSON_BYTES) throw new Error(tr('A JSON file of {0} MB is too big to read whole (the limit is {1} MB). Write it as JSON Lines (one object a line) and it is read in a stream.', (size / 1_048_576).toFixed(0), MAX_JSON_BYTES / 1_048_576));
     const text = decode(await fs.readFile(file), options.encoding).replace(/^﻿/, '');
     read = size;
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
     } catch (err) {
-      throw new Error(`The file is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(tr('The file is not valid JSON: {0}', err instanceof Error ? err.message : String(err)));
     }
     const objects = Array.isArray(parsed) ? parsed : [parsed];
     const columns = objectColumns(objects);
-    if (columns.length === 0) throw new Error('The JSON has no objects to read: expected an array of objects like [{"a": 1}, {"a": 2}].');
+    if (columns.length === 0) throw new Error(tr('The JSON has no objects to read: expected an array of objects like [{"a": 1}, {"a": 2}].'));
     async function* rows(): AsyncGenerator<CsvRow> {
       for (const o of objects) yield columns.map((k) => (typeof o === 'object' && o !== null ? jsonCell((o as Record<string, unknown>)[k]) : null));
     }
@@ -164,7 +165,7 @@ export async function openRows(file: string, options: SourceOptions): Promise<Op
         try {
           return JSON.parse(t);
         } catch (err) {
-          throw new Error(`Line ${n} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+          throw new Error(tr('Line {0} is not valid JSON: {1}', n, err instanceof Error ? err.message : String(err)));
         }
       };
       for await (const chunk of chunks) {
@@ -189,7 +190,7 @@ export async function openRows(file: string, options: SourceOptions): Promise<Op
     const columns = objectColumns(buffered);
     if (columns.length === 0) {
       close();
-      throw new Error('The file has no JSON objects: expected one object a line, like {"a": 1}.');
+      throw new Error(tr('The file has no JSON objects: expected one object a line, like {"a": 1}.'));
     }
     const toRow = (o: unknown): CsvRow => columns.map((k) => (typeof o === 'object' && o !== null ? jsonCell((o as Record<string, unknown>)[k]) : null));
     async function* rows(): AsyncGenerator<CsvRow> {

@@ -33,7 +33,7 @@
 - **Import and export.** Load data from CSV, TSV or JSON, and export data or structure as CSV, TSV, JSON or SQL.
 - **ER diagrams.** Visualize tables, keys and relationships; export as SVG or Mermaid.
 - **Redis and MongoDB.** Browse and edit keys, collections and documents, with a command console.
-- **MCP server for AI clients.** Optional and off by default: lets MCP clients run read-only queries on selected connections.
+- **MCP server for AI clients.** Optional and off by default: lets MCP clients run read-only queries on selected connections. It declares itself to the editor's MCP discovery, and can be added to Claude Code for this project or for all projects, or written as a shareable `.mcp.json` entry in the project root (the token always travels in an environment variable, never in a shared file).
 
 ## Supported databases
 

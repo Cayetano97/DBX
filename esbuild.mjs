@@ -93,7 +93,7 @@ require('./dataWorker.main.js');
 
 // The viewer's icon font is served next to its bundle (the page links it, the CSP only allows the webview's own origin).
 await mkdir('dist/webview', { recursive: true });
-for (const file of ['codicon.css', 'codicon.ttf']) await copyFile(`node_modules/@vscode/codicons/dist/${file}`, `dist/webview/${file}`);
+for (const file of ['codicon.css', 'codicon.ttf']) await copyFile(`assets/codicons/${file}`, `dist/webview/${file}`);
 
 if (watch) {
   for (const config of configs) await (await context(config)).watch();

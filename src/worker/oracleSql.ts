@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // SQL fragments, type mapping and text for Oracle Database. Pure functions, so they can be tested without a database.
 //
 // Thin mode (the only one used: no Oracle Client) formats dates and numbers in JavaScript and ignores NLS settings, and a JS number
@@ -405,7 +406,7 @@ export interface StatementInfo {
 }
 
 const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1).toLowerCase()}`;
-const rows = (n: number, past: string): string => `${n} ${n === 1 ? 'row' : 'rows'} ${past}.`;
+const rows = (n: number, past: string): string => tr('{0} {1} {2}.', n, n === 1 ? tr('row') : tr('rows'), past);
 
 /** Whether the text is a PL/SQL unit (anonymous block, or CREATE of a stored program): the part that ends with its own `;`. */
 export function isPlsql(sql: string): boolean {
@@ -427,38 +428,38 @@ export function describeStatement(sql: string): StatementInfo {
   const message = (affected: number | undefined): string | undefined => {
     switch (verb) {
       case 'INSERT':
-        return affected === undefined ? undefined : rows(affected, 'created');
+        return affected === undefined ? undefined : rows(affected, tr('created'));
       case 'UPDATE':
-        return affected === undefined ? undefined : rows(affected, 'updated');
+        return affected === undefined ? undefined : rows(affected, tr('updated'));
       case 'DELETE':
-        return affected === undefined ? undefined : rows(affected, 'deleted');
+        return affected === undefined ? undefined : rows(affected, tr('deleted'));
       case 'MERGE':
-        return affected === undefined ? undefined : rows(affected, 'merged');
+        return affected === undefined ? undefined : rows(affected, tr('merged'));
       case 'COMMIT':
-        return 'Commit complete.';
+        return tr('Commit complete.');
       case 'ROLLBACK':
-        return words[1]?.toUpperCase() === 'TO' ? 'Rollback to savepoint complete.' : 'Rollback complete.';
+        return words[1]?.toUpperCase() === 'TO' ? tr('Rollback to savepoint complete.') : tr('Rollback complete.');
       case 'SAVEPOINT':
-        return 'Savepoint created.';
+        return tr('Savepoint created.');
       case 'GRANT':
-        return 'Grant succeeded.';
+        return tr('Grant succeeded.');
       case 'REVOKE':
-        return 'Revoke succeeded.';
+        return tr('Revoke succeeded.');
       case 'BEGIN':
       case 'DECLARE':
-        return 'PL/SQL procedure successfully completed.';
+        return tr('PL/SQL procedure successfully completed.');
       case 'CALL':
-        return 'Call completed.';
+        return tr('Call completed.');
       case 'EXPLAIN':
-        return 'Explained.';
+        return tr('Explained.');
       case 'LOCK':
-        return 'Table(s) Locked.';
+        return tr('Table(s) Locked.');
       case 'SET':
-        return words[1]?.toUpperCase() === 'TRANSACTION' ? 'Transaction set.' : undefined;
+        return words[1]?.toUpperCase() === 'TRANSACTION' ? tr('Transaction set.') : undefined;
       case 'FLASHBACK':
-        return 'Flashback complete.';
+        return tr('Flashback complete.');
       case 'PURGE':
-        return 'Purge complete.';
+        return tr('Purge complete.');
       case 'CREATE':
       case 'ALTER':
       case 'DROP':
@@ -468,7 +469,7 @@ export function describeStatement(sql: string): StatementInfo {
       case 'COMMENT': {
         const past = { CREATE: 'created', ALTER: 'altered', DROP: 'dropped', TRUNCATE: 'truncated', ANALYZE: 'analyzed', RENAME: 'renamed', COMMENT: 'created' }[verb]!;
         // the words say what it was: CREATE ... TABLE, DROP ... MATERIALIZED VIEW; a verb with no object it knows is just "done"
-        return object ? `${sentence(verb === 'COMMENT' ? 'Comment' : object)} ${past}.` : `${sentence(verb)} complete.`;
+        return object ? tr('{0} {1}.', sentence(verb === 'COMMENT' ? 'Comment' : object), tr(past)) : tr('{0} complete.', sentence(verb));
       }
       default:
         return undefined;

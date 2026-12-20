@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What a console statement does, in the terms that decide whether it may run on a connection: it only reads, it changes data, it can lose data or change
 // how the server works, or it is not something the console runs. Pure.
 import type { Json, Statement } from './shell.ts';
@@ -36,13 +37,13 @@ export function classify(s: Statement): Classified {
   if (s.kind === 'use' || s.kind === 'show') return { kind: 'read', name: s.kind };
   if (s.kind === 'db') {
     const name = s.method;
-    if (!DB_METHODS.includes(name)) return { kind: 'unsupported', name, reason: `db.${name}() is not supported in the console. Supported: ${DB_METHODS.map((m) => `db.${m}()`).join(', ')}.` };
+    if (!DB_METHODS.includes(name)) return { kind: 'unsupported', name, reason: tr('db.{0}() is not supported in the console. Supported: {1}.', name, DB_METHODS.map((m) => `db.${m}()`).join(', ')) };
     if (name === 'dropDatabase') return { kind: 'dangerous', name };
     if (name === 'createCollection') return { kind: 'write', name };
     if (name === 'runCommand') {
       const command = s.args[0];
       const first = isObject(command) ? Object.keys(command)[0]?.toLowerCase() : typeof command === 'string' ? command.toLowerCase() : undefined;
-      if (!first) return { kind: 'unsupported', name, reason: 'runCommand takes a command: db.runCommand({ ping: 1 })' };
+      if (!first) return { kind: 'unsupported', name, reason: tr('runCommand takes a command: db.runCommand({ ping: 1 })') };
       if (READ_COMMANDS.has(first)) return { kind: first === 'aggregate' && writesInPipeline(command) ? 'write' : 'read', name: `runCommand ${first}` };
       if (WRITE_COMMANDS.has(first)) return { kind: 'write', name: `runCommand ${first}` };
       return { kind: 'dangerous', name: `runCommand ${first}` };
@@ -50,7 +51,7 @@ export function classify(s: Statement): Classified {
     return { kind: 'read', name };
   }
   const name = s.method;
-  for (const c of s.chain) if (!CHAIN_METHODS.includes(c.name)) return { kind: 'unsupported', name, reason: `.${c.name}() is not supported. Supported after a query: ${CHAIN_METHODS.join(', ')}.` };
+  for (const c of s.chain) if (!CHAIN_METHODS.includes(c.name)) return { kind: 'unsupported', name, reason: tr('.{0}() is not supported. Supported after a query: {1}.', c.name, CHAIN_METHODS.join(', ')) };
   if (READ_METHODS.includes(name)) return { kind: name === 'aggregate' && writesInPipeline(s.args[0]) ? 'write' : 'read', name };
   if (DANGEROUS_METHODS.includes(name)) return { kind: 'dangerous', name };
   if (WRITE_METHODS.includes(name)) {
@@ -58,10 +59,10 @@ export function classify(s: Statement): Classified {
     if ((name === 'deleteMany' || name === 'updateMany' || name === 'findOneAndDelete') && emptyFilter(s.args[0])) return { kind: 'dangerous', name };
     return { kind: 'write', name };
   }
-  return { kind: 'unsupported', name, reason: `${name}() is not supported in the console. Supported: ${[...READ_METHODS, ...WRITE_METHODS, ...DANGEROUS_METHODS].join(', ')}.` };
+  return { kind: 'unsupported', name, reason: tr('{0}() is not supported in the console. Supported: {1}.', name, [...READ_METHODS, ...WRITE_METHODS, ...DANGEROUS_METHODS].join(', ')) };
 }
 
 /** Why a read only connection refuses this statement, or undefined when it may run. */
 export function readOnlyProblem(c: Classified): string | undefined {
-  return c.kind === 'read' ? undefined : `This connection is read only: ${c.name} was not run.`;
+  return c.kind === 'read' ? undefined : tr('This connection is read only: {0} was not run.', c.name);
 }

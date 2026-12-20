@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Ad-hoc SQL on PostgreSQL: a connection of its own, one statement at a time, rows read from a cursor in batches so the
 // first of them show at once, a limit can stop the query, and Cancel reaches the server.
 import type pg from 'pg';
@@ -88,7 +89,7 @@ export async function openPgQuery(deps: PgQueryDeps): Promise<QuerySession> {
   }
 
   async function runOne(sql: string, rec: QueryRecorder): Promise<void> {
-    if (isClientCopy(sql)) throw Object.assign(new Error('COPY to or from the client is not supported here. Use COPY with a file on the server, or the table viewer.'), { code: 'DBX01' });
+    if (isClientCopy(sql)) throw Object.assign(new Error(tr('COPY to or from the client is not supported here. Use COPY with a file on the server, or the table viewer.')), { code: 'DBX01' });
     tag = '';
     const cursor = client.query(new Cursor(sql, [], { rowMode: 'array', types: rawTypes } as never));
     let set: number | undefined;
@@ -125,7 +126,7 @@ export async function openPgQuery(deps: PgQueryDeps): Promise<QuerySession> {
   return {
     transactionState: () => (ready === 'T' ? 'open' : ready === 'E' ? 'failed' : 'none'),
     async run(units, rec): Promise<RunSummary> {
-      if (running) throw new Error('A query is already running in this editor.');
+      if (running) throw new Error(tr('A query is already running in this editor.'));
       running = true;
       cancelled = false;
       recorder = rec;

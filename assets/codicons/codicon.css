@@ -1,0 +1,180 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+@font-face {
+	font-family: "codicon";
+	font-display: block;
+	src: url("./codicon.ttf?9aab6318a6710999273bab9c78a9fd71") format("truetype");
+}
+
+.codicon[class*='codicon-'] {
+	font: normal normal normal 16px/1 codicon;
+	display: inline-block;
+	text-decoration: none;
+	text-rendering: auto;
+	text-align: center;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	user-select: none;
+	-webkit-user-select: none;
+	-ms-user-select: none;
+}
+
+/*---------------------
+ *  Modifiers
+ *-------------------*/
+
+@keyframes codicon-spin {
+	100% {
+		transform:rotate(360deg);
+	}
+}
+
+.codicon-sync.codicon-modifier-spin,
+.codicon-loading.codicon-modifier-spin,
+.codicon-gear.codicon-modifier-spin {
+	/* Use steps to throttle FPS to reduce CPU usage */
+	animation: codicon-spin 1.5s steps(30) infinite;
+}
+
+.codicon-modifier-disabled {
+	opacity: 0.5;
+}
+
+.codicon-modifier-hidden {
+	opacity: 0;
+}
+
+/* custom speed & easing for loading icon */
+.codicon-loading {
+	animation-duration: 1s !important;
+	animation-timing-function: cubic-bezier(0.53, 0.21, 0.29, 0.67) !important;
+}
+
+/*---------------------
+ *  Icons
+ *-------------------*/
+
+.codicon-add:before { content: "\ea60" }
+.codicon-plus:before { content: "\ea60" }
+.codicon-lightbulb:before { content: "\ea61" }
+.codicon-comment:before { content: "\ea6b" }
+.codicon-alert:before { content: "\ea6c" }
+.codicon-warning:before { content: "\ea6c" }
+.codicon-search:before { content: "\ea6d" }
+.codicon-eye:before { content: "\ea70" }
+.codicon-edit:before { content: "\ea73" }
+.codicon-pencil:before { content: "\ea73" }
+.codicon-info:before { content: "\ea74" }
+.codicon-lock:before { content: "\ea75" }
+.codicon-close:before { content: "\ea76" }
+.codicon-x:before { content: "\ea76" }
+.codicon-sync:before { content: "\ea77" }
+.codicon-file:before { content: "\ea7b" }
+.codicon-more:before { content: "\ea7c" }
+.codicon-reply:before { content: "\ea7d" }
+.codicon-new-folder:before { content: "\ea80" }
+.codicon-trash:before { content: "\ea81" }
+.codicon-history:before { content: "\ea82" }
+.codicon-folder:before { content: "\ea83" }
+.codicon-github:before { content: "\ea84" }
+.codicon-terminal:before { content: "\ea85" }
+.codicon-console:before { content: "\ea85" }
+.codicon-zap:before { content: "\ea86" }
+.codicon-error:before { content: "\ea87" }
+.codicon-stop:before { content: "\ea87" }
+.codicon-variable:before { content: "\ea88" }
+.codicon-array:before { content: "\ea8a" }
+.codicon-symbol-namespace:before { content: "\ea8b" }
+.codicon-symbol-method:before { content: "\ea8c" }
+.codicon-symbol-function:before { content: "\ea8c" }
+.codicon-symbol-numeric:before { content: "\ea90" }
+.codicon-symbol-struct:before { content: "\ea91" }
+.codicon-go-to-file:before { content: "\ea94" }
+.codicon-symbol-enum:before { content: "\ea95" }
+.codicon-arrow-down:before { content: "\ea9a" }
+.codicon-arrow-up:before { content: "\eaa1" }
+.codicon-check:before { content: "\eab2" }
+.codicon-checklist:before { content: "\eab3" }
+.codicon-chevron-down:before { content: "\eab4" }
+.codicon-chevron-left:before { content: "\eab5" }
+.codicon-chevron-right:before { content: "\eab6" }
+.codicon-chevron-up:before { content: "\eab7" }
+.codicon-circle-outline:before { content: "\eabc" }
+.codicon-circle:before { content: "\eabc" }
+.codicon-circle-slash:before { content: "\eabd" }
+.codicon-clear-all:before { content: "\eabf" }
+.codicon-code:before { content: "\eac4" }
+.codicon-collapse-all:before { content: "\eac5" }
+.codicon-database:before { content: "\eace" }
+.codicon-debug-disconnect:before { content: "\ead0" }
+.codicon-debug-stop:before { content: "\ead7" }
+.codicon-debug:before { content: "\ead8" }
+.codicon-diff:before { content: "\eae1" }
+.codicon-discard:before { content: "\eae2" }
+.codicon-file-code:before { content: "\eae9" }
+.codicon-files:before { content: "\eaf0" }
+.codicon-filter:before { content: "\eaf1" }
+.codicon-fold:before { content: "\eaf5" }
+.codicon-folder-opened:before { content: "\eaf7" }
+.codicon-gear:before { content: "\eaf8" }
+.codicon-graph:before { content: "\eb03" }
+.codicon-json:before { content: "\eb0f" }
+.codicon-key:before { content: "\eb11" }
+.codicon-link-external:before { content: "\eb14" }
+.codicon-link:before { content: "\eb15" }
+.codicon-list-ordered:before { content: "\eb16" }
+.codicon-list-unordered:before { content: "\eb17" }
+.codicon-loading:before { content: "\eb19" }
+.codicon-note:before { content: "\eb26" }
+.codicon-play:before { content: "\eb2c" }
+.codicon-run:before { content: "\eb2c" }
+.codicon-plug:before { content: "\eb2d" }
+.codicon-preview:before { content: "\eb2f" }
+.codicon-project:before { content: "\eb30" }
+.codicon-pulse:before { content: "\eb31" }
+.codicon-question:before { content: "\eb32" }
+.codicon-refresh:before { content: "\eb37" }
+.codicon-regex:before { content: "\eb38" }
+.codicon-replace:before { content: "\eb3d" }
+.codicon-save:before { content: "\eb4b" }
+.codicon-screen-full:before { content: "\eb4c" }
+.codicon-server:before { content: "\eb50" }
+.codicon-settings:before { content: "\eb52" }
+.codicon-shield:before { content: "\eb53" }
+.codicon-symbol-color:before { content: "\eb5c" }
+.codicon-symbol-field:before { content: "\eb5f" }
+.codicon-symbol-keyword:before { content: "\eb62" }
+.codicon-symbol-operator:before { content: "\eb64" }
+.codicon-wrench:before { content: "\eb65" }
+.codicon-watch:before { content: "\eb7c" }
+.codicon-window:before { content: "\eb7f" }
+.codicon-zoom-in:before { content: "\eb81" }
+.codicon-zoom-out:before { content: "\eb82" }
+.codicon-list-flat:before { content: "\eb84" }
+.codicon-list-tree:before { content: "\eb86" }
+.codicon-symbol-string:before { content: "\eb8d" }
+.codicon-menu:before { content: "\eb94" }
+.codicon-expand-all:before { content: "\eb95" }
+.codicon-output:before { content: "\eb9d" }
+.codicon-pinned:before { content: "\eba0" }
+.codicon-pass:before { content: "\eba4" }
+.codicon-record:before { content: "\eba7" }
+.codicon-merge:before { content: "\ebab" }
+.codicon-export:before { content: "\ebac" }
+.codicon-redo:before { content: "\ebb0" }
+.codicon-table:before { content: "\ebb7" }
+.codicon-type-hierarchy:before { content: "\ebb9" }
+.codicon-copy:before { content: "\ebcc" }
+.codicon-newline:before { content: "\ebea" }
+.codicon-layout:before { content: "\ebeb" }
+.codicon-insert:before { content: "\ec11" }
+.codicon-vscode:before { content: "\ec29" }
+.codicon-mcp:before { content: "\ec47" }
+.codicon-collection:before { content: "\ec57" }
+.codicon-cursor:before { content: "\ec5c" }
+.codicon-rename:before { content: "\ec61" }
+.codicon-skip:before { content: "\ec6a" }
+.codicon-ask:before { content: "\ec80" }

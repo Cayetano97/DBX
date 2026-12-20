@@ -270,7 +270,7 @@ class Designer {
     this.toolbar.dataset.env = this.init.tag?.color ?? '';
     this.drawBanner();
     // (what the banner says is told by it; with no banner, how many statements the form now makes)
-    if (this.banner.hidden) this.announce(this.init.original ? (changes > 0 ? `${changes} statement${changes === 1 ? '' : 's'} to apply` : 'No changes') : changes > 0 ? 'Ready to create the table' : '');
+    if (this.banner.hidden) this.announce(this.init.original ? (changes > 0 ? t('{0} {1} to apply', changes, t(changes === 1 ? 'statement' : 'statements')) : t('No changes')) : changes > 0 ? t('Ready to create the table') : '');
     const steps = this.body.querySelector<HTMLElement>('.dd-steps');
     if (steps) this.drawSteps(steps);
     for (const row of this.body.querySelectorAll<HTMLElement>('tr[data-column]')) {
@@ -476,7 +476,7 @@ class Designer {
           const fold = (name: string): string => foldName(this.dialect, name);
           // a name that is empty or is another column's is not taken (the box goes back to what it was): every key, index and check
           // that says a column says it by name
-          const refusal = wanted === '' ? 'A column needs a name.' : wanted !== column.name && this.model.columns.some((other) => other !== column && fold(other.name) === fold(wanted)) ? `There is already a column called "${wanted}".` : undefined;
+          const refusal = wanted === '' ? t('A column needs a name.') : wanted !== column.name && this.model.columns.some((other) => other !== column && fold(other.name) === fold(wanted)) ? t('There is already a column called "{0}".', wanted) : undefined;
           if (refusal) {
             this.renderSoon(() => {
               this.flash(refusal);
@@ -533,7 +533,7 @@ class Designer {
           if (value === '') delete column.comment;
           else column.comment = value;
           this.edited();
-        }, features.comments ? {} : { disabled: true, title: `${dialectInfo(this.dialect).label} keeps no comments` })),
+        }, features.comments ? {} : { disabled: true, title: t('{0} keeps no comments', dialectInfo(this.dialect).label) })),
         this.cell(
           (() => {
             const actions = el('span');
@@ -562,7 +562,7 @@ class Designer {
     const columns = model.columns.map((c) => c.name);
 
     // primary key
-    section.append(el('h3', 'dd-sub', 'Primary key'));
+    section.append(el('h3', 'dd-sub', t('Primary key')));
     if (model.primaryKey) {
       const key = model.primaryKey;
       const row = el('tr', key.origin === undefined ? 'dd-new' : '');
@@ -573,11 +573,11 @@ class Designer {
         this.cell(this.button('trash', '', 'Drop the primary key', () => ((model.primaryKey = undefined), this.edited(true))), true),
       );
       section.append(this.grid(['Name', 'Columns (tick Key in the columns above)', ...(mssql ? ['Clustered'] : []), ''], [row], mssql ? [2, 3] : [2], '', 'Primary key'));
-    } else section.append(el('div', 'dd-empty', 'There is none. Tick Key on the columns that should make it.'));
+    } else section.append(el('div', 'dd-empty', t('There is none. Tick Key on the columns that should make it.')));
 
     // unique constraints
     const addUniqueButton = this.button('add', 'Add unique constraint', 'Add a unique constraint', () => (addUnique(model, this.dialect, columns.slice(0, 1)), this.edited(true)));
-    section.append(el('h3', 'dd-sub', 'Unique constraints'), addUniqueButton);
+    section.append(el('h3', 'dd-sub', t('Unique constraints')), addUniqueButton);
     if (model.uniques.length > 0) {
       section.append(
         this.grid(
@@ -629,7 +629,7 @@ class Designer {
       this.edited(true);
       post({ type: 'columnsOf', table: first });
     });
-    section.append(el('h3', 'dd-sub', 'Foreign keys'), addForeignButton);
+    section.append(el('h3', 'dd-sub', t('Foreign keys')), addForeignButton);
     if (model.foreignKeys.length > 0) {
       section.append(
         this.grid(
@@ -645,7 +645,7 @@ class Designer {
     // what this form cannot edit
     if (model.others.length > 0) {
       section.append(
-        el('h3', 'dd-sub', 'Other constraints (as the server writes them)'),
+        el('h3', 'dd-sub', t('Other constraints (as the server writes them)')),
         this.grid(
           ['Name', 'Definition', ''],
           model.others.map((other, i) => {
@@ -685,7 +685,7 @@ class Designer {
       }, { list: 'dd-tables', on: 'change', code: true })),
       this.cell(this.input(`fk:${i}:refcolumns`, t('Columns {0} points to', key.name), key.refColumns.join(', '), (value) => ((key.refColumns = parseList(value)), this.edited()), { list: known ? `dd-ref-${i}` : undefined, code: true })),
       this.cell(this.select(`fk:${i}:delete`, t('On delete of {0}', key.name), actions.delete.map((a) => [a, a] as const), key.onDelete, (value) => ((key.onDelete = value as RefAction), this.edited()))),
-      this.cell(this.select(`fk:${i}:update`, t('On update of {0}', key.name), actions.update.map((a) => [a, a] as const), key.onUpdate, (value) => ((key.onUpdate = value as RefAction), this.edited()), actions.update.length === 1, actions.update.length === 1 ? `${dialectInfo(this.dialect).label} has no ON UPDATE for foreign keys` : undefined)),
+      this.cell(this.select(`fk:${i}:update`, t('On update of {0}', key.name), actions.update.map((a) => [a, a] as const), key.onUpdate, (value) => ((key.onUpdate = value as RefAction), this.edited()), actions.update.length === 1, actions.update.length === 1 ? t('{0} has no ON UPDATE for foreign keys', dialectInfo(this.dialect).label) : undefined)),
       this.cell(this.button('trash', '', `Drop ${key.name}`, () => ((model.foreignKeys = model.foreignKeys.filter((k) => k !== key)), this.edited(true))), true),
     );
     return row;
@@ -699,7 +699,7 @@ class Designer {
     const add = this.button('add', 'Add index', 'Add an index', () => (addIndex(model, this.dialect, model.columns.slice(0, 1).map((c) => c.name)), this.edited(true)));
     const section = this.section('Indexes', add);
     if (model.indexes.length === 0) {
-      section.append(el('div', 'dd-empty', 'There are none.'));
+      section.append(el('div', 'dd-empty', t('There are none.')));
       return section;
     }
     const rows = model.indexes.map((index: IndexDef, i) => {
@@ -709,8 +709,8 @@ class Designer {
         this.cell(this.input(`index:${i}:name`, 'Index name', index.name, (value) => ((index.name = value), this.edited()))),
         this.cell(this.checkbox(`index:${i}:unique`, `${index.name} is unique`, index.unique, (checked) => ((index.unique = checked), this.edited()), opaque, opaque ? 'This index is kept as the server writes it' : 'Unique'), true),
         this.cell(opaque ? el('span', 'dd-readonly', index.raw ?? '') : this.input(`index:${i}:columns`, t('Columns of {0}', index.name), formatKeyColumns(index.columns), (value) => ((index.columns = parseKeyColumns(value)), this.edited()), { list: 'dd-columns', code: true, placeholder: 'name, price desc' })),
-        this.cell(opaque ? '' : this.input(`index:${i}:include`, t('Included columns of {0}', index.name), index.include.join(', '), (value) => ((index.include = parseList(value)), this.edited()), { list: 'dd-columns', code: true, disabled: !features.includes, title: features.includes ? undefined : `${dialectInfo(this.dialect).label} has no included columns` })),
-        this.cell(opaque ? '' : this.input(`index:${i}:where`, t('Filter of {0}', index.name), index.where ?? '', (value) => ((index.where = value === '' ? undefined : value), this.edited()), { code: true, disabled: !features.filters, title: features.filters ? undefined : `${dialectInfo(this.dialect).label} has no filtered indexes`, placeholder: this.dialect === 'mssql' ? '[qty] > 0' : '(qty > 0)' })),
+        this.cell(opaque ? '' : this.input(`index:${i}:include`, t('Included columns of {0}', index.name), index.include.join(', '), (value) => ((index.include = parseList(value)), this.edited()), { list: 'dd-columns', code: true, disabled: !features.includes, title: features.includes ? undefined : t('{0} has no included columns', dialectInfo(this.dialect).label) })),
+        this.cell(opaque ? '' : this.input(`index:${i}:where`, t('Filter of {0}', index.name), index.where ?? '', (value) => ((index.where = value === '' ? undefined : value), this.edited()), { code: true, disabled: !features.filters, title: features.filters ? undefined : t('{0} has no filtered indexes', dialectInfo(this.dialect).label), placeholder: this.dialect === 'mssql' ? '[qty] > 0' : '(qty > 0)' })),
         this.cell(this.button('trash', '', `Drop ${index.name}`, () => ((model.indexes = model.indexes.filter((x) => x !== index)), this.edited(true))), true),
       );
       return row;
@@ -724,7 +724,7 @@ class Designer {
     if (this.model.notes.length === 0) return section;
     const list = el('ul', 'dd-notes');
     for (const note of this.model.notes) list.append(el('li', '', note));
-    section.append(el('h2', '', 'Left out'), list);
+    section.append(el('h2', '', t('Left out')), list);
     return section;
   }
 

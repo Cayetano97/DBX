@@ -1,3 +1,4 @@
+import { tr } from '../../shared/translate.ts';
 import type { ColumnInfo, TypeKind } from '../../worker/protocol.ts';
 import { decodeBinary } from '../binary.ts';
 
@@ -52,7 +53,7 @@ export function makeFormatter(kind: TypeKind, cap: number, binary: BinaryMode = 
 }
 
 export function columnView(info: ColumnInfo, cap: number): ColumnView {
-  const facts = [info.type, info.nullable ? undefined : 'not null', info.isKey ? 'key' : undefined].filter(Boolean).join(' · ');
+  const facts = [info.type, info.nullable ? undefined : tr('not null'), info.isKey ? tr('key') : undefined].filter(Boolean).join(' · ');
   const binary = info.kind === 'binary';
   const view: ColumnView = {
     name: info.name,

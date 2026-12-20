@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import pg from 'pg';
 import Cursor from 'pg-cursor';
 import type { Cell } from '../shared/codec.ts';
@@ -640,7 +641,7 @@ export async function connectPg(config: ConnectionConfig): Promise<DbConnection>
           if (refusal) throw new Error(refusal);
           const infos = job.columns.map((name) => {
             const info = cols.find((c) => c.name === name);
-            if (!info) throw new Error(`No column named ${name}`);
+            if (!info) throw new Error(tr('No column named {0}', name));
             return info;
           });
           const sql = views.currentSql();
@@ -654,8 +655,8 @@ export async function connectPg(config: ConnectionConfig): Promise<DbConnection>
         },
         async cell(key, column): Promise<Cell> {
           const col = cols.find((c) => c.name === column);
-          if (!col) throw new Error(`No column named ${column}`);
-          if (keyColumns.length === 0) throw new Error('This table has no key to find the row by');
+          if (!col) throw new Error(tr('No column named {0}', column));
+          if (keyColumns.length === 0) throw new Error(tr('This table has no key to find the row by'));
           const q = quote(column);
           const expr = col.type === 'bytea' ? `'\\x' || encode(substring(${q} from 1 for ${FULL_CELL_CHARS / 2}), 'hex')` : col.kind === 'text' || col.kind === 'json' ? `left(${q}::text, ${FULL_CELL_CHARS})` : q;
           const client = await sideClient();

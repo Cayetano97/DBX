@@ -88,7 +88,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
-const plural = (n: number, one: string, many = `${one}s`): string => `${fmt(n)} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`): string => `${fmt(n)} ${t(n === 1 ? one : many)}`;
 const isView = (kind: ObjectKind): boolean => kind === 'view' || kind === 'matview';
 const sanitize = (name: string): string => name.replace(/[\\/:*?"<>|\0-\x1f]+/g, '_').replace(/[. ]+$/, '') || 'export';
 const visible = (o: Obj): boolean => filter === '' || o.name.toLowerCase().includes(filter);
@@ -203,7 +203,7 @@ function twisty(open: boolean, label: string, loading: boolean, toggle: () => vo
   const button = el('button', 'ex-twisty');
   button.type = 'button';
   button.setAttribute('aria-expanded', String(open));
-  button.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${label}`);
+  button.setAttribute('aria-label', open ? t('Collapse {0}', label) : t('Expand {0}', label));
   button.append(icon(loading ? 'loading codicon-modifier-spin' : open ? 'chevron-down' : 'chevron-right'));
   button.addEventListener('click', toggle);
   return button;
@@ -234,11 +234,15 @@ function renderTree(): void {
     const r = row(1, 'ex-schema');
     r.setAttribute('aria-expanded', String(s.open));
     r.append(twisty(s.open, s.name, s.loading, () => toggleSchema(s)), check(t('Export all of {0}', s.name), state, (on) => setSchema(s, on)), icon('symbol-namespace'), el('span', 'ex-name', s.name));
-    if (s.objs) r.append(el('span', 'ex-meta', `${state === 'none' ? '' : `${fmt((s.objs ?? []).filter((o) => o.on).length)} of `}${plural(s.objs.length, 'object')}`));
+    if (s.objs) {
+      const chosen = s.objs.filter((o) => o.on).length;
+      const all = plural(s.objs.length, 'object');
+      r.append(el('span', 'ex-meta', state === 'none' ? all : t('{0} of {1}', fmt(chosen), all)));
+    }
     r.addEventListener('dblclick', () => toggleSchema(s));
     rows.push(r);
     if (!s.open) continue;
-    if (s.error) rows.push(note(2, `Could not read this schema: ${s.error}`, true));
+    if (s.error) rows.push(note(2, t('Could not read this schema: {0}', s.error), true));
     else if (s.loading) rows.push(note(2, 'Loading…'));
     else if (s.objs && shown.length === 0) rows.push(note(2, filter === '' ? 'Nothing here.' : 'Nothing matches the filter.'));
     for (const o of shown) {
@@ -246,18 +250,22 @@ function renderTree(): void {
       or.setAttribute('aria-expanded', String(o.open));
       or.append(
         twisty(o.open, o.name, o.loadingCols === true, () => toggleObject(s, o)),
-        check(`Export ${o.name}`, objectState(o), (on) => setObject(o, on)),
+        check(t('Export {0}', o.name), objectState(o), (on) => setObject(o, on)),
         icon(isView(o.kind) ? 'eye' : o.kind === 'foreign' ? 'link-external' : 'table'),
         el('span', 'ex-name', o.name),
       );
       const partial = o.cols ? o.cols.filter((c) => c.on).length : 0;
-      const meta = o.cols && o.cols.some((c) => !c.on) ? `${fmt(partial)} of ${plural(o.cols.length, 'column')}` : o.rows !== null && o.rows >= 0 ? `~${fmt(o.rows)} ${o.rows === 1 ? 'row' : 'rows'}` : isView(o.kind) ? 'view' : '';
+      const meta = o.cols && o.cols.some((c) => !c.on)
+        ? t('{0} of {1}', fmt(partial), plural(o.cols.length, 'column'))
+        : o.rows !== null && o.rows >= 0
+          ? t('~{0} {1}', fmt(o.rows), t(o.rows === 1 ? 'row' : 'rows'))
+          : isView(o.kind) ? t('view') : '';
       if (meta) or.append(el('span', 'ex-meta', meta));
       or.addEventListener('dblclick', () => toggleObject(s, o));
       or.dataset.object = `${s.name}.${o.name}`;
       rows.push(or);
       if (!o.open) continue;
-      if (o.colError) rows.push(note(3, `Could not read the columns: ${o.colError}`, true));
+      if (o.colError) rows.push(note(3, t('Could not read the columns: {0}', o.colError), true));
       else if (!o.cols) rows.push(note(3, 'Loading…'));
       for (const c of o.cols ?? []) {
         const cr = row(3, 'ex-column');
@@ -273,7 +281,7 @@ function renderTree(): void {
 function note(level: number, text: string, error = false): HTMLElement {
   const n = row(level, `ex-note${error ? ' ex-error' : ''}`);
   n.setAttribute('role', 'none');
-  n.append(el('span', 'ex-twisty-space'), el('span', '', text));
+  n.append(el('span', 'ex-twisty-space'), el('span', '', t(text)));
   return n;
 }
 
@@ -318,7 +326,7 @@ function labelled(box: HTMLInputElement, type: 'checkbox' | 'radio', text: strin
   box.type = type;
   if (name) box.name = name;
   const label = el('label', 'ex-option');
-  label.append(box, el('span', '', text));
+  label.append(box, el('span', '', t(text)));
   return label;
 }
 
@@ -358,7 +366,7 @@ function buildForm(): void {
     });
     const card = el('label', 'ex-format');
     card.dataset.format = f.id;
-    card.append(radio, el('span', 'ex-format-name', f.label), el('span', 'ex-format-hint', f.hint));
+    card.append(radio, el('span', 'ex-format-name', t(f.label)), el('span', 'ex-format-hint', t(f.hint)));
     ui.formats.append(card);
   }
 
@@ -402,7 +410,7 @@ function buildForm(): void {
   });
   ui.rowLimit.type = 'text';
   ui.rowLimit.inputMode = 'numeric';
-  ui.rowLimit.placeholder = 'all';
+  ui.rowLimit.placeholder = t('all');
   ui.rowLimit.addEventListener('input', () => {
     form.rowLimit = ui.rowLimit.value.trim();
     updateSummary();
@@ -431,7 +439,7 @@ function buildForm(): void {
 
   const left = el('div', 'ex-pane');
   const leftTitle = el('div', 'ex-pane-head');
-  leftTitle.append(el('h2', '', 'What to export'), all, none);
+  leftTitle.append(el('h2', '', t('What to export')), all, none);
   const filterBox = el('div', 'ex-filterbox');
   filterBox.append(ui.filter);
   left.append(leftTitle, filterBox, tree);
@@ -453,7 +461,7 @@ function buildForm(): void {
   const main = el('div', 'ex-main');
   main.append(left, right);
   const head = el('div', 'ex-head');
-  head.append(el('h1', '', 'Export'));
+  head.append(el('h1', '', t('Export')));
   head.append(ui.status);
   const foot = el('div', 'ex-foot');
   foot.append(ui.summary, ui.problem, ui.run);
@@ -490,10 +498,10 @@ function updateSummary(): void {
   const tables = items.filter((i) => !isView(i.kind)).length;
   const views = items.length - tables;
   const partial = items.filter((i) => i.columns).length;
-  const parts = [tables > 0 ? plural(tables, 'table') : '', views > 0 ? plural(views, 'view') : '', partial > 0 ? `${fmt(partial)} with some columns` : ''].filter((p) => p !== '');
-  ui.summary.textContent = parts.length > 0 ? parts.join(' · ') : 'Nothing chosen';
+  const parts = [tables > 0 ? plural(tables, 'table') : '', views > 0 ? plural(views, 'view') : '', partial > 0 ? t('{0} with some columns', fmt(partial)) : ''].filter((p) => p !== '');
+  ui.summary.textContent = parts.length > 0 ? parts.join(' · ') : t('Nothing chosen');
   const reason = problem(items);
-  ui.problem.textContent = reason ?? notice;
+  ui.problem.textContent = reason === undefined ? notice : t(reason);
   ui.problem.classList.toggle('ex-warning', reason !== undefined && items.length > 0);
   ui.run.disabled = phase !== 'form' || reason !== undefined;
 }
@@ -602,9 +610,9 @@ function showPanel(): void {
       bar.setAttribute('aria-valuenow', String(pct));
     } else bar.classList.add('ex-indeterminate');
     bar.append(fill);
-    const line = p ? `${p.total > 0 ? `${fmt(p.done)} of ${plural(p.total, 'table')} · ` : ''}${plural(p.rows, 'row')} · ${formatBytes(p.bytes)}` : 'Starting…';
+    const line = p ? `${p.total > 0 ? `${fmt(p.done)} ${t('of {0}', plural(p.total, 'table'))} · ` : ''}${plural(p.rows, 'row')} · ${formatBytes(p.bytes)}` : t('Starting…');
     const now = el('div', 'ex-current', p?.current ? t('Reading {0}', p.current) : '');
-    panel.append(el('div', 'ex-panel-title', 'Exporting…'), bar, el('div', 'ex-progress-line', line), now, button('Cancel', () => post({ type: 'cancel' })));
+    panel.append(el('div', 'ex-panel-title', t('Exporting…')), bar, el('div', 'ex-progress-line', line), now, button('Cancel', () => post({ type: 'cancel' })));
     ui.run.disabled = true;
     return;
   }
@@ -612,13 +620,17 @@ function showPanel(): void {
   const failure = outcome.failure;
   const result = outcome.result;
   if (failure !== undefined) {
-    panel.append(el('div', 'ex-panel-title ex-error', 'The export failed'), el('div', 'ex-result-line', failure), button('Back', back));
+    panel.append(el('div', 'ex-panel-title ex-error', t('The export failed')), el('div', 'ex-result-line', failure), button('Back', back));
     return;
   }
   if (!result) return;
   const seconds = result.ms < 1000 ? `${Math.round(result.ms)} ms` : `${(result.ms / 1000).toFixed(1)} s`;
-  panel.append(el('div', 'ex-panel-title', result.cancelled ? 'Stopped' : result.errors.length > 0 ? 'Exported, with problems' : 'Exported'));
-  panel.append(el('div', 'ex-result-line', `${result.cancelled ? 'Stopped after ' : ''}${plural(result.rows, 'row')} in ${plural(result.files.length, 'file')} (${formatBytes(result.bytes)}) in ${seconds}.${result.cancelled && result.files.length > 0 ? ' The files that were finished are kept; the one being written is gone.' : ''}`));
+  panel.append(el('div', 'ex-panel-title', t(result.cancelled ? 'Stopped' : result.errors.length > 0 ? 'Exported, with problems' : 'Exported')));
+  const kept = result.cancelled && result.files.length > 0 ? ' ' + t('The files that were finished are kept; the one being written is gone.') : '';
+  const done = result.cancelled
+    ? t('Stopped after {0} in {1} ({2}) in {3}.{4}', plural(result.rows, 'row'), plural(result.files.length, 'file'), formatBytes(result.bytes), seconds, kept)
+    : t('{0} in {1} ({2}) in {3}.', plural(result.rows, 'row'), plural(result.files.length, 'file'), formatBytes(result.bytes), seconds);
+  panel.append(el('div', 'ex-result-line', done));
   if (result.notes.length > 0) {
     const list = el('ul', 'ex-notes');
     for (const n of result.notes) list.append(el('li', '', n));

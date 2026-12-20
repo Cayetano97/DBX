@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What the MCP tools do against the real databases, through the calls of the connection manager that a run needs (so it is tested on real servers
 // without VS Code). A query runs on a connection of its own, in a read-only transaction where the engine has one and rolled back whatever happens, is
 // stopped at a time limit and at a row limit, and the connection is closed after it.
@@ -65,9 +66,9 @@ export function createBackend(deps: BackendDeps): McpBackend {
         const { units, pick } = readOnlyUnits(conn.engine, statement);
         const started = performance.now();
         return withRun(db, conn.id, units, { maxRows: limits.maxRows, maxBytes: 64 * 1_048_576, maxCellChars: 1_000_000 }, limits.timeoutMs, async (run) => {
-          if (run.timedOut) throw new Error(`The query took longer than ${Math.round(limits.timeoutMs / 1000)} s and was stopped. Make it cheaper: filter more, or aggregate.`);
+          if (run.timedOut) throw new Error(tr('The query took longer than {0} s and was stopped. Make it cheaper: filter more, or aggregate.', Math.round(limits.timeoutMs / 1000)));
           if (run.summary.status === 'failed') throw new Error(reason(run.summary.error?.message));
-          if (run.summary.status === 'cancelled') throw new Error('The query was cancelled.');
+          if (run.summary.status === 'cancelled') throw new Error(tr('The query was cancelled.'));
           const set = setOf(run.sets, pick);
           const ms = performance.now() - started;
           if (!set) return { columns: [], rows: [], truncated: false, ms };

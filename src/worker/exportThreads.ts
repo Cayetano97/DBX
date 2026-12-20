@@ -1,3 +1,4 @@
+import { getBundle, tr } from '../shared/translate.ts';
 // Tables written side by side on more than one core. What decodes a row (a driver's own code, or the CSV writer) runs on one thread, so tables
 // read on one thread take turns however many connections there are. A thread here is another copy of the data worker (the file that is
 // running now): it is sent the connection and then one table at a time as an `exportJob` of its own, and tells how far it has got.
@@ -34,7 +35,8 @@ export class ExportThread {
 
   constructor(threads: ExportThreads) {
     this.config = threads.config;
-    this.worker = new Worker(threads.file, { env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    const l10n = getBundle();
+    this.worker = new Worker(threads.file, { env: { ...process.env, NODE_NO_WARNINGS: '1' }, ...(l10n ? { workerData: { l10n } } : {}) });
     this.worker.unref();
     this.worker.on('message', (m: WorkerResponse | WorkerEvent) => {
       if ('event' in m) {
@@ -52,7 +54,7 @@ export class ExportThread {
       this.pending.clear();
     };
     this.worker.on('error', lost);
-    this.worker.on('exit', () => lost(new Error('An export thread ended.')));
+    this.worker.on('exit', () => lost(new Error(tr('An export thread ended.'))));
   }
 
   private call(type: string, params: Record<string, unknown>): Promise<unknown> {

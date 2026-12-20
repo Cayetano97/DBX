@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Writing the rows of a file into a table. The rows are checked as they are read, turned into INSERT statements in the dialect of the engine (the ones an
 // SQL export writes, so identity columns, sequences and binary values already work), and sent in groups on a connection of its own inside one
 // transaction: either every row goes in, or none does. A value that does not fit stops the import before anything is kept (every problem the file
@@ -134,7 +135,7 @@ export async function runImport(db: ImportDb, job: ImportJob): Promise<ImportRes
     if (outcome.cancelled || (!outcome.ok && job.isCancelled())) return result('cancelled');
     if (!outcome.ok) {
       const bad = meta[outcome.failedUnit ?? -1];
-      return result('failed', { error: outcome.message ?? 'The server refused the rows.', ...(bad ? { failedLines: { from: bad.from, to: bad.to } } : {}) });
+      return result('failed', { error: outcome.message ?? tr('The server refused the rows.'), ...(bad ? { failedLines: { from: bad.from, to: bad.to } } : {}) });
     }
     for (const m of meta) inserted += m?.rows ?? 0;
     units = [];

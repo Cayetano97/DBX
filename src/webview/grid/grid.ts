@@ -403,7 +403,7 @@ export class Grid {
     el.spellcheck = false;
     el.wrap = 'off';
     el.style.lineHeight = `${this.rowH - 2}px`; // text centred in a one-row editor, the same step when it grows
-    el.setAttribute('aria-label', `Edit ${this.columns[col]?.name ?? 'cell'}`);
+    el.setAttribute('aria-label', t('Edit {0}', this.columns[col]?.name ?? t('cell')));
     el.addEventListener('keydown', this.onEditorKey);
     el.addEventListener('blur', this.onEditorBlur);
     el.addEventListener('input', this.onEditorInput);

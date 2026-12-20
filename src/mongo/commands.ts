@@ -84,7 +84,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(mongo.test(candidate, secret, via), token));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(mongo.test(candidate, secret, via), token));
         if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: MongoDB ${version}`);
         break;
@@ -199,7 +199,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
       else if (choice === 'Trust Certificate and Retry') {
         const answer = await showWarning(
           vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
-          { modal: true, detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.` },
+          { modal: true, detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
           'Trust Certificate',
         );
         if (answer !== 'Trust Certificate') return;
@@ -277,13 +277,13 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
     const place = dbOf(node);
     const profile = await pickMongo(node, 'MongoDB connection for the new collection');
     if (!profile) return;
-    const db = place?.db ?? (profile.database || (await showInput({ title: 'Database for the new collection', prompt: 'It is created with the collection if it does not exist', ignoreFocusOut: true, validateInput: validDatabaseName })));
+    const db = place?.db ?? (profile.database || (await showInput({ title: vscode.l10n.t('Database for the new collection'), prompt: vscode.l10n.t('It is created with the collection if it does not exist'), ignoreFocusOut: true, validateInput: (v) => { const problem = validDatabaseName(v); return problem === undefined ? undefined : vscode.l10n.t(problem); } })));
     if (!db) return;
     const name = await showInput({
-      title: `New collection in ${db}`,
-      prompt: 'Name of the collection',
+      title: vscode.l10n.t('New collection in {0}', db),
+      prompt: vscode.l10n.t('Name of the collection'),
       ignoreFocusOut: true,
-      validateInput: (v) => (v === '' ? 'A collection needs a name' : v.includes('$') || v.startsWith('system.') ? 'A collection name has no $ and does not start with system.' : undefined),
+      validateInput: (v) => (v === '' ? vscode.l10n.t('A collection needs a name') : v.includes('$') || v.startsWith('system.') ? vscode.l10n.t('A collection name has no $ and does not start with system.') : undefined),
     });
     if (!name) return;
     if (!(await allowWrite(profile, `Create the collection "${name}"`, `in ${db}`))) return;
@@ -310,7 +310,7 @@ export function registerMongo(deps: MongoCommandDeps): { disposables: vscode.Dis
         for (const [key, panel] of panels) if (key === `${node.conn}\u0001${node.db}\u0001${node.coll}`) panel.panel.dispose();
       } else {
         if (profile.readOnly) return void showWarning(vscode.l10n.t('{0} is read only: the database was not dropped.', profile.name));
-        const typed = await showInput({ title: `Drop the database ${node.db}`, prompt: `Everything in ${node.db} is deleted and it cannot be undone. Type the name of the database to confirm.`, ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : 'That is not the name of the database') });
+        const typed = await showInput({ title: vscode.l10n.t('Drop the database {0}', node.db), prompt: vscode.l10n.t('Everything in {0} is deleted and it cannot be undone. Type the name of the database to confirm.', node.db), ignoreFocusOut: true, validateInput: (v) => (v === node.db || v === '' ? undefined : vscode.l10n.t('That is not the name of the database')) });
         if (typed !== node.db) return;
         await session.dropDatabase(node.db);
       }

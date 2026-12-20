@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import oracledb, { type Connection, type FetchTypeHandler, type Result } from 'oracledb';
 import type { Cell } from '../shared/codec.ts';
 import { checkCsvOptions, insist, writeCsv, type RowSource } from './csv.ts';
@@ -163,10 +164,10 @@ export class Serial {
 
 async function open(config: ConnectionConfig): Promise<Serial> {
   if (config.ssl === 'no-verify') {
-    throw new Error('Oracle’s driver (thin mode) cannot connect over TLS without checking the server’s certificate: choose "SSL, verify certificate" or no SSL.');
+    throw new Error(tr('Oracle’s driver (thin mode) cannot connect over TLS without checking the server’s certificate: choose "SSL, verify certificate" or no SSL.'));
   }
   if (config.serverName && config.ssl === 'verify') {
-    throw new Error('Oracle’s driver cannot check the server’s certificate through an SSH tunnel: choose "No SSL" (the tunnel is already encrypted).');
+    throw new Error(tr('Oracle’s driver cannot check the server’s certificate through an SSH tunnel: choose "No SSL" (the tunnel is already encrypted).'));
   }
   const address = `${config.host}:${config.port}/${config.database}`;
   const connection = await oracledb.getConnection({
@@ -419,7 +420,7 @@ export async function connectOracle(config: ConnectionConfig): Promise<DbConnect
           throw err;
         });
       const base = await guard(oracleColumns(schema, table));
-      if (base.length === 0) return guard(Promise.reject(new Error(`ORA-00942: table or view ${schema}.${table} does not exist`)));
+      if (base.length === 0) return guard(Promise.reject(new Error(tr('ORA-00942: table or view {0}.{1} does not exist', schema, table))));
       const binds = { o: schema, t: table };
       const [kindRows, pkRows, uniqueRows, writeRows, privRows] = await guard(Promise.all([meta.rows(KIND_OF, binds), meta.rows(PRIMARY_KEY, binds), meta.rows(UNIQUE_INDEXES, binds), meta.rows(WRITE_COLUMNS, binds), meta.rows(PRIVILEGES, binds)]));
       const objectKind = kindRows[0]?.[0] === 'V' ? 'view' : kindRows[0]?.[0] === 'M' ? 'matview' : 'table';
@@ -452,7 +453,7 @@ export async function connectOracle(config: ConnectionConfig): Promise<DbConnect
       const write: WriteInfo = {
         privileges: { insert: can('INSERT'), update: can('UPDATE'), delete: can('DELETE') },
         columns: writeColumns,
-        blocked: badKey ? `The key column "${badKey.name}" is ${badKey.type}, which cannot identify a row reliably.` : undefined,
+        blocked: badKey ? tr('The key column "{0}" is {1}, which cannot identify a row reliably.', badKey.name, badKey.type) : undefined,
       };
       const shape: WriteShape = { engine: 'oracle', rel, columns: cols, write: writeColumns, keyColumns: keyNames, cap, valueExpr: (c) => oracleCompareExpr(c as OracleColumn, cap) };
       const list = cols.map((c) => oracleSelectExpr(c, cap)).join(', ');
@@ -505,7 +506,7 @@ export async function connectOracle(config: ConnectionConfig): Promise<DbConnect
               timer = setTimeout(() => {
                 writer = undefined;
                 link!.abandon();
-                reject(new Error(`Timed out after ${writeLimits.lockTimeoutSeconds} s waiting for a lock that another session holds.`));
+                reject(new Error(tr('Timed out after {0} s waiting for a lock that another session holds.', writeLimits.lockTimeoutSeconds)));
               }, writeLimits.lockTimeoutSeconds * 1000);
             });
             let res: Result;
@@ -647,7 +648,7 @@ export async function connectOracle(config: ConnectionConfig): Promise<DbConnect
           if (refusal) throw new Error(refusal);
           const infos = job.columns.map((name) => {
             const info = cols.find((c) => c.name === name);
-            if (!info) throw new Error(`No column named ${name}`);
+            if (!info) throw new Error(tr('No column named {0}', name));
             return info;
           });
           const sql = views.currentSql();
@@ -661,8 +662,8 @@ export async function connectOracle(config: ConnectionConfig): Promise<DbConnect
         },
         async cell(key, column): Promise<Cell> {
           const col = cols.find((c) => c.name === column);
-          if (!col) throw new Error(`No column named ${column}`);
-          if (keyCols.length === 0) throw new Error('This table has no key to find the row by');
+          if (!col) throw new Error(tr('No column named {0}', column));
+          if (keyCols.length === 0) throw new Error(tr('This table has no key to find the row by'));
           const link = await sideConnection();
           const res = await link.rows(`SELECT ${FULL_COLUMN(col)} FROM ${rel} WHERE ${oracleKeyEquals(keyNames, keyParamNames)}`, keyBinds(key));
           const value = res[0]?.[0] ?? null;

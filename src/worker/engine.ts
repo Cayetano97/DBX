@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import type { DefinitionInfo, DefinitionKind, TableDef } from '../ddl/model.ts';
 import type { Cell } from '../shared/codec.ts';
 import type { ApplyDdlResult, ApplyResult, CatalogContext, ColumnInfo, CsvExport, CsvResult, ForeignKeyInfo, FunctionInfo, KeyKind, ObjectInfo, ObjectKind, Positioning, RunSummary, SchemaInfo, TriggerInfo, ViewSpec, WriteInfo, WriteOp } from './protocol.ts';
@@ -75,10 +76,10 @@ export interface QuerySession {
 
 /** The columns of `base` that are wanted (all when none are named), in the order the table has them; one that is named and is not there is an error. */
 export function pickColumns<T extends { name: string }>(base: readonly T[], wanted: readonly string[] | undefined, table: string): T[] {
-  if (base.length === 0) throw new Error(`${table} has no columns, or does not exist.`);
+  if (base.length === 0) throw new Error(tr('{0} has no columns, or does not exist.', table));
   if (!wanted || wanted.length === 0) return [...base];
   const names = new Set(wanted);
-  for (const name of names) if (!base.some((c) => c.name === name)) throw new Error(`${table} has no column named ${name}`);
+  for (const name of names) if (!base.some((c) => c.name === name)) throw new Error(tr('{0} has no column named {1}', table, name));
   return base.filter((c) => names.has(c.name));
 }
 

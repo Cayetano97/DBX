@@ -431,6 +431,10 @@ class SettingsPage {
         stepButton('chevron-up', 'Increase', f.max !== undefined && Number.isFinite(current) && current >= f.max, true),
         stepButton('chevron-down', 'Decrease', f.min !== undefined && Number.isFinite(current) && current <= f.min, false),
       );
+      const span = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? String(Math.trunc(Math.abs(n))).length : 0);
+      const digits = Math.max(span(f.max), span(f.min), span(Number(f.value)), 1);
+      box.style.width = `calc(${digits}ch + 42px)`;
+      box.style.maxWidth = '100%';
       box.append(input, stepper);
       wrap.append(box);
       if (f.unit) wrap.append(el('span', 'st-unit', f.unit));
@@ -606,7 +610,7 @@ class SettingsPage {
     const banner = el('div', `st-banner${m.busy !== undefined || (m.enabled && m.shared.length === 0) ? ' st-warn' : ''}`);
     let text: string;
     if (!m.enabled) text = t('Off. Nothing is listening, and no token is handed out.');
-    else if (m.busy !== undefined) text = t('On, but port {0} is held by another program — most likely another window already serving it.', String(m.busy));
+    else if (m.busy !== undefined) text = t('On, but port {0} is already in use.', String(m.busy));
     else if (m.running !== undefined) text = t('Running on http://127.0.0.1:{0}, read-only, for {1} connection(s).', String(m.running), String(m.shared.length));
     else text = t('On, but not running.');
     banner.append(icon(m.enabled ? 'plug' : 'debug-disconnect'), el('span', '', text));
@@ -629,7 +633,10 @@ class SettingsPage {
     actions.append(
       btn('Choose connections to share…', 'database', () => post({ type: 'action', action: 'mcpChooseConnections' }), 'st-btn st-primary'),
       btn('Copy the command for Claude Code', 'copy', () => post({ type: 'action', action: 'mcpCopyClaude' })),
+      btn('Copy the Claude Code command for all projects', 'copy', () => post({ type: 'action', action: 'mcpCopyClaudeUser' })),
+      btn('Copy the Claude Code command for this project', 'copy', () => post({ type: 'action', action: 'mcpCopyClaudeProject' })),
       btn('Copy a .mcp.json entry', 'json', () => post({ type: 'action', action: 'mcpCopyConfig' })),
+      btn('Write the .mcp.json entry in this project', 'json', () => post({ type: 'action', action: 'mcpWriteProjectConfig' })),
       btn('Copy token', 'key', () => post({ type: 'action', action: 'mcpCopyToken' })),
       btn('New token…', 'refresh', () => post({ type: 'action', action: 'mcpRegenerateToken' }), 'st-btn st-danger'),
     );

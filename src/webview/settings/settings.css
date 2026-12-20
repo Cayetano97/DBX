@@ -298,6 +298,7 @@
   align-items: center;
   gap: 6px;
 }
+/* Fallback width only: the page sets each box to its field's own digits, so a short value is not lost in a wide empty box and a long one is not clipped. */
 .st-numbox {
   display: inline-flex;
   align-items: stretch;

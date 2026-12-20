@@ -1,3 +1,4 @@
+import { bundleTranslator, setTranslator, tr } from '../shared/translate.ts';
 // The thread that owns one SQLite connection (see sqliteHandle.ts). node:sqlite is synchronous and cannot be interrupted, and the data
 // worker serves every connection there is, so each handle runs here: a slow statement then holds up nothing but itself. Requests come
 // one at a time; rows leave in batches, a few ahead of what the other side has taken, and a request to stop is seen between rows
@@ -10,6 +11,7 @@ import type { Control, FromWorker, Param, RawValue, Request, StreamResult, Worke
 
 const port = parentPort!;
 const flag = new Int32Array((workerData as { flag: SharedArrayBuffer }).flag);
+setTranslator(bundleTranslator((workerData as { l10n?: Record<string, unknown> } | undefined)?.l10n));
 
 /** Batches that may be on their way before the next one waits for the other side to take one. */
 const AHEAD = 2;
@@ -35,7 +37,7 @@ function errorOf(err: unknown): WorkerError {
 const bind = (params: Param[]): (string | bigint | number | Uint8Array | null)[] => params.map((p) => (typeof p === 'number' && Number.isInteger(p) ? BigInt(p) : p));
 
 function connection(): DatabaseSync {
-  if (!db) throw new Error('The database is not open.');
+  if (!db) throw new Error(tr('The database is not open.'));
   return db;
 }
 
@@ -57,7 +59,7 @@ async function open(location: string, readOnly: boolean, busyMs: number): Promis
   try {
     sqlite = await import('node:sqlite');
   } catch {
-    throw new Error('This version of VS Code does not include node:sqlite (it needs VS Code 1.105 or later, which runs Node 22.13 or later).');
+    throw new Error(tr('This version of VS Code does not include node:sqlite (it needs VS Code 1.105 or later, which runs Node 22.13 or later).'));
   }
   // integers are read as BigInt (nothing past 2^53 loses a digit) and rows as arrays (no object per row)
   db = new sqlite.DatabaseSync(location, { readOnly, timeout: busyMs, enableForeignKeyConstraints: true, readBigInts: true, returnArrays: true });

@@ -172,7 +172,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
       try {
         privateKey = await readFile(ssh.privateKey.replace(/^~(?=[\\/])/, homedir()), 'utf8');
       } catch (err) {
-        throw new Error(`SSH tunnel: cannot read the private key ${ssh.privateKey} (${err instanceof Error ? err.message : String(err)}).`);
+        throw new Error(vscode.l10n.t('SSH tunnel: cannot read the private key {0} ({1}).', ssh.privateKey, err instanceof Error ? err.message : String(err)));
       }
       let passphrase = secret.passphrase;
       let typed: string | undefined;
@@ -365,7 +365,7 @@ export class ConnectionManager implements CatalogLoader, vscode.Disposable {
 
   private async open(id: string): Promise<void> {
     const profile = this.store.get(id);
-    if (!profile) throw new Error(`Unknown connection: ${id}`);
+    if (!profile) throw new Error(vscode.l10n.t('Unknown connection: {0}', id));
     this.set(id, { kind: 'connecting' });
     try {
       // The worker starts (and loads the driver) while the saved password is read: the two take about as long.
@@ -471,7 +471,7 @@ async function readTlsFiles(profile: ConnectionProfile): Promise<TlsFiles> {
     try {
       return await readFile(path.replace(/^~(?=[\/])/, homedir()), 'utf8');
     } catch (err) {
-      throw new Error(`Cannot read the ${what} ${path} (${err instanceof Error ? err.message : String(err)}).`);
+      throw new Error(vscode.l10n.t('Cannot read the {0} {1} ({2}).', what, path, err instanceof Error ? err.message : String(err)));
     }
   };
   const [ca, cert, key] = await Promise.all([read(profile.sslCa, vscode.l10n.t('CA certificate')), read(profile.sslCert, vscode.l10n.t('client certificate')), read(profile.sslKey, vscode.l10n.t('client key'))]);

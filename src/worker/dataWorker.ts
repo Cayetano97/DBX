@@ -1,4 +1,5 @@
-import { parentPort } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
+import { bundleTranslator, setBundle, setTranslator, tr } from '../shared/translate.ts';
 import type { DbConnection, QuerySession, TableSession } from './engine.ts';
 import { encodeRowsNode } from './encode.ts';
 import { classifyError } from './errors.ts';
@@ -6,6 +7,9 @@ import type { CallName, Calls, EngineKind, WorkerEvent, WorkerRequest, WorkerRes
 import { dataWorkerFile } from './exportThreads.ts';
 import { QueryRecorder } from './results.ts';
 
+const l10n = (workerData as { l10n?: Record<string, unknown> } | undefined)?.l10n;
+setTranslator(bundleTranslator(l10n));
+setBundle(l10n);
 const port = parentPort!;
 const connections = new Map<string, DbConnection>();
 const sessions = new Map<number, { conn: string; session: TableSession }>();
@@ -24,19 +28,19 @@ let nextQuery = 1;
 
 function connection(conn: string): DbConnection {
   const found = connections.get(conn);
-  if (!found) throw new Error(`Not connected: ${conn}`);
+  if (!found) throw new Error(tr('Not connected: {0}', conn));
   return found;
 }
 
 function session(id: number): TableSession {
   const found = sessions.get(id);
-  if (!found) throw new Error(`Unknown session ${id}`);
+  if (!found) throw new Error(tr('Unknown session {0}', id));
   return found.session;
 }
 
 function query(id: number): { conn: string; session: QuerySession; recorder?: QueryRecorder } {
   const found = queries.get(id);
-  if (!found) throw new Error(`Unknown query ${id}`);
+  if (!found) throw new Error(tr('Unknown query {0}', id));
   return found;
 }
 
@@ -217,17 +221,17 @@ const handlers: Handlers = {
   },
   async queryWindow({ query: id, set, start, count, viewed }) {
     const { recorder } = query(id);
-    if (!recorder) throw new Error('This query has not run yet');
+    if (!recorder) throw new Error(tr('This query has not run yet'));
     return { start, buffer: recorder.window(set, start, count, viewed) };
   },
   async queryCell({ query: id, set, row, col, viewed }) {
     const { recorder } = query(id);
-    if (!recorder) throw new Error('This query has not run yet');
+    if (!recorder) throw new Error(tr('This query has not run yet'));
     return { value: recorder.cell(set, row, col, viewed) };
   },
   async queryView({ query: id, set, sort, find }) {
     const { recorder } = query(id);
-    if (!recorder) throw new Error('This query has not run yet');
+    if (!recorder) throw new Error(tr('This query has not run yet'));
     return { rows: recorder.setView(set, { sort, find }) };
   },
   async queryExec({ query: id, units }) {
@@ -243,7 +247,7 @@ const handlers: Handlers = {
   },
   async queryRows({ query: id, set, start, count, viewed }) {
     const { recorder } = query(id);
-    if (!recorder) throw new Error('This query has not run yet');
+    if (!recorder) throw new Error(tr('This query has not run yet'));
     return { rows: recorder.rowRange(set, start, count, viewed) };
   },
   async closeQuery({ query: id }) {

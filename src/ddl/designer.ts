@@ -75,7 +75,7 @@ export class DesignerSession implements vscode.Disposable {
   }
 
   private title(): string {
-    return this.original ? `${this.original.name} (design)` : `New table in ${this.schema}`;
+    return this.original ? vscode.l10n.t('{0} (design)', this.original.name) : vscode.l10n.t('New table in {0}', this.schema);
   }
 
   /** Whether there is something to apply. */
@@ -101,7 +101,7 @@ export class DesignerSession implements vscode.Disposable {
       model: this.current,
       types: SUGGESTED_TYPES[this.dialect],
       tables: objects.filter((o) => o.kind === 'table').map((o) => `${this.schema}.${o.name}`),
-      ...(profile?.readOnly ? { readOnly: 'This connection is read only: the table can be designed, but not changed.' } : {}),
+      ...(profile?.readOnly ? { readOnly: vscode.l10n.t('This connection is read only: the table can be designed, but not changed.') } : {}),
       ...(tagOf(profile) ? { tag: tagOf(profile) } : {}),
     };
   }
@@ -141,7 +141,7 @@ export class DesignerSession implements vscode.Disposable {
         }
       }
     } catch (err) {
-      this.deps.log.warn(`The table designer could not handle ${m.type}: ${message(err)}`);
+      this.deps.log.warn(vscode.l10n.t('The table designer could not handle {0}: {1}', m.type, message(err)));
       this.post({ type: 'error', message: message(err) });
     }
   }
@@ -152,12 +152,12 @@ export class DesignerSession implements vscode.Disposable {
     this.replan();
     if (this.plan.problems.length > 0 || this.plan.steps.length === 0) return false;
     if (this.deps.store.get(this.conn)?.readOnly) {
-      this.post({ type: 'error', message: 'This connection is read only.' });
+      this.post({ type: 'error', message: vscode.l10n.t('This connection is read only.') });
       return false;
     }
     const risky = this.plan.steps.filter((s) => s.risky).map((s) => `• ${s.risky}`);
-    if (risky.length > 0 && !(await this.deps.confirm(`Apply the changes to ${this.current.name}?`, risky.join('\n')))) return false;
-    if (!(await confirmWrite(this.deps.store.get(this.conn), `Apply the changes to ${this.current.name}`, this.plan.steps.map((s) => s.sql).join('\n')))) return false;
+    if (risky.length > 0 && !(await this.deps.confirm(vscode.l10n.t('Apply the changes to {0}?', this.current.name), risky.join('\n')))) return false;
+    if (!(await confirmWrite(this.deps.store.get(this.conn), vscode.l10n.t('Apply the changes to {0}', this.current.name), this.plan.steps.map((s) => s.sql).join('\n')))) return false;
     this.busy = true;
     this.failure = undefined;
     this.post({ type: 'busy', busy: true });
@@ -183,7 +183,7 @@ export class DesignerSession implements vscode.Disposable {
 
   /** The page asked to read the table again: what was edited is thrown away (after asking, when there is something to lose). */
   async refresh(): Promise<void> {
-    if (this.plan.steps.length > 0 && !(await this.deps.confirm('Discard your changes?', 'The table is read again from the database.'))) return;
+    if (this.plan.steps.length > 0 && !(await this.deps.confirm(vscode.l10n.t('Discard your changes?'), vscode.l10n.t('The table is read again from the database.')))) return;
     if (this.original) await this.load(this.original.name, 'init');
     else {
       this.current = newTable(this.schema, this.dialect, (await this.deps.metadata.objects(this.conn, this.schema).catch(() => [])).map((o) => o.name));
@@ -270,7 +270,7 @@ export class Designers implements vscode.Disposable {
 
   private show(key: string, conn: string, dialect: Dialect, original: TableDef | undefined, current: TableDef): DesignerSession {
     const root = vscode.Uri.joinPath(this.deps.extensionUri, 'dist', 'webview');
-    const panel = vscode.window.createWebviewPanel(DESIGNER_VIEW_TYPE, original ? `${original.name} (design)` : `New table in ${current.schema}`, vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel(DESIGNER_VIEW_TYPE, original ? vscode.l10n.t('{0} (design)', original.name) : vscode.l10n.t('New table in {0}', current.schema), vscode.ViewColumn.Active, {
       enableScripts: true,
       localResourceRoots: [root],
       retainContextWhenHidden: false,

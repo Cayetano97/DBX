@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Ad-hoc SQL on SQLite: a handle of its own (so a transaction, a temporary table or a PRAGMA lasts until the session closes), one
 // statement at a time, rows read in batches so the first of them show at once and a limit can stop the query, and Cancel that stops
 // the reading (see sqliteHandle.ts for what it cannot do).
@@ -17,7 +18,8 @@ export function toSqliteQueryError(err: unknown): QueryError {
   return { message: e instanceof Error ? e.message : String(err), code: e.errcode !== undefined ? String(e.errcode) : e.code };
 }
 
-const RESET_NOTICE = 'The connection was opened again because a statement had to be abandoned: temporary tables, PRAGMA settings and an open transaction of this editor are gone.';
+const resetNotice = (): string =>
+  tr('The connection was opened again because a statement had to be abandoned: temporary tables, PRAGMA settings and an open transaction of this editor are gone.');
 
 export async function openSqliteQuery(deps: SqliteQueryDeps): Promise<QuerySession> {
   const handle = await deps.open();
@@ -72,7 +74,7 @@ export async function openSqliteQuery(deps: SqliteQueryDeps): Promise<QuerySessi
 
   return {
     async run(units, rec): Promise<RunSummary> {
-      if (running) throw new Error('A query is already running in this editor.');
+      if (running) throw new Error(tr('A query is already running in this editor.'));
       running = true;
       cancelled = false;
       const started = performance.now();
@@ -83,7 +85,7 @@ export async function openSqliteQuery(deps: SqliteQueryDeps): Promise<QuerySessi
         for (let i = 0; i < units.length; i++) {
           if (cancelled) return { status: 'cancelled', ms: ms() };
           rec.beginStatement(i, units[i]);
-          if (i === 0 && reset) rec.message(RESET_NOTICE);
+          if (i === 0 && reset) rec.message(resetNotice());
           try {
             await runOne(units[i], rec);
           } catch (err) {

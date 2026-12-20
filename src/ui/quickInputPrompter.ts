@@ -7,14 +7,15 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
 
   text(
     info: StepInfo,
-    options: { prompt: string; value: string; placeholder?: string; password?: boolean; validate?: (value: string) => string | undefined },
+    options: { prompt: string; note?: string; value: string; placeholder?: string; password?: boolean; validate?: (value: string) => string | undefined },
   ): Promise<StepResult<string>> {
     return new Promise((resolve) => {
       const input = vscode.window.createInputBox();
-      input.title = vscode.l10n.t(info.title);
+      input.title = info.title.split(' · ').map((part) => vscode.l10n.t(part)).join(' · ');
       input.step = info.step;
       input.totalSteps = info.totalSteps;
-      input.prompt = vscode.l10n.t(options.prompt);
+      const prompt = vscode.l10n.t(options.prompt);
+      input.prompt = options.note === undefined ? prompt : `${prompt} (${vscode.l10n.t(options.note)})`;
       input.value = options.value;
       input.placeholder = options.placeholder === undefined ? undefined : vscode.l10n.t(options.placeholder);
       input.password = options.password ?? false;
@@ -41,7 +42,7 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
   pick<T extends string>(info: StepInfo, options: { placeholder: string; items: PickItem<T>[]; active?: T }): Promise<StepResult<T>> {
     return new Promise((resolve) => {
       const input = vscode.window.createQuickPick<vscode.QuickPickItem & { value: T }>();
-      input.title = vscode.l10n.t(info.title);
+      input.title = info.title.split(' · ').map((part) => vscode.l10n.t(part)).join(' · ');
       input.step = info.step;
       input.totalSteps = info.totalSteps;
       input.placeholder = vscode.l10n.t(options.placeholder);

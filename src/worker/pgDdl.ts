@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What PostgreSQL's catalogs say about a table, a view, a routine or a trigger, put into the shapes the scripts and the table
 // designer use (src/ddl/model.ts). The queries take what they need from the catalogs themselves (`pg_get_expr`,
 // `pg_get_constraintdef`, `pg_get_indexdef`, ...): PostgreSQL has no `pg_get_tabledef`, so the table is put together here.
@@ -93,9 +94,9 @@ export async function pgTableDefinition(run: PgRun, schema: string, object: stri
   if (persistence === 'u') table.unlogged = true;
   if (partitionBy) table.partitionBy = partitionBy;
   if (comment) table.comment = comment;
-  if (options) table.notes.push(`Storage options (${options}) are not included.`);
-  if (parents) table.notes.push(`It inherits from ${parents}; that is not included.`);
-  if (flag(tablespace ?? null)) table.notes.push('Its tablespace is not included.');
+  if (options) table.notes.push(tr('Storage options ({0}) are not included.', options));
+  if (parents) table.notes.push(tr('It inherits from {0}; that is not included.', parents));
+  if (flag(tablespace ?? null)) table.notes.push(tr('Its tablespace is not included.'));
 
   const names = new Map<number, string>();
   for (const r of columns) {
@@ -172,7 +173,7 @@ export async function pgTableDefinition(run: PgRun, schema: string, object: stri
     const rebuilt = `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${name} ON ${schema}.${object} USING ${method} (${key})${index.include.length > 0 ? ` INCLUDE (${index.include.join(', ')})` : ''}${index.where ? ` WHERE ${index.where}` : ''}`;
     if (!known || !flag(valid) || plain(rebuilt) !== plain(definition)) {
       table.indexes.push({ name, unique: flag(unique), columns: [], include: [], raw: definition });
-      if (!flag(valid)) table.notes.push(`Index ${name} is not valid (a failed CREATE INDEX CONCURRENTLY).`);
+      if (!flag(valid)) table.notes.push(tr('Index {0} is not valid (a failed CREATE INDEX CONCURRENTLY).', name));
     } else table.indexes.push(index);
   }
   return table;
@@ -186,9 +187,9 @@ export async function pgDefinition(run: PgRun, schema: string, name: string, kin
     const [text, options, populated] = rows[0] ?? [];
     return { text: text ?? null, options: options ? options.split(US) : [], populated: flag(populated ?? null) };
   }
-  if (kind === 'aggregate') return { text: null, note: 'Aggregates cannot be scripted yet.' };
+  if (kind === 'aggregate') return { text: null, note: tr('Aggregates cannot be scripted yet.') };
   const oid = id ?? (await run(`SELECT p.oid::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.proname = $2`, [schema, name])).map((r) => r[0] as string)[0];
-  if (oid === undefined) throw new Error(`There is no ${kind} named ${schema}.${name}`);
+  if (oid === undefined) throw new Error(tr('There is no {0} named {1}.{2}', kind, schema, name));
   const rows = await run(kind === 'trigger' ? 'SELECT pg_get_triggerdef($1::oid, true)' : 'SELECT pg_get_functiondef($1::oid)', [oid]);
   return { text: rows[0]?.[0] ?? null };
 }

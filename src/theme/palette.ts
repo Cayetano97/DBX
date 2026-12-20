@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Colour themes for DBX's own pages (the table viewer, the results and the table designer) and for the icons of its tree.
 //
 // A theme is a short list of roles (text, background, primary, error…) given as hex colours, with a dark and a light value
@@ -80,22 +81,22 @@ function readValue(raw: unknown, where: string, problems: string[]): ColorValue 
     const out: { dark?: string; light?: string } = {};
     for (const [key, value] of Object.entries(raw)) {
       if ((key === 'dark' || key === 'light') && typeof value === 'string') out[key] = value;
-      else problems.push(`${where}.${key}: only "dark" and "light" colours are read`);
+      else problems.push(tr('{0}.{1}: only "dark" and "light" colours are read', where, key));
     }
     if (out.dark !== undefined || out.light !== undefined) return out;
   }
-  problems.push(`${where}: expected a colour or { "dark": …, "light": … }`);
+  problems.push(tr('{0}: expected a colour or { "dark": …, "light": … }', where));
   return undefined;
 }
 
 /** Reads the JSON of a theme file. `file` is missing when something the theme cannot do without is wrong; `problems` says what was skipped. */
 export function parseThemeFile(data: unknown): { file?: ThemeFile; problems: string[] } {
   const problems: string[] = [];
-  if (!isRecord(data) || !isRecord(data.theme)) return { problems: ['expected an object with a "theme" object'] };
+  if (!isRecord(data) || !isRecord(data.theme)) return { problems: [tr('expected an object with a "theme" object')] };
   const file: ThemeFile = { defs: {}, theme: {} };
   if (typeof data.name === 'string' && data.name.trim() !== '') file.name = data.name.trim().slice(0, 60);
   if (data.defs !== undefined) {
-    if (!isRecord(data.defs)) problems.push('defs: expected an object');
+    if (!isRecord(data.defs)) problems.push(tr('defs: expected an object'));
     else {
       for (const [key, raw] of Object.entries(data.defs)) {
         const value = readValue(raw, `defs.${key}`, problems);
@@ -105,14 +106,14 @@ export function parseThemeFile(data: unknown): { file?: ThemeFile; problems: str
   }
   for (const [key, raw] of Object.entries(data.theme)) {
     if (!isToken(key)) {
-      problems.push(`theme.${key}: not a colour DBX uses (ignored)`);
+      problems.push(tr('theme.{0}: not a colour DBX uses (ignored)', key));
       continue;
     }
     const value = readValue(raw, `theme.${key}`, problems);
     if (value !== undefined) file.theme[key] = value;
   }
   const missing = REQUIRED.filter((token) => file.theme[token] === undefined);
-  if (missing.length > 0) return { problems: [...problems, `theme: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required`] };
+  if (missing.length > 0) return { problems: [...problems, tr('theme: {0} {1} required', missing.join(', '), missing.length === 1 ? tr('is') : tr('are'))] };
   return { file, problems };
 }
 
@@ -156,11 +157,11 @@ export function resolveTheme(file: ThemeFile, requested: Mode): { palette: Palet
     if (value === undefined) continue;
     const raw = pick(value, mode);
     const color = raw === undefined ? undefined : lookup(raw, mode, file.defs);
-    if (color === undefined) notes.push(`${token}: "${raw ?? ''}" is not a colour or a name in defs (ignored)`);
+    if (color === undefined) notes.push(tr('{0}: "{1}" is not a colour or a name in defs (ignored)', token, raw ?? ''));
     else given[token] = color;
   }
   const missing = REQUIRED.filter((token) => given[token] === undefined);
-  if (missing.length > 0) throw new Error(`The theme has no usable ${missing.join(', ')} for ${mode}`);
+  if (missing.length > 0) throw new Error(tr('The theme has no usable {0} for {1}', missing.join(', '), mode));
 
   const background = given.background!;
   const extreme = mode === 'dark' ? '#ffffff' : '#000000';

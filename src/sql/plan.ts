@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Query plans: what to ask each engine for, and how its answer becomes one tree that a page can draw. PostgreSQL answers with JSON, SQL Server
 // with XML (the "showplan"), MySQL with a text tree or a table, SQLite with a table of lines that point at their parent and Oracle with the rows of
 // its plan table. Every answer is read into the same PlanNode. Pure: no VS Code, no drivers.
@@ -209,7 +210,7 @@ function parsePg(rows: Rows): Plan {
   const raw = rows[0]?.[0] ?? '';
   const parsed = JSON.parse(raw) as Json[];
   const top = parsed[0];
-  if (!top || typeof top['Plan'] !== 'object') throw new Error('PostgreSQL did not answer with a plan.');
+  if (!top || typeof top['Plan'] !== 'object') throw new Error(tr('PostgreSQL did not answer with a plan.'));
   const analyzed = top['Execution Time'] !== undefined;
   const root = pgNode(top['Plan'] as Json, analyzed);
   selfCosts(root);
@@ -299,7 +300,7 @@ function parseMssql(rows: Rows): Plan {
     return out;
   };
   const top = find(doc, 'RelOp')[0];
-  if (!top) throw new Error('SQL Server did not answer with a plan.');
+  if (!top) throw new Error(tr('SQL Server did not answer with a plan.'));
   const analyzed = find(doc, 'RunTimeInformation').length > 0;
   const root = mssqlNode(top, analyzed);
   selfCosts(root);
@@ -401,10 +402,10 @@ function parseMysqlTable(columns: string[], rows: Rows): Plan {
       if (t !== undefined) n.ms = t;
     }
     if (/Using filesort|Using temporary/.test(cell(row, at.extra) ?? '')) n.warnings.push(`Uses ${/filesort/.test(cell(row, at.extra) ?? '') ? 'a sort on disk or in memory' : 'a temporary table'}.`);
-    if (cell(row, at.access) === 'ALL') n.warnings.push('Reads the whole table.');
+    if (cell(row, at.access) === 'ALL') n.warnings.push(tr('Reads the whole table.'));
     root.children.push(n);
   }
-  if (root.children.length === 0) throw new Error('The server did not answer with a plan.');
+  if (root.children.length === 0) throw new Error(tr('The server did not answer with a plan.'));
   const analyzed = at.r >= 0;
   if (analyzed) selfTimes(root);
   const raw = [columns.join('\t'), ...rows.map((r) => r.map((c) => c ?? 'NULL').join('\t'))].join('\n');
@@ -425,12 +426,12 @@ function parseSqlite(rows: Rows): Plan {
     const n = scan ? node(scan[1].toUpperCase(), { target: scan[2] }) : node(using ? using[1] : text);
     if (scan && scan[3].trim()) n.detail.push(scan[3].trim());
     if (using) n.detail.push(`Using ${using[2]}`);
-    if (scan?.[1].toUpperCase() === 'SCAN' && !/USING/i.test(text)) n.warnings.push('Reads the whole table.');
+    if (scan?.[1].toUpperCase() === 'SCAN' && !/USING/i.test(text)) n.warnings.push(tr('Reads the whole table.'));
     if (/TEMP B-TREE/i.test(text)) n.warnings.push('Builds a temporary index or sort.');
     byId.set(id, n);
     (byId.get(parent) ?? root).children.push(n);
   }
-  if (root.children.length === 0) throw new Error('SQLite did not answer with a plan.');
+  if (root.children.length === 0) throw new Error(tr('SQLite did not answer with a plan.'));
   return finish('sqlite', 'sqlite', false, root, rows.map((r) => `${r[0]}\t${r[1]}\t${r[3] ?? ''}`).join('\n'));
 }
 
@@ -444,12 +445,12 @@ function parseOracle(rows: Rows): Plan {
     const parent = row[1] === null ? undefined : Number(row[1]);
     const n = node([row[2], row[3]].filter(Boolean).join(' ') || 'Operation', { target: row[4] ?? undefined, cost: num(row[5]), rows: num(row[6]) });
     if (num(row[7]) !== undefined) n.detail.push(`Bytes: ${num(row[7])!.toLocaleString('en')}`);
-    if (/FULL/.test(row[3] ?? '') && /TABLE ACCESS/.test(row[2] ?? '')) n.warnings.push('Reads the whole table.');
+    if (/FULL/.test(row[3] ?? '') && /TABLE ACCESS/.test(row[2] ?? '')) n.warnings.push(tr('Reads the whole table.'));
     byId.set(id, n);
     if (parent === undefined || !byId.has(parent)) root ??= n;
     else byId.get(parent)!.children.push(n);
   }
-  if (!root) throw new Error('Oracle did not answer with a plan.');
+  if (!root) throw new Error(tr('Oracle did not answer with a plan.'));
   selfCosts(root);
   return finish('oracle', 'oracle', false, root, rows.map((r) => r.map((c) => c ?? '').join('\t')).join('\n'));
 }

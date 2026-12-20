@@ -1,3 +1,4 @@
+import { tr } from './translate.ts';
 // What a view of a table is made of beyond the table: how it is sorted and which rows it keeps. Pure (the page, the host, the
 // worker and the tests all use it): what may be sorted by, whether a filter is one condition and nothing else, and the SQL
 // for each.
@@ -42,19 +43,19 @@ export const isSortable = (engine: Dialect, type: string): boolean => !UNSORTABL
  * condition says about the table is for the server to judge.
  */
 export function checkFilter(text: string, dialect: Dialect): string | undefined {
-  if (text.length > MAX_FILTER_CHARS) return `A filter is a condition: this one is more than ${MAX_FILTER_CHARS.toLocaleString('en')} characters.`;
+  if (text.length > MAX_FILTER_CHARS) return tr('A filter is a condition: this one is more than {0} characters.', MAX_FILTER_CHARS.toLocaleString('en'));
   let depth = 0;
   for (const token of tokenize(text, dialect)) {
     // MySQL and MariaDB run what is inside `/*! … */` and `/*M! … */`: it is code that only looks like a comment, and what is in
     // it (a parenthesis that closes the condition, say) would not be seen here.
-    if (token.kind === 'comment' && dialect === 'mysql' && /^\/\*M?!/i.test(text.slice(token.start, token.start + 4))) return 'A filter cannot contain an executable comment ("/*! … */").';
+    if (token.kind === 'comment' && dialect === 'mysql' && /^\/\*M?!/i.test(text.slice(token.start, token.start + 4))) return tr('A filter cannot contain an executable comment ("/*! … */").');
     if (token.kind !== 'punct') continue;
     const ch = text[token.start];
-    if (ch === ';') return 'A filter is one condition: it cannot contain ";".';
+    if (ch === ';') return tr('A filter is one condition: it cannot contain ";".');
     if (ch === '(') depth++;
-    else if (ch === ')' && --depth < 0) return 'There is a ")" with no "(" before it.';
+    else if (ch === ')' && --depth < 0) return tr('There is a ")" with no "(" before it.');
   }
-  return depth > 0 ? 'A "(" is never closed.' : undefined;
+  return depth > 0 ? tr('A "(" is never closed.') : undefined;
 }
 
 /** `WHERE (condition)` for a filter, or nothing: the condition goes on a line of its own so that a `--` comment cannot swallow the closing parenthesis. */
@@ -73,14 +74,14 @@ export function orderBySql(engine: Dialect, sort: readonly SortKey[], tieBreaker
 
 /** Why a sort cannot be applied to these columns, or undefined when it can. */
 export function checkSort(engine: Dialect, sort: readonly SortKey[], columns: readonly ColumnInfo[]): string | undefined {
-  if (sort.length > MAX_SORT_COLUMNS) return `Rows can be sorted by up to ${MAX_SORT_COLUMNS} columns.`;
+  if (sort.length > MAX_SORT_COLUMNS) return tr('Rows can be sorted by up to {0} columns.', MAX_SORT_COLUMNS);
   const seen = new Set<string>();
   for (const { column } of sort) {
     const info = columns.find((c) => c.name === column);
-    if (!info) return `There is no column "${column}".`;
-    if (seen.has(column)) return `"${column}" is in the sort twice.`;
+    if (!info) return tr('There is no column "{0}".', column);
+    if (seen.has(column)) return tr('"{0}" is in the sort twice.', column);
     seen.add(column);
-    if (!isSortable(engine, info.type)) return `"${column}" is ${info.type}, which cannot be sorted.`;
+    if (!isSortable(engine, info.type)) return tr('"{0}" is {1}, which cannot be sorted.', column, info.type);
   }
   return undefined;
 }

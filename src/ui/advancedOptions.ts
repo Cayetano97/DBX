@@ -212,7 +212,7 @@ async function askLimits(p: Prompter, info: StepInfo, a: Advanced): Promise<Step
   ] as const;
   const limits: ConnectionLimits = {};
   for (const [index, [key, prompt]] of fields.entries()) {
-    const answer = await p.text(sub(info, 'Limits', index + 1, fields.length), { prompt: `${prompt} (empty uses the setting)`, value: a.limits?.[key] === undefined ? '' : String(a.limits[key]), validate: positiveOrEmpty });
+    const answer = await p.text(sub(info, 'Limits', index + 1, fields.length), { prompt, note: 'empty uses the setting', value: a.limits?.[key] === undefined ? '' : String(a.limits[key]), validate: positiveOrEmpty });
     if (!('value' in answer)) return answer;
     if (answer.value.trim() !== '') limits[key] = Number(answer.value.trim());
   }

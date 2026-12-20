@@ -34,7 +34,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     if (direct) return direct;
     const profiles = store.list();
     if (profiles.length === 0) return void showInfo('There are no connections yet.');
-    const pick = await showPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: 'Connection to draw' });
+    const pick = await showPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: vscode.l10n.t('Connection to draw') });
     return pick?.profile;
   }
 
@@ -44,8 +44,8 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
     if (schemas.length === 1) return schemas[0];
     const preferred = profile.engine === 'sqlite' ? 'main' : undefined;
     const pick = await showPick(
-      schemas.map((s) => ({ label: s, description: s === preferred ? 'the database' : undefined })),
-      { placeHolder: 'Schema to draw' },
+      schemas.map((s) => ({ label: s, description: s === preferred ? vscode.l10n.t('the database') : undefined })),
+      { placeHolder: vscode.l10n.t('Schema to draw') },
     );
     return pick?.label;
   }
@@ -69,14 +69,14 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
       if (tables.length > MANY) {
         const choice = await showPick(
           [
-            { label: `The ${MANY} most connected tables`, description: `of ${tables.length}`, value: 'top' as const },
+            { label: vscode.l10n.t('The {0} most connected tables', MANY), description: vscode.l10n.t('of {0}', tables.length), value: 'top' as const },
             { label: 'Choose the tables…', description: 'and see how they are tied', value: 'choose' as const },
           ],
-          { placeHolder: `${schema} has ${tables.length} tables: a picture of all of them would not be readable` },
+          { placeHolder: vscode.l10n.t('{0} has {1} tables: a picture of all of them would not be readable', schema, tables.length) },
         );
         if (!choice) return;
         if (choice.value === 'choose') {
-          const picked = await showPick(tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : `~${t.estimatedRows.toLocaleString('en')} rows` })), { canPickMany: true, placeHolder: 'Tables to draw (their relations among themselves are drawn)', matchOnDescription: true });
+          const picked = await showPick(tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : vscode.l10n.t('~{0} rows', t.estimatedRows.toLocaleString('en')) })), { canPickMany: true, placeHolder: vscode.l10n.t('Tables to draw (their relations among themselves are drawn)'), matchOnDescription: true });
           if (!picked || picked.length === 0) return;
           options = { only: picked.map((p) => p.label) };
         } else options = { limit: MANY };
@@ -87,7 +87,7 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
 
   async function read(profile: ConnectionProfile, schema: string, options: LoadOptions, focus?: string): Promise<ErInit | undefined> {
     try {
-      return await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Reading the tables of ${schema}…`, cancellable: true }, async (progress, token) => {
+      return await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Reading the tables of {0}…', schema), cancellable: true }, async (progress, token) => {
         let last = 0;
         const loaded = await loadErModel(metadata, profile.engine, profile.id, schema, {
           ...options,
@@ -143,10 +143,10 @@ export function registerEr(deps: ErDeps): vscode.Disposable[] {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
           break;
         case 'saveSvg': {
-          const target = await vscode.window.showSaveDialog({ title: 'Save the diagram', defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME ?? '.', `${schema}-er.svg`)), filters: { 'SVG image': ['svg'] } });
+          const target = await vscode.window.showSaveDialog({ title: vscode.l10n.t('Save the diagram'), defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME ?? '.', `${schema}-er.svg`)), filters: { [vscode.l10n.t('SVG image')]: ['svg'] } });
           if (target) {
             await vscode.workspace.fs.writeFile(target, Buffer.from(m.svg, 'utf8'));
             const answer = await showInfo(vscode.l10n.t('Saved {0}.', path.basename(target.fsPath)), 'Open');

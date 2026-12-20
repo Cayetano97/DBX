@@ -62,6 +62,12 @@
         }
       ]
     },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "dbx.mcp",
+        "label": "%mcp.server.label%"
+      }
+    ],
     "views": {
       "dbx-results": [
         {
@@ -449,6 +455,21 @@
         "category": "DBX"
       },
       {
+        "command": "dbx.mcp.copyClaudeUserCommand",
+        "title": "%command.dbx.mcp.copyClaudeUserCommand.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.mcp.copyClaudeProjectCommand",
+        "title": "%command.dbx.mcp.copyClaudeProjectCommand.title%",
+        "category": "DBX"
+      },
+      {
+        "command": "dbx.mcp.writeProjectConfig",
+        "title": "%command.dbx.mcp.writeProjectConfig.title%",
+        "category": "DBX"
+      },
+      {
         "command": "dbx.mcp.copyConfig",
         "title": "%command.dbx.mcp.copyConfig.title%",
         "category": "DBX"
@@ -783,6 +804,18 @@
         },
         {
           "command": "dbx.mcp.copyClaudeCommand",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.copyClaudeUserCommand",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.copyClaudeProjectCommand",
+          "when": "config.dbx.mcp.enabled"
+        },
+        {
+          "command": "dbx.mcp.writeProjectConfig",
           "when": "config.dbx.mcp.enabled"
         },
         {

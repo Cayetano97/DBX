@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Ad-hoc SQL on Oracle: a connection of its own, one statement at a time, rows read from a result set in batches (the first of them show
 // at once and a limit can stop the statement), messages worded as SQL*Plus words them, DBMS_OUTPUT and implicit results shown, the errors of
 // a stored program that does not compile, and Cancel as a break that the server answers with ORA-01013.
@@ -102,7 +103,7 @@ export async function openOracleQuery(deps: OracleQueryDeps): Promise<QuerySessi
     if (info.plsql) await drainOutput(rec);
     const warnings = result.warning ? await compileErrors(text) : [];
     if (warnings.length > 0) {
-      const failure = Object.assign(new Error(`Created with compilation errors:\n${warnings.join('\n')}`), { code: 'PLS-00000' });
+      const failure = Object.assign(new Error(tr('Created with compilation errors:') + '\n' + warnings.join('\n')), { code: 'PLS-00000' });
       throw failure;
     }
     const message = info.message(affected);
@@ -115,7 +116,7 @@ export async function openOracleQuery(deps: OracleQueryDeps): Promise<QuerySessi
       autoCommit = on;
     },
     async run(units, rec): Promise<RunSummary> {
-      if (running) throw new Error('A query is already running in this editor.');
+      if (running) throw new Error(tr('A query is already running in this editor.'));
       running = true;
       cancelled = false;
       const started = performance.now();
@@ -130,7 +131,7 @@ export async function openOracleQuery(deps: OracleQueryDeps): Promise<QuerySessi
           if (cancelled) return { status: 'cancelled', ms: ms() };
           rec.beginStatement(i, units[i]);
           try {
-            const gone = new Promise<never>((_, reject) => (giveUp = () => reject(Object.assign(new Error('ORA-01013: user requested cancel of current operation'), { errorNum: 1013 }))));
+            const gone = new Promise<never>((_, reject) => (giveUp = () => reject(Object.assign(new Error(tr('ORA-01013: user requested cancel of current operation')), { errorNum: 1013 }))));
             gone.catch(() => undefined);
             await Promise.race([runOne(units[i], rec), gone]);
           } catch (err) {

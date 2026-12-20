@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Ad-hoc SQL on SQL Server: a connection of its own, one batch at a time (a batch is the scope of its variables), rows
 // streamed as tedious parses them, a limit that stops the query, and Cancel as an attention signal.
 import type { Cell } from '../shared/codec.ts';
@@ -94,7 +95,7 @@ export async function openMssqlQuery(deps: MssqlQueryDeps): Promise<QuerySession
 
   return {
     async run(units, rec): Promise<RunSummary> {
-      if (running) throw new Error('A query is already running in this editor.');
+      if (running) throw new Error(tr('A query is already running in this editor.'));
       running = true;
       cancelled = false;
       recorder = rec;

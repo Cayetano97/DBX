@@ -94,12 +94,25 @@ Run VS Code with a language pack installed and switch with **Configure Display
 Language**, or start it with `code --locale=de` (the language pack must be
 installed). `vscode.env.language` is what the pages get as their `lang`.
 
+
+The data worker is a thread of its own and cannot call `vscode.l10n.t`: the extension hands it the display-language
+bundle when it starts the thread, and `src/shared/translate.ts` (`tr`) reads it there (`bundleTranslator`). The
+worker passes the same bundle on to the threads it starts (the SQLite worker and the export worker threads), so
+their messages are translated too; `test/i18n.test.ts` checks that `WorkerClient` hands the bundle over.
+
 ## Known gaps
 
-The manifest is fully translated (124 strings) and the runtime bundle covers
-the toolbar, context-menu and status strings of the pages, the message boxes
-(with their buttons and details), the quick picks and the connection wizard
-(973 strings). What is left are deep strings and messages built with values
-(`Could not connect to ${name}`): they are still English and fall back to it.
-They are translated the same way: write them as `vscode.l10n.t('Could not
-connect to {0}', name)`, add the key to the bundles.
+The manifest strings, the runtime bundle keys and the pages' literal text are covered by
+`test/i18n.test.ts`: every literal the code hands to `t()`, `vscode.l10n.t()`, the message
+boxes, the toolbar helpers or the pick/input labels must exist in the English bundle, every
+English key must be used by the source, and a page may not set visible text without `t()`.
+The same suite also scans the worker's own errors and notes, the texts handed to list
+builders (plans, notes, problems, risks, errors), messages thrown with `new Error` and the
+positional arguments of confirmations and message boxes, so a raw template in those places
+fails the test.
+
+What is still outside that net: text that is not UI at all (MCP tool descriptions and
+instructions sent to the AI client, log lines, HTTP/JSON-RPC error messages, SQL keywords
+and engine or encoding names) and strings composed dynamically from parts that never pass
+through `vscode.l10n.t()`. Anything composed with values can still be translated: write it
+as `vscode.l10n.t('... {0} ...', value)` and add the key to the bundles.

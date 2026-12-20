@@ -49,7 +49,7 @@ export async function run(): Promise<void> {
     const raw = await rawPg({ engine: 'pg', host: '127.0.0.1', port: 55432, user: 'dbx', password: env.DBX_PG_PASSWORD, database: 'dbx' });
 
     const commands = await vscode.commands.getCommands(true);
-    for (const id of ['dbx.mcp.menu', 'dbx.mcp.copyToken', 'dbx.mcp.chooseConnections', 'dbx.sql.explain', 'dbx.sql.explainAnalyze', 'dbx.sql.exportResult', 'dbx.sql.commit', 'dbx.sql.rollback', 'dbx.sql.transaction', 'dbx.queries.save', 'dbx.connection.addFromUrl', 'dbx.import.open', 'dbx.er.open']) {
+    for (const id of ['dbx.mcp.menu', 'dbx.mcp.copyToken', 'dbx.mcp.chooseConnections', 'dbx.mcp.copyClaudeUserCommand', 'dbx.mcp.copyClaudeProjectCommand', 'dbx.mcp.writeProjectConfig', 'dbx.sql.explain', 'dbx.sql.explainAnalyze', 'dbx.sql.exportResult', 'dbx.sql.commit', 'dbx.sql.rollback', 'dbx.sql.transaction', 'dbx.queries.save', 'dbx.connection.addFromUrl', 'dbx.import.open', 'dbx.er.open']) {
       check(`command registered: ${id}`, commands.includes(id));
     }
 
@@ -62,6 +62,13 @@ export async function run(): Promise<void> {
     await until('the MCP server to start', () => api.mcp.running() === PORT);
     const token = await api.mcp.token();
     check('the token is long and random', token.length >= 40 && token === (await api.mcp.token()), token.length);
+
+    await vscode.commands.executeCommand('dbx.mcp.writeProjectConfig');
+    const projectFile = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, '.mcp.json');
+    const projectText = new TextDecoder().decode(await vscode.workspace.fs.readFile(projectFile));
+    const projectJson = JSON.parse(projectText) as { mcpServers: { dbx: { url: string; headers: { Authorization: string } } } };
+    check('writing the project config leaves a .mcp.json with this port and no token in it', projectJson.mcpServers.dbx.url === `http://127.0.0.1:${PORT}/mcp` && projectJson.mcpServers.dbx.headers.Authorization === 'Bearer ${DBX_MCP_TOKEN}' && !projectText.includes(token), projectJson);
+    await vscode.workspace.fs.delete(projectFile);
 
     check('without the token the door is closed', (await post(undefined, { jsonrpc: '2.0', id: 1, method: 'ping' })).status === 401);
     check('with the wrong token it is closed too', (await post('nope', { jsonrpc: '2.0', id: 1, method: 'ping' })).status === 401);

@@ -85,7 +85,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(redis.test(candidate, secret, via), token));
+        const version = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(redis.test(candidate, secret, via), token));
         if (version === CANCELLED) return 'cancelled';
         deps.log.info(`Test of ${candidate.name}: Redis ${version}`);
         break;
@@ -207,7 +207,7 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
       else if (choice === 'Trust Certificate and Retry') {
         const answer = await showWarning(
           vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
-          { modal: true, detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.` },
+          { modal: true, detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name) },
           'Trust Certificate',
         );
         if (answer !== 'Trust Certificate') return;
@@ -294,20 +294,20 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     })());
     if (!place) return;
     const typed = await showInput({
-      title: `Search keys in db${place.db}`,
-      prompt: 'A pattern: * any text, ? one character, [ab] one of them (a text with none of these is searched inside the key names)',
+      title: vscode.l10n.t('Search keys in db{0}', place.db),
+      prompt: vscode.l10n.t('A pattern: * any text, ? one character, [ab] one of them (a text with none of these is searched inside the key names)'),
       value: place.prefix ? prefixPattern(place.prefix) : '',
       ignoreFocusOut: true,
     });
     if (typed === undefined || typed.trim() === '') return;
     const pattern = /[*?[\]]/.test(typed) ? typed : `*${typed}*`;
     try {
-      const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Searching ${pattern}…` }, () => tree.search(place.conn, place.db, pattern));
+      const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Searching {0}…', pattern) }, () => tree.search(place.conn, place.db, pattern));
       if (found.keys.length === 0) return void showInfo(vscode.l10n.t('No key matches {0}.', pattern));
       const described = await (await redis.session(place.conn)).describe(place.db, found.keys.slice(0, 1000));
       const pick = await showPick(described.map((k) => ({ label: k.key, description: k.type })), {
-        title: `${found.keys.length}${found.complete ? '' : '+'} ${found.keys.length === 1 ? 'key' : 'keys'} match ${pattern}`,
-        placeHolder: 'Open a key',
+        title: vscode.l10n.t('{0}{1} {2} match {3}', found.keys.length, found.complete ? '' : '+', vscode.l10n.t(found.keys.length === 1 ? 'key' : 'keys'), pattern),
+        placeHolder: vscode.l10n.t('Open a key'),
         matchOnDescription: true,
       });
       if (pick) await openKey(place.conn, place.db, pick.label, false);
@@ -330,18 +330,18 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
         { label: 'zset', description: 'members with a score, ordered by it' },
         { label: 'stream', description: 'an append-only log of entries' },
       ],
-      { placeHolder: 'Type of the new key' },
+      { placeHolder: vscode.l10n.t('Type of the new key') },
     );
     if (!type) return;
     const name = await showInput({
-      title: `New ${type.label} in db${db}`,
-      prompt: `Name of the key (${profile.keyDelimiter ?? DEFAULT_KEY_DELIMITER} makes folders in the tree)`,
+      title: vscode.l10n.t('New {0} in db{1}', type.label, db),
+      prompt: vscode.l10n.t('Name of the key ({0} makes folders in the tree)', profile.keyDelimiter ?? DEFAULT_KEY_DELIMITER),
       value: place?.prefix ?? '',
       ignoreFocusOut: true,
-      validateInput: (v) => (v === '' ? 'A key needs a name' : undefined),
+      validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : undefined),
     });
     if (name === undefined || name === '') return;
-    const ask = (prompt: string, value = ''): Thenable<string | undefined> => showInput({ title: `New ${type.label}: ${name}`, prompt, value, ignoreFocusOut: true });
+    const ask = (prompt: string, value = ''): Thenable<string | undefined> => showInput({ title: vscode.l10n.t('New {0}: {1}', type.label, name), prompt, value, ignoreFocusOut: true });
     let op: Parameters<typeof applyOp>[3];
     switch (type.label) {
       case 'string': {
@@ -412,14 +412,15 @@ export function registerRedis(deps: RedisCommandDeps): { disposables: vscode.Dis
     }
     const prefix = node.kind === 'redisFolder' ? node.prefix : '';
     const pattern = prefix === '' ? '*' : prefixPattern(prefix);
-    const { count, exact } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Counting the keys…' }, () => session.count(node.db, pattern, MAX_DELETE_SCAN));
+    const { count, exact } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Counting the keys…') }, () => session.count(node.db, pattern, MAX_DELETE_SCAN));
     if (count === 0) return void showInfo('There are no keys to delete.');
-    const what = prefix === '' ? `all ${exact ? '' : 'at least '}${count.toLocaleString('en')} keys of db${node.db}` : `the ${exact ? '' : 'at least '}${count.toLocaleString('en')} keys that start with "${prefix}"`;
-    if (!(await allowWrite(profile, `Delete ${what}`, 'It cannot be undone.', true))) return;
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Deleting ${what}…`, cancellable: true }, async (progress, token) => {
+    const counted = exact ? count.toLocaleString('en') : vscode.l10n.t('at least {0}', count.toLocaleString('en'));
+    const what = prefix === '' ? vscode.l10n.t('all {0} keys of db{1}', counted, node.db) : vscode.l10n.t('the {0} keys that start with "{1}"', counted, prefix);
+    if (!(await allowWrite(profile, vscode.l10n.t('Delete {0}', what), 'It cannot be undone.', true))) return;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Deleting {0}…', what), cancellable: true }, async (progress, token) => {
       let last = 0;
       const result = await session.deletePattern(node.db, pattern, () => token.isCancellationRequested, (deleted) => {
-        progress.report({ increment: ((deleted - last) / Math.max(1, count)) * 100, message: `${deleted.toLocaleString('en')} deleted` });
+        progress.report({ increment: ((deleted - last) / Math.max(1, count)) * 100, message: vscode.l10n.t('{0} deleted', deleted.toLocaleString('en')) });
         last = deleted;
       });
       void showInfo(vscode.l10n.t('{0} {1} deleted{2}.', result.deleted.toLocaleString('en'), vscode.l10n.t(result.deleted === 1 ? 'key was' : 'keys were'), result.cancelled ? vscode.l10n.t(' before it was stopped') : ''));

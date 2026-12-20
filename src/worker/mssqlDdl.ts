@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What SQL Server's catalog views say about a table, a view, a routine or a trigger, put into the shapes the scripts and the
 // table designer use (src/ddl/model.ts).
 import type { CheckDef, ColumnDef, DefinitionInfo, DefinitionKind, ForeignKeyDef, IndexDef, KeyColumn, KeyDef, RefAction, TableDef } from '../ddl/model.ts';
@@ -87,12 +88,12 @@ export async function mssqlTableDefinition(run: MssqlRun, schema: string, object
     run(CHECKS, params),
     run(FOREIGN_KEYS, params),
   ]);
-  if (relation.length === 0) throw new Error(`Invalid object name '${schema}.${object}'.`);
+  if (relation.length === 0) throw new Error(tr("Invalid object name '{0}.{1}'.", schema, object));
   const table = emptyTable(schema, object);
   const [memory, temporal, databaseCollation, comment] = relation[0];
   if (comment) table.comment = comment;
-  if (yes(memory)) table.notes.push('It is a memory-optimized table; that is not included.');
-  if (temporal !== null && temporal !== '0') table.notes.push('It is a temporal (system-versioned) table; that is not included.');
+  if (yes(memory)) table.notes.push(tr('It is a memory-optimized table; that is not included.'));
+  if (temporal !== null && temporal !== '0') table.notes.push(tr('It is a temporal (system-versioned) table; that is not included.'));
 
   for (const r of columns) {
     const [name, userType, systemType, maxLength, precision, scale, nullable, collation, identity, seed, increment, computed, expression, persisted, defaultName, defaultExpr, defaultSystem, columnComment, userDefined, typeSchema] = r as string[];
@@ -128,7 +129,7 @@ export async function mssqlTableDefinition(run: MssqlRun, schema: string, object
       if (type === '1') index.clustered = true;
       if (filter) index.where = unwrapParens(filter);
       table.indexes.push(index);
-    } else table.notes.push(`Index ${name} (${typeDescription.toLowerCase().replaceAll('_', ' ')}) is not included.`);
+    } else table.notes.push(tr('Index {0} ({1}) is not included.', name, typeDescription.toLowerCase().replaceAll('_', ' ')));
   }
 
   for (const [name, expression, untrusted, systemNamed] of checks as string[][]) {
@@ -155,15 +156,15 @@ export async function mssqlTableDefinition(run: MssqlRun, schema: string, object
 }
 
 export async function mssqlDefinition(run: MssqlRun, schema: string, name: string, kind: DefinitionKind, id: string | undefined): Promise<DefinitionInfo> {
-  if (kind === 'aggregate') return { text: null, note: 'Aggregates cannot be scripted.' };
+  if (kind === 'aggregate') return { text: null, note: tr('Aggregates cannot be scripted.') };
   // A trigger's name is looked up by its id: OBJECT_ID of a bare name would not find one in another schema.
   const rows =
     id !== undefined
       ? await run('SELECT m.definition FROM sys.sql_modules m WHERE m.object_id = CAST(@id AS int)', { id })
       : await run('SELECT m.definition FROM sys.sql_modules m WHERE m.object_id = OBJECT_ID(@rel)', { rel: `${quoteMssql(schema)}.${quoteMssql(name)}` });
-  if (rows.length === 0) throw new Error(`There is no ${kind} named ${schema}.${name}`);
+  if (rows.length === 0) throw new Error(tr('There is no {0} named {1}.{2}', kind, schema, name));
   const text = rows[0][0];
-  return text === null ? { text: null, note: 'The definition is encrypted.' } : { text };
+  return text === null ? { text: null, note: tr('The definition is encrypted.') } : { text };
 }
 
 export async function mssqlTriggers(run: MssqlRun, schema: string): Promise<TriggerInfo[]> {

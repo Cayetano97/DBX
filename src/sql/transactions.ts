@@ -44,7 +44,7 @@ export class Transactions implements vscode.Disposable {
     const begin = BEGIN[profile.engine];
     if (!begin) return;
     const result = await this.deps.manager.queryExec(queryId, [begin]);
-    if (!result.ok) throw new Error(`Could not begin a transaction: ${result.message ?? 'the server refused'}`);
+    if (!result.ok) throw new Error(vscode.l10n.t('Could not begin a transaction: {0}', result.message ?? vscode.l10n.t('the server refused')));
     session.tx = 'open';
     this.refresh();
   }
@@ -96,7 +96,7 @@ export class Transactions implements vscode.Disposable {
     }
     session.tx = 'none';
     this.refresh();
-    vscode.window.setStatusBarMessage(`$(check) Transaction ${done} on ${profile.name}`, 3000);
+    vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) Transaction {0} on {1}', vscode.l10n.t(done), profile.name), 3000);
   }
 
   /** The status bar item's menu: end the transaction, or change how this editor commits. */
@@ -119,7 +119,7 @@ export class Transactions implements vscode.Disposable {
         this.refresh();
       },
     });
-    const pick = await showPick(items, { placeHolder: `${profile.name}: ${modeLabel(mode)}${session.tx === 'open' ? ', transaction open' : session.tx === 'failed' ? ', transaction failed' : ''}` });
+    const pick = await showPick(items, { placeHolder: vscode.l10n.t('{0}: {1}{2}', profile.name, modeLabel(mode), session.tx === 'open' ? vscode.l10n.t(', transaction open') : session.tx === 'failed' ? vscode.l10n.t(', transaction failed') : '') });
     await pick?.run();
   }
 
@@ -159,7 +159,7 @@ export class Transactions implements vscode.Disposable {
   }
 
   private nameOf(session: DocSession): string {
-    return session.uri.path.split('/').pop() || 'The editor';
+    return session.uri.path.split('/').pop() || vscode.l10n.t('The editor');
   }
 
   dispose(): void {

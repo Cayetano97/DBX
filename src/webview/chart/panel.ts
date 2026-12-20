@@ -181,7 +181,7 @@ export class ChartPanel {
       const chip = el('button', 'dbx-chart-chip', col.name);
       chip.type = 'button';
       chip.setAttribute('aria-pressed', String(c.y.includes(col.name)));
-      chip.title = `Draw ${col.name}`;
+      chip.title = t('Draw {0}', col.name);
       chip.addEventListener('click', () => {
         c.y = c.y.includes(col.name) ? c.y.filter((y) => y !== col.name) : [...c.y, col.name];
         update();
@@ -189,7 +189,7 @@ export class ChartPanel {
       this.chips.append(chip);
     }
     const values = el('div', 'dbx-chart-field');
-    values.append(el('span', 'dbx-chart-label', 'Values'), this.chips);
+    values.append(el('span', 'dbx-chart-label', t('Values')), this.chips);
     this.controls.append(
       values,
       this.select('group', 'Series by', [['', '(none)'] as const, ...cols], c.group ?? '', (v) => ((c.group = v === '' ? undefined : v), update())),
@@ -202,12 +202,12 @@ export class ChartPanel {
     topInput.min = '0';
     topInput.max = '200';
     topInput.value = c.top === 0 ? '' : String(c.top);
-    topInput.placeholder = 'all';
+    topInput.placeholder = t('all');
     topInput.addEventListener('change', () => {
       c.top = Math.max(0, Math.min(200, Math.floor(Number(topInput.value) || 0)));
       update();
     });
-    top.append(el('span', 'dbx-chart-label', 'Largest N'), topInput);
+    top.append(el('span', 'dbx-chart-label', t('Largest N')), topInput);
     const check = (label: string, on: boolean, set: (v: boolean) => void): HTMLElement => {
       const wrap = el('label', 'dbx-chart-check');
       const box = el('input');
@@ -223,7 +223,7 @@ export class ChartPanel {
     titleInput.placeholder = t('Title');
     titleInput.value = c.title;
     titleInput.addEventListener('change', () => ((c.title = titleInput.value), update()));
-    title.append(el('span', 'dbx-chart-label', 'Title'), titleInput);
+    title.append(el('span', 'dbx-chart-label', t('Title')), titleInput);
     this.controls.append(top, check('Stacked', c.stacked, (v) => (c.stacked = v)), check('Log scale', c.logY, (v) => (c.logY = v)), title);
   }
 
@@ -281,7 +281,7 @@ export class ChartPanel {
     let x = 56;
     let y = top;
     d.series.forEach((s, i) => {
-      const label = s.name.length > 22 ? `${s.name.slice(0, 21)}…` : s.name;
+      const label = s.name === '(empty)' ? t('(empty)') : s.name.length > 22 ? `${s.name.slice(0, 21)}…` : s.name;
       const w = 22 + label.length * 6.6 + 14;
       if (x + w > width - 10) {
         x = 56;
@@ -289,9 +289,9 @@ export class ChartPanel {
       }
       const g = svg('g', { transform: `translate(${x} ${y})` }, `dbx-c-legend ${this.seriesClass(i)}`);
       g.append(svg('rect', { x: 0, y: -8, width: 12, height: 10, rx: 2 }, 'dbx-c-swatch'));
-      const t = svg('text', { x: 17, y: 1 }, 'dbx-c-legend-text');
-      t.textContent = label;
-      g.append(t);
+      const text = svg('text', { x: 17, y: 1 }, 'dbx-c-legend-text');
+      text.textContent = label;
+      g.append(text);
       canvas.append(g);
       x += w;
     });

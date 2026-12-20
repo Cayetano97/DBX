@@ -117,10 +117,14 @@ class PlanPage {
     this.summary.replaceChildren();
     const facts: string[] = [];
     facts.push(plan.analyzed ? t('Run for real (nothing was kept: it ran in a transaction that was rolled back)') : t('Estimated: the statement was not run'));
-    if (plan.executionMs !== undefined) facts.push(`Execution ${ms(plan.executionMs)}`);
-    else if (plan.analyzed && plan.root.ms !== undefined) facts.push(`Execution ${ms(plan.root.ms)}`);
-    if (plan.planningMs !== undefined) facts.push(`Planning ${ms(plan.planningMs)}`);
-    if (plan.totalCost !== undefined) facts.push(`Total cost ${cost(plan.totalCost)} ${ENGINE_COST[plan.engine]}`.trim());
+    if (plan.executionMs !== undefined) facts.push(t('Execution {0}', ms(plan.executionMs)));
+    else if (plan.analyzed && plan.root.ms !== undefined) facts.push(t('Execution {0}', ms(plan.root.ms)));
+    if (plan.planningMs !== undefined) facts.push(t('Planning {0}', ms(plan.planningMs)));
+    if (plan.totalCost !== undefined) {
+      const unit = ENGINE_COST[plan.engine];
+      const amount = cost(plan.totalCost);
+      facts.push(t('Total cost {0}', unit === '' ? amount : t('{0} {1}', amount, t(unit))));
+    }
     facts.push(`${plan.nodes} ${plan.nodes === 1 ? t('step') : t('steps')}`);
     this.summary.append(el('div', 'dbx-p-facts', facts.join(' · ')));
     const sql = el('div', 'dbx-p-sql', init.sql.replace(/\s+/g, ' ').trim());
@@ -311,7 +315,7 @@ class PlanPage {
       }
       this.detail.append(warnings);
     }
-    if (plan && node.children.length === 0 && node.detail.length === 0 && node.warnings.length === 0 && table.childElementCount === 0) this.detail.append(el('p', 'dbx-p-none', 'The server said nothing more about this step.'));
+    if (plan && node.children.length === 0 && node.detail.length === 0 && node.warnings.length === 0 && table.childElementCount === 0) this.detail.append(el('p', 'dbx-p-none', t('The server said nothing more about this step.')));
   }
 }
 

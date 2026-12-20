@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What SQLite's catalog says about a table, a view or a trigger, put into the shapes the tree, IntelliSense and the table designer use
 // (src/ddl/model.ts). The PRAGMAs give columns, keys, indexes and foreign keys; what they leave out (the names of constraints, CHECKs,
 // collations, generated expressions, the WHERE of a partial index) is read from the text of the CREATE statements (sqliteParse.ts).
@@ -222,24 +223,24 @@ const sameColumns = (a: string[], b: string[]): boolean => a.length === b.length
 
 export async function sqliteTableDefinition(run: SqliteRun, schema: string, object: string): Promise<TableDef> {
   const info = await sqliteTableInfo(run, schema, object);
-  if (!info) throw new Error(`no such table: ${schema}.${object}`);
-  if (info.type === 'view') throw new Error(`${schema}.${object} is a view, not a table.`);
+  if (!info) throw new Error(tr('no such table: {0}.{1}', schema, object));
+  if (info.type === 'view') throw new Error(tr('{0}.{1} is a view, not a table.', schema, object));
   const text = await createText(run, schema, object, 'table');
   const parsed = text ? parseCreateTable(text) : undefined;
   const table = emptyTable(schema, object);
   const parsedColumn = (name: string) => parsed?.columns.find((c) => c.name.toLowerCase() === name.toLowerCase());
-  if (info.type === 'virtual') table.notes.push(`It is a virtual table (${text ?? 'its definition is not available'}), which is not scripted.`);
-  else if (text && !parsed) table.notes.push('The CREATE TABLE statement could not be read completely: CHECK constraints, collations, generated columns and the names of constraints are not included.');
-  if (info.withoutRowid) table.notes.push('It is a WITHOUT ROWID table.');
-  if (info.strict) table.notes.push('It is a STRICT table.');
-  if (parsed && (parsed.columns.some((c) => c.conflict) || parsed.constraints.some((c) => c.conflict))) table.notes.push('ON CONFLICT clauses of its constraints are not included.');
+  if (info.type === 'virtual') table.notes.push(tr('It is a virtual table ({0}), which is not scripted.', text ?? tr('its definition is not available')));
+  else if (text && !parsed) table.notes.push(tr('The CREATE TABLE statement could not be read completely: CHECK constraints, collations, generated columns and the names of constraints are not included.'));
+  if (info.withoutRowid) table.notes.push(tr('It is a WITHOUT ROWID table.'));
+  if (info.strict) table.notes.push(tr('It is a STRICT table.'));
+  if (parsed && (parsed.columns.some((c) => c.conflict) || parsed.constraints.some((c) => c.conflict))) table.notes.push(tr('ON CONFLICT clauses of its constraints are not included.'));
 
   for (const row of info.columns) {
     const column: ColumnDef = { name: row.name, type: sqliteTypeDisplay(row.type), nullable: sqliteColumnInfo(row, info.columns, info.withoutRowid, false).nullable };
     const source = parsedColumn(row.name);
     if (isGenerated(row)) {
       if (source?.generated) column.generated = { expr: source.generated.expr, stored: row.hidden === 3 };
-      else table.notes.push(`The expression of the generated column ${row.name} could not be read.`);
+      else table.notes.push(tr('The expression of the generated column {0} could not be read.', row.name));
     } else if (row.dflt !== null) column.default = row.dflt;
     if (source?.collation) column.collation = source.collation;
     if (source?.autoincrement) column.identity = { mode: 'by default', start: '1', increment: '1' };
@@ -312,9 +313,9 @@ export async function sqliteTriggers(run: SqliteRun, schema: string): Promise<Tr
 export async function sqliteDefinition(run: SqliteRun, schema: string, name: string, kind: DefinitionKind, id: string | undefined): Promise<DefinitionInfo> {
   if (kind === 'view' || kind === 'trigger') {
     const text = await createText(run, schema, kind === 'trigger' ? (id ?? name) : name, kind);
-    if (text === null) throw new Error(`There is no ${kind} named ${schema}.${kind === 'trigger' ? (id ?? name) : name}`);
+    if (text === null) throw new Error(tr('There is no {0} named {1}.{2}', kind, schema, kind === 'trigger' ? (id ?? name) : name));
     // SQLite keeps the statement as it was written
     return { text };
   }
-  return { text: null, note: kind === 'matview' ? 'SQLite has no materialized views.' : 'SQLite has no stored functions or procedures.' };
+  return { text: null, note: kind === 'matview' ? tr('SQLite has no materialized views.') : tr('SQLite has no stored functions or procedures.') };
 }

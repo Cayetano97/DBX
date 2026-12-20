@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // A table seen another way: sorted by some columns, keeping some of its rows. The windows of the default view are found with
 // checkpoints on the key (engine.ts); here the order is whatever the person asked for, so something else has to make a window
 // quick at any position. In three steps, each as soon as it can be:
@@ -115,7 +116,7 @@ export class ViewController {
     const sql: ViewSql = { spec, where: whereSql(spec.filter), orderBy: orderBySql(this.setup.dialect, spec.sort, this.setup.tieBreakers, this.setup.qualifier) };
     const generation = ++this.generation;
     const read = await this.engine.head(sql, HEAD_ROWS + 1);
-    if (generation !== this.generation) throw new Error('Another view was asked for meanwhile.');
+    if (generation !== this.generation) throw new Error(tr('Another view was asked for meanwhile.'));
     await this.engine.cancelBuild();
     const active: Active = { spec, sql, head: read.slice(0, HEAD_ROWS), complete: read.length <= HEAD_ROWS, building: undefined, materialized: false, rows: 0, failed: false };
     this.active = active;
@@ -145,7 +146,7 @@ export class ViewController {
     // A deep OFFSET would hog the connection for seconds; the order is only moments away.
     if (!a.complete && !a.materialized && a.building && start >= OFFSET_LIMIT) {
       await a.building;
-      if (this.active !== a) throw new Error('The view changed while the rows were being read.');
+      if (this.active !== a) throw new Error(tr('The view changed while the rows were being read.'));
     }
     const t = performance.now();
     let rows: Cell[][];

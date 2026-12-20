@@ -73,7 +73,7 @@ export class SqlDocuments implements vscode.Disposable {
     const choice = await showPick(
       profiles.map((profile) => ({
         label: profile.name,
-        description: profile.id === current ? 'current' : undefined,
+        description: profile.id === current ? vscode.l10n.t('current') : undefined,
         detail: `${ENGINE_LABEL[profile.engine]} · ${profile.engine === 'sqlite' ? profile.database : `${profile.user}@${profile.host}:${profile.port}/${profile.database}`}`,
         profile,
       })),

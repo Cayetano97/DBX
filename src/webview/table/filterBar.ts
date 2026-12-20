@@ -34,11 +34,11 @@ export class FilterBar {
     this.input.autocomplete = 'off';
     this.input.placeholder = "Only rows where…  e.g. amount > 100 AND status = 'open'";
     this.input.setAttribute('aria-label', t('Filter: a condition in SQL, such as amount > 100 AND status = \'open\'. Enter applies it, Shift+Enter starts a new line.'));
-    this.apply = el('button', 'dbx-tool dbx-filter-apply', 'Apply');
+    this.apply = el('button', 'dbx-tool dbx-filter-apply', t('Apply'));
     this.apply.type = 'button';
     this.apply.title = t('Show only the rows that meet the condition (Enter)');
     this.apply.dataset.action = 'filter-apply';
-    this.clear = el('button', 'dbx-tool dbx-filter-clear', 'Clear');
+    this.clear = el('button', 'dbx-tool dbx-filter-clear', t('Clear'));
     this.clear.type = 'button';
     this.clear.title = t('Show every row again');
     this.clear.dataset.action = 'filter-clear';

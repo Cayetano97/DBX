@@ -604,7 +604,7 @@ class Viewer implements TestSurface {
     const name = el('b', '', `${table.schema}.${table.name}`);
     title.append(name);
     const kind = KIND_LABEL[table.objectKind];
-    if (kind) title.append(el('span', 'dbx-badge', kind));
+    if (kind) title.append(el('span', 'dbx-badge', t(kind)));
     const env = environmentBadge(table.tag);
     if (env) title.append(env);
     this.ui.toolbar.dataset.env = table.tag?.color ?? '';
@@ -645,7 +645,7 @@ class Viewer implements TestSurface {
     ui.previewSql.disabled = pending === 0;
     ui.discard.disabled = pending === 0;
     ui.save.disabled = pending === 0;
-    ui.saveLabel.textContent = pending > 0 ? `Save (${fmt(pending)})` : 'Save';
+    ui.saveLabel.textContent = pending > 0 ? t('Save ({0})', fmt(pending)) : t('Save');
   }
 
   // ---- data ----
@@ -1084,9 +1084,9 @@ class Viewer implements TestSurface {
       { label: 'Filter by this value', disabled: notFilterable !== undefined, why: notFilterable, run: () => this.filterByCell(row, col, false) },
       { label: 'Exclude this value', disabled: notFilterable !== undefined, why: notFilterable, run: () => this.filterByCell(row, col, true) },
       { label: '', separator: true },
-      { label: `Sort by ${view.name}, ascending`, hint: 'Alt+↑', disabled: !sortable, why: cannot, run: () => this.sortColumn(col, false, false) },
-      { label: `Sort by ${view.name}, descending`, hint: 'Alt+↓', disabled: !sortable, why: cannot, run: () => this.sortColumn(col, true, false) },
-      { label: `Hide ${view.name}`, disabled: shownNames(this.layout).length <= 1, why: 'At least one column stays', run: () => this.setLayout(hideColumn(this.layout, view.name)) },
+      { label: t('Sort by {0}, ascending', view.name), hint: 'Alt+↑', disabled: !sortable, why: cannot, run: () => this.sortColumn(col, false, false) },
+      { label: t('Sort by {0}, descending', view.name), hint: 'Alt+↓', disabled: !sortable, why: cannot, run: () => this.sortColumn(col, true, false) },
+      { label: t('Hide {0}', view.name), disabled: shownNames(this.layout).length <= 1, why: 'At least one column stays', run: () => this.setLayout(hideColumn(this.layout, view.name)) },
       { label: '', separator: true },
       ...this.binaryItems(col),
       { label: 'Copy', hint: 'Ctrl+C', run: () => void this.copy(false) },
@@ -1303,22 +1303,22 @@ class Viewer implements TestSurface {
       return;
     }
     const view = this.views[active.col];
-    ui.peekTitle.textContent = `${view.name} · ${view.type} · row ${fmt(active.row + 1)}`;
+    ui.peekTitle.textContent = t('{0} · {1} · row {2}', view.name, view.type, fmt(active.row + 1));
     this.syncPeekMode(view);
     try {
       const { value, complete } = await this.fullValue(active.row, active.col);
       if (token !== this.peekToken) return;
       if (value === null) {
-        ui.peekBody.textContent = 'NULL';
+        ui.peekBody.textContent = t('NULL');
         ui.peekBody.classList.add('dbx-null');
       } else {
         const content = peekContent(value, view);
         ui.peekBody.textContent = content.text;
         ui.peekNote.textContent = content.note;
       }
-      if (!complete) ui.peekNote.textContent = `Cut at ${fmt(this.settings.maxCellChars)} characters: this table has no key to read the rest by.`;
+      if (!complete) ui.peekNote.textContent = t('Cut at {0} characters: this table has no key to read the rest by.', fmt(this.settings.maxCellChars));
     } catch (error) {
-      if (token === this.peekToken) ui.peekBody.textContent = `Could not read the value: ${describe(error)}`;
+      if (token === this.peekToken) ui.peekBody.textContent = t('Could not read the value: {0}', describe(error));
     }
   }
 
@@ -1332,7 +1332,7 @@ class Viewer implements TestSurface {
       gotoInput.value = '';
       gotoInput.removeAttribute('aria-invalid');
       const { value, exact } = this.counter.state;
-      gotoInput.placeholder = `Row number, 1 to ${exact ? '' : '~'}${fmt(value)}`;
+      gotoInput.placeholder = t('Row number, 1 to {0}{1}', exact ? '' : '~', fmt(value));
     }
     gotoInput.focus();
     gotoInput.select();
@@ -1364,15 +1364,15 @@ class Viewer implements TestSurface {
     footerRows.textContent = exact ? `${fmt(value)} ${value === 1 ? 'row' : 'rows'}` : `~${fmt(value)} rows`;
     footerRows.title = exact ? '' : filter === '' ? t('Estimated from table statistics. Use "Count rows" for the exact number.') : t('Not counted yet. Use "Count rows" for the exact number.');
     const { sort } = this.view;
-    footerView.textContent = [sort.length > 0 ? `Sorted by ${sort.map((s) => `${s.column} ${s.desc ? '▼' : '▲'}`).join(', ')}` : '', filter === '' ? '' : 'Filtered'].filter(Boolean).join(' · ');
-    footerView.title = [sort.length > 0 ? sortSummary(sort) : '', filter === '' ? '' : `only rows where ${filter}`].filter(Boolean).join('; ');
+    footerView.textContent = [sort.length > 0 ? t('Sorted by {0}', sort.map((s) => `${s.column} ${s.desc ? '▼' : '▲'}`).join(', ')) : '', filter === '' ? '' : t('Filtered')].filter(Boolean).join(' · ');
+    footerView.title = [sort.length > 0 ? sortSummary(sort) : '', filter === '' ? '' : t('only rows where {0}', filter)].filter(Boolean).join('; ');
     const active = this.grid?.activeCell();
     const parts: string[] = [];
-    if (active) parts.push(`Row ${fmt(active.row + 1)}`, this.views[active.col]?.name ?? '');
-    if (this.selection) parts.push(`${fmt(this.selection.to - this.selection.from + 1)} selected`);
+    if (active) parts.push(t('Row {0}', fmt(active.row + 1)), this.views[active.col]?.name ?? '');
+    if (this.selection) parts.push(t('{0} selected', fmt(this.selection.to - this.selection.from + 1)));
     footerPos.textContent = parts.filter(Boolean).join(' · ');
     const pending = this.edits.pending;
-    footerPending.textContent = pending > 0 ? `${fmt(pending)} pending ${pending === 1 ? 'change' : 'changes'}` : '';
+    footerPending.textContent = pending > 0 ? t('{0} pending {1}', fmt(pending), t(pending === 1 ? 'change' : 'changes')) : '';
   }
 
   private updateCountButton(): void {
@@ -1428,7 +1428,7 @@ class Viewer implements TestSurface {
     box.hidden = false;
     this.overlayKind = kind;
     const retry = (label: string) => {
-      const button = el('button', 'dbx-tool dbx-primary', label);
+      const button = el('button', 'dbx-tool dbx-primary', t(label));
       button.type = 'button';
       button.dataset.action = 'overlay';
       button.addEventListener('click', () => {
@@ -1439,17 +1439,17 @@ class Viewer implements TestSurface {
     };
     switch (kind) {
       case 'loading':
-        box.append(icon('loading codicon-modifier-spin'), el('div', 'dbx-ov-title', 'Opening table…'));
+        box.append(icon('loading codicon-modifier-spin'), el('div', 'dbx-ov-title', t('Opening table…')));
         break;
       case 'failed': {
-        box.append(icon('error'), el('div', 'dbx-ov-title', 'Could not open the table'), el('div', 'dbx-ov-detail', detail));
+        box.append(icon('error'), el('div', 'dbx-ov-title', t('Could not open the table')), el('div', 'dbx-ov-detail', detail));
         const hint = ERROR_HINT[errorKind];
         if (hint) box.append(el('div', '', hint));
         box.append(retry('Retry'));
         break;
       }
       case 'closed':
-        box.append(icon('debug-disconnect'), el('div', 'dbx-ov-title', 'The connection was closed'), el('div', 'dbx-ov-detail', detail), retry('Reconnect'));
+        box.append(icon('debug-disconnect'), el('div', 'dbx-ov-title', t('The connection was closed')), el('div', 'dbx-ov-detail', detail), retry('Reconnect'));
         break;
       case 'empty':
         box.append(icon('info'), el('div', '', this.view.filter.trim() === '' ? t('This table has no rows.') : t('No row meets the filter.')));
@@ -1574,9 +1574,9 @@ class Viewer implements TestSurface {
       }
     });
     window.addEventListener('error', (e) => {
-      if (!/^ResizeObserver loop/.test(e.message)) post({ type: 'log', message: `Unhandled error: ${e.message}` }); // that one is a harmless browser notice
+      if (!/^ResizeObserver loop/.test(e.message)) post({ type: 'log', message: t('Unhandled error: {0}', e.message) }); // that one is a harmless browser notice
     });
-    window.addEventListener('unhandledrejection', (e) => post({ type: 'log', message: `Unhandled rejection: ${describe(e.reason)}` }));
+    window.addEventListener('unhandledrejection', (e) => post({ type: 'log', message: t('Unhandled rejection: {0}', describe(e.reason)) }));
   }
 
   // ---- test surface ----

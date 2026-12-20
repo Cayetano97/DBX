@@ -166,7 +166,7 @@ class CollPage {
     const { init } = this;
     if (!init) return;
     this.title.replaceChildren(el('b', '', `${init.db}.${init.coll}`));
-    if (init.isView) this.title.append(el('span', 'dbx-badge', 'view'));
+    if (init.isView) this.title.append(el('span', 'dbx-badge', t('view')));
     if (init.environment) this.title.append(el('span', 'dbx-badge', init.environment));
     this.title.append(el('span', '', `${init.connection}${init.version ? ` · MongoDB ${init.version}` : ''}${init.readOnly ? t(' · read only') : ''}`));
     const writable = !init.readOnly && !init.isView;
@@ -268,7 +268,7 @@ class CollPage {
     area.spellcheck = false;
     area.value = doc.text;
     area.rows = Math.min(24, Math.max(4, doc.text.split('\n').length + 1));
-    area.setAttribute('aria-label', `Document ${doc.idText}`);
+    area.setAttribute('aria-label', t('Document {0}', doc.idText));
     const save = (): void => post({ type: 'save', id: doc.id, original, edited: area.value });
     const cancel = (): void => {
       this.editing.delete(index);
@@ -280,7 +280,7 @@ class CollPage {
     });
     const row = el('div', 'dbx-rk-actions');
     row.append(button('check', 'Save', 'Write the fields that changed (Ctrl+Enter)', save, 'save-doc'), button('close', 'Cancel', 'Stop editing (Esc)', cancel, 'cancel-doc'));
-    box.append(area, row, el('div', 'dbx-mg-hint', 'Only the fields you change are written. The _id cannot be changed.'));
+    box.append(area, row, el('div', 'dbx-mg-hint', t('Only the fields you change are written. The _id cannot be changed.')));
     queueMicrotask(() => area.focus());
     return box;
   }
@@ -363,7 +363,7 @@ class CollPage {
     });
     const row = el('div', 'dbx-rk-actions');
     row.append(button('check', 'Insert', 'Insert the document (Ctrl+Enter)', send, 'insert-submit'), button('close', 'Cancel', 'Close the form (Esc)', () => this.toggleInsert(), 'insert-cancel'));
-    box.append(el('div', 'dbx-mg-hint', 'A document, or several one after the other, or a list. Without an _id one is made. Types: ObjectId("…"), ISODate("…"), NumberLong("…"), UUID("…"), /regex/i.'), area, row);
+    box.append(el('div', 'dbx-mg-hint', t('A document, or several one after the other, or a list. Without an _id one is made. Types: ObjectId("…"), ISODate("…"), NumberLong("…"), UUID("…"), /regex/i.')), area, row);
     queueMicrotask(() => {
       area.focus();
       area.setSelectionRange(4, 4);
@@ -373,11 +373,11 @@ class CollPage {
 
   private indexSection(writable: boolean): HTMLElement {
     const box = el('div', 'dbx-mg-indexes');
-    box.append(el('h3', 'dbx-mg-h', 'Indexes'));
+    box.append(el('h3', 'dbx-mg-h', t('Indexes')));
     const table = el('table', 'dbx-rk-table');
     table.setAttribute('aria-label', t('Indexes'));
     const head = el('tr');
-    for (const c of ['Name', 'Keys', 'Properties']) head.append(el('th', '', c));
+    for (const c of ['Name', 'Keys', 'Properties']) head.append(el('th', '', t(c)));
     head.append(el('th', 'dbx-rk-actcol', ''));
     const thead = el('thead');
     thead.append(head);

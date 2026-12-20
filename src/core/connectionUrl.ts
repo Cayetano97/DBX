@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 import { DEFAULT_DATABASE, DEFAULT_PORT, DEFAULT_USER, SECURITY, type ConnectionProfile } from './profiles.ts';
 import type { EngineKind, SslMode } from '../worker/protocol.ts';
 
@@ -59,16 +60,16 @@ function sslOf(options: Map<string, string>): SslMode | undefined {
 export function parseConnectionUrl(input: string): UrlResult {
   let text = input.trim().replace(/^jdbc:/i, '');
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(text)?.[1].toLowerCase().replace(/\+.*$/, '');
-  if (!scheme) return { ok: false, error: 'It does not look like a connection string (expected something like postgresql://user@host/database).' };
+  if (!scheme) return { ok: false, error: tr('It does not look like a connection string (expected something like postgresql://user@host/database).') };
   const engine = SCHEMES[scheme];
-  if (!engine) return { ok: false, error: `"${scheme}" is not an engine DBX knows (postgresql, mysql, mariadb, sqlserver, oracle, sqlite).` };
+  if (!engine) return { ok: false, error: tr('"{0}" is not an engine DBX knows (postgresql, mysql, mariadb, sqlserver, oracle, sqlite).', scheme) };
 
   if (engine === 'sqlite') {
     let path = text.slice(text.indexOf(':') + 1).replace(/\?.*$/, '');
     if (path.startsWith('//')) path = path.slice(2);
     if (/^\/[a-z]:/i.test(path)) path = path.slice(1); // sqlite:///C:/data/app.db
     path = decode(path);
-    if (path === '') return { ok: false, error: 'The connection string has no file (sqlite:C:/data/app.db).' };
+    if (path === '') return { ok: false, error: tr('The connection string has no file (sqlite:C:/data/app.db).') };
     return { ok: true, password: '', profile: { id: '', name: '', engine, host: '', port: 0, database: path, user: '' } };
   }
 
@@ -80,13 +81,13 @@ export function parseConnectionUrl(input: string): UrlResult {
   try {
     url = new URL(text);
   } catch {
-    return { ok: false, error: 'The connection string could not be read: check the host and the port.' };
+    return { ok: false, error: tr('The connection string could not be read: check the host and the port.') };
   }
   const options = pairs(`${url.search.replace(/^\?/, '')}&${properties}`);
   const host = decode(url.hostname).replace(/^\[|\]$/g, '');
-  if (host === '') return { ok: false, error: 'The connection string has no host.' };
+  if (host === '') return { ok: false, error: tr('The connection string has no host.') };
   const port = url.port === '' ? DEFAULT_PORT[engine] : Number(url.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: 'The port must be between 1 and 65535.' };
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: tr('The port must be between 1 and 65535.') };
 
   // The database is the path (`/shop`), or a property for the JDBC form and for Oracle's `?service_name=`.
   const pathName = decode(url.pathname.replace(/^\/+/, ''));

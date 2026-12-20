@@ -33,7 +33,7 @@ export interface PickItem<T extends string> {
 
 // The wizard only talks to this interface, so its logic runs the same under VS Code's quick input and under a scripted test.
 export interface Prompter {
-  text(info: StepInfo, options: { prompt: string; value: string; placeholder?: string; password?: boolean; validate?: (value: string) => string | undefined }): Promise<StepResult<string>>;
+  text(info: StepInfo, options: { prompt: string; note?: string; value: string; placeholder?: string; password?: boolean; validate?: (value: string) => string | undefined }): Promise<StepResult<string>>;
   pick<T extends string>(info: StepInfo, options: { placeholder: string; items: PickItem<T>[]; active?: T }): Promise<StepResult<T>>;
 }
 

@@ -108,21 +108,23 @@ export function finishRun(run: RunModel, summary: RunSummary): void {
 export const firstTab = (run: RunModel): number | 'messages' => (run.sets.length > 0 ? run.sets[0].id : 'messages');
 
 /** The text under the results: how the run is going or how it went. */
+import { tr } from '../shared/translate.ts';
+
 export function describeRun(run: RunModel, elapsedMs: number): string {
   const time = formatDuration(run.ms ?? elapsedMs);
   const sets = run.sets.length;
   const rows = run.sets.reduce((sum, set) => sum + (set?.rows ?? 0), 0);
   switch (run.status) {
     case 'running':
-      return `Running… ${time}`;
+      return tr('Running… {0}', time);
     case 'cancelled':
-      return `Cancelled after ${time}`;
+      return tr('Cancelled after {0}', time);
     case 'failed':
-      return `Failed after ${time}`;
+      return tr('Failed after {0}', time);
     case 'done': {
-      if (sets === 0) return `Completed in ${time}`;
-      const count = `${rows.toLocaleString('en')} ${rows === 1 ? 'row' : 'rows'}`;
-      return sets === 1 ? `${count} in ${time}` : `${sets} result sets, ${count} in ${time}`;
+      if (sets === 0) return tr('Completed in {0}', time);
+      const count = tr('{0} {1}', rows.toLocaleString('en'), tr(rows === 1 ? 'row' : 'rows'));
+      return sets === 1 ? tr('{0} in {1}', count, time) : tr('{0} result sets, {1} in {2}', sets, count, time);
     }
   }
 }

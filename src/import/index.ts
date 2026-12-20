@@ -63,7 +63,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
     if (direct) return direct;
     const profiles = store.list();
     if (profiles.length === 0) return void showInfo('There are no connections yet.');
-    const pick = await showPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: 'Connection to import into' });
+    const pick = await showPick(profiles.map((p) => ({ label: p.name, description: p.engine, profile: p })), { placeHolder: vscode.l10n.t('Connection to import into') });
     return pick?.profile;
   }
 
@@ -73,15 +73,15 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
     let schema = node && 'schema' in node ? node.schema : undefined;
     if (!schema) {
       const schemas = await manager.schemas(profile.id);
-      const pick = schemas.length === 1 ? { label: schemas[0].name } : await showPick(schemas.map((s) => ({ label: s.name })), { placeHolder: 'Schema' });
+      const pick = schemas.length === 1 ? { label: schemas[0].name } : await showPick(schemas.map((s) => ({ label: s.name })), { placeHolder: vscode.l10n.t('Schema') });
       if (!pick) return undefined;
       schema = pick.label;
     }
     const tables = (await manager.objects(profile.id, schema)).filter((o) => o.kind === 'table');
-    const NEW = '$(add) New table from the file…';
+    const NEW = vscode.l10n.t('$(add) New table from the file…');
     const pick = await showPick(
-      [{ label: NEW, alwaysShow: true, description: 'It is made with the columns the values fit' }, ...tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : `~${fmtRows(t.estimatedRows)} rows` }))],
-      { placeHolder: `Table in ${schema} to import into`, matchOnDescription: true },
+      [{ label: NEW, alwaysShow: true, description: 'It is made with the columns the values fit' }, ...tables.map((t) => ({ label: t.name, description: t.estimatedRows === null ? undefined : vscode.l10n.t('~{0} rows', fmtRows(t.estimatedRows)) }))],
+      { placeHolder: vscode.l10n.t('Table in {0} to import into', schema), matchOnDescription: true },
     );
     if (!pick) return undefined;
     if (pick.label !== NEW) return { schema, table: pick.label, isNew: false };
@@ -104,21 +104,21 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
     for (;;) {
       const isCsv = options.format === 'csv';
       const items: Item<string>[] = [
-        { label: '$(arrow-right) Next: choose the columns', description: `${columns.length} column${columns.length === 1 ? '' : 's'} in the file`, value: 'next' },
+        { label: '$(arrow-right) Next: choose the columns', description: vscode.l10n.t('{0} {1} in the file', columns.length, vscode.l10n.t(columns.length === 1 ? 'column' : 'columns')), value: 'next' },
         { label: '$(eye) Preview the first rows', description: columns.slice(0, 5).join(', ') + (columns.length > 5 ? '…' : ''), value: 'preview' },
         ...(isCsv
           ? [
               { label: 'Delimiter', description: delimiterName(options.delimiter), value: 'delimiter' },
-              { label: 'First row is the column names', description: options.header ? 'yes' : 'no', value: 'header' },
-              { label: 'NULL is written as', description: options.nullText === '' ? 'nothing (an empty field is NULL, "" is empty text)' : JSON.stringify(options.nullText), value: 'null' },
+              { label: 'First row is the column names', description: options.header ? vscode.l10n.t('yes') : vscode.l10n.t('no'), value: 'header' },
+              { label: 'NULL is written as', description: options.nullText === '' ? vscode.l10n.t('nothing (an empty field is NULL, "" is empty text)') : JSON.stringify(options.nullText), value: 'null' },
             ]
           : []),
         { label: 'Encoding', description: ENCODINGS.find((e) => e.value === options.encoding)?.label, value: 'encoding' },
-        { label: 'Dates are written', description: convert.dateOrder === 'iso' ? 'year-month-day only' : convert.dateOrder === 'dmy' ? 'day/month/year (and 2024-03-31)' : 'month/day/year (and 2024-03-31)', value: 'dates' },
-        { label: 'Decimal mark', description: convert.decimalComma ? 'a comma (1.234,56)' : 'a point (1,234.56)', value: 'decimal' },
-        { label: 'A row that does not fit', description: onProblem === 'stop' ? 'stop, and keep nothing' : 'leave that row out and go on', value: 'problem' },
+        { label: 'Dates are written', description: convert.dateOrder === 'iso' ? vscode.l10n.t('year-month-day only') : convert.dateOrder === 'dmy' ? vscode.l10n.t('day/month/year (and 2024-03-31)') : vscode.l10n.t('month/day/year (and 2024-03-31)'), value: 'dates' },
+        { label: 'Decimal mark', description: convert.decimalComma ? vscode.l10n.t('a comma (1.234,56)') : vscode.l10n.t('a point (1,234.56)'), value: 'decimal' },
+        { label: 'A row that does not fit', description: onProblem === 'stop' ? vscode.l10n.t('stop, and keep nothing') : vscode.l10n.t('leave that row out and go on'), value: 'problem' },
       ];
-      const pick = await showPick(items, { title: `Import ${path.basename(file)}`, placeHolder: 'Check how the file is read, then go on', ignoreFocusOut: true });
+      const pick = await showPick(items, { title: vscode.l10n.t('Import {0}', path.basename(file)), placeHolder: vscode.l10n.t('Check how the file is read, then go on'), ignoreFocusOut: true });
       if (!pick) return undefined;
       switch (pick.value) {
         case 'next':
@@ -129,7 +129,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
           break;
         }
         case 'delimiter': {
-          const d = await showPick(DELIMITERS, { placeHolder: 'Delimiter' });
+          const d = await showPick(DELIMITERS, { placeHolder: vscode.l10n.t('Delimiter') });
           if (d) await reread({ delimiter: d.value });
           break;
         }
@@ -137,23 +137,23 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
           await reread({ header: !options.header });
           break;
         case 'null': {
-          const v = await showInput({ prompt: 'Text that means NULL (empty: an empty field is NULL)', value: options.nullText });
+          const v = await showInput({ prompt: vscode.l10n.t('Text that means NULL (empty: an empty field is NULL)'), value: options.nullText });
           if (v !== undefined) await reread({ nullText: v });
           break;
         }
         case 'encoding': {
-          const e = await showPick(ENCODINGS, { placeHolder: 'Encoding of the file' });
+          const e = await showPick(ENCODINGS, { placeHolder: vscode.l10n.t('Encoding of the file') });
           if (e) await reread({ encoding: e.value });
           break;
         }
         case 'dates': {
-          const d = await vscode.window.showQuickPick<Item<ConvertOptions['dateOrder']>>(
+          const d = await showPick<Item<ConvertOptions['dateOrder']>>(
             [
               { label: 'Day first', description: '31/03/2024', value: 'dmy' },
               { label: 'Month first', description: '03/31/2024', value: 'mdy' },
               { label: 'Year first only', description: '2024-03-31', value: 'iso' },
             ],
-            { placeHolder: 'How dates are written in the file' },
+            { placeHolder: vscode.l10n.t('How dates are written in the file') },
           );
           if (d) convert = { ...convert, dateOrder: d.value };
           break;
@@ -179,10 +179,10 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
       const taken = new Set(targets.filter((t): t is string => t !== null));
       const missing = writable.filter((t) => !taken.has(t.name) && !t.nullable && !t.hasDefault && !t.identity);
       const items: Item<number>[] = [
-        { label: '$(check) Import', description: missing.length > 0 ? `$(warning) "${missing.map((m) => m.name).join('", "')}" cannot be NULL and gets nothing` : `${targets.filter(Boolean).length} of ${columns.length} columns`, value: -1 },
-        ...columns.map((c, i) => ({ label: `${c}  →  ${targets[i] ?? '(not imported)'}`, description: `${rows[0]?.[i] === undefined ? '' : `e.g. ${shown(rows[0][i] ?? null)}`}${targets[i] ? `  ·  ${target.find((t) => t.name === targets[i])?.type ?? ''}` : ''}`, value: i })),
+        { label: '$(check) Import', description: missing.length > 0 ? vscode.l10n.t('$(warning) "{0}" cannot be NULL and gets nothing', missing.map((m) => m.name).join('", "')) : vscode.l10n.t('{0} of {1} columns', targets.filter(Boolean).length, columns.length), value: -1 },
+        ...columns.map((c, i) => ({ label: `${c}  →  ${targets[i] ?? vscode.l10n.t('(not imported)')}`, description: `${rows[0]?.[i] === undefined ? '' : vscode.l10n.t('e.g. {0}', shown(rows[0][i] ?? null))}${targets[i] ? `  ·  ${target.find((t) => t.name === targets[i])?.type ?? ''}` : ''}`, value: i })),
       ];
-      const pick = await showPick(items, { title: 'Which column goes where', placeHolder: 'Pick a column of the file to send it somewhere else, or Import', ignoreFocusOut: true });
+      const pick = await showPick(items, { title: vscode.l10n.t('Which column goes where'), placeHolder: vscode.l10n.t('Pick a column of the file to send it somewhere else, or Import'), ignoreFocusOut: true });
       if (!pick) return undefined;
       if (pick.value === -1) {
         if (missing.length > 0) {
@@ -191,8 +191,8 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
         }
         return targets;
       }
-      const options = [{ label: '(not imported)', value: null as string | null }, ...writable.map((t) => ({ label: t.name, description: `${t.type}${t.nullable ? '' : ', not null'}`, value: t.name as string | null }))];
-      const chosen = await showPick(options, { placeHolder: `Column for "${columns[pick.value]}"` });
+      const options = [{ label: '(not imported)', value: null as string | null }, ...writable.map((t) => ({ label: t.name, description: `${t.type}${t.nullable ? '' : vscode.l10n.t(', not null')}`, value: t.name as string | null }))];
+      const chosen = await showPick(options, { placeHolder: vscode.l10n.t('Column for "{0}"', columns[pick.value]) });
       if (!chosen) continue;
       // a column of the table takes one column of the file
       if (chosen.value !== null) for (let i = 0; i < targets.length; i++) if (targets[i] === chosen.value) targets[i] = null;
@@ -204,7 +204,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
     const profile = await pickConnection(node);
     if (!profile) return;
     if (profile.readOnly) return void showError(vscode.l10n.t('{0} is read only: nothing can be imported into it.', profile.name));
-    const files = await vscode.window.showOpenDialog({ canSelectMany: false, title: 'File to import', filters: { [vscode.l10n.t('Data files')]: ['csv', 'tsv', 'txt', 'tab', 'json', 'jsonl', 'ndjson', 'sql'], [vscode.l10n.t('All files')]: ['*'] } });
+    const files = await vscode.window.showOpenDialog({ canSelectMany: false, title: vscode.l10n.t('File to import'), filters: { [vscode.l10n.t('Data files')]: ['csv', 'tsv', 'txt', 'tab', 'json', 'jsonl', 'ndjson', 'sql'], [vscode.l10n.t('All files')]: ['*'] } });
     const file = files?.[0]?.fsPath;
     if (!file) return;
     if (formatOf(file) === 'sql') {
@@ -228,7 +228,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
       let inferred: InferredColumn[] | undefined;
       if (target.isNew) {
         const base = path.basename(file).replace(/\.[^.]*$/, '');
-        const name = await showInput({ title: 'New table', prompt: `Name of the table to make in ${target.schema}`, value: base.replace(/[^A-Za-z0-9_]+/g, '_').toLowerCase(), validateInput: (v) => (/^[A-Za-z_][A-Za-z0-9_$# ]{0,127}$/.test(v.trim()) ? undefined : 'Use letters, digits and underscores, not starting with a digit') });
+        const name = await showInput({ title: vscode.l10n.t('New table'), prompt: vscode.l10n.t('Name of the table to make in {0}', target.schema), value: base.replace(/[^A-Za-z0-9_]+/g, '_').toLowerCase(), validateInput: (v) => (/^[A-Za-z_][A-Za-z0-9_$# ]{0,127}$/.test(v.trim()) ? undefined : vscode.l10n.t('Use letters, digits and underscores, not starting with a digit')) });
         if (name === undefined) return;
         tableName = name.trim();
         const opened = await openRows(file, settings.options);
@@ -259,7 +259,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
       if (mapping.every((m) => m === null)) return void showWarning('No column of the file goes to a column of the table: there is nothing to import.');
 
       const sizeNote = bytesText((await sniff(file, 1, settings.options)).size);
-      if (!(await confirmWrite(profile, `Import ${path.basename(file)} (${sizeNote}) into ${target.schema}.${tableName}`, createSql.length > 0 ? createSql.join('\n') : undefined))) return;
+      if (!(await confirmWrite(profile, vscode.l10n.t('Import {0} ({1}) into {2}.{3}', path.basename(file), sizeNote, target.schema, tableName), createSql.length > 0 ? createSql.join('\n') : undefined))) return;
 
       if (createSql.length > 0) {
         const made = await manager.applyDdl(profile.id, createSql);
@@ -274,7 +274,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
       let cancelled = false;
       let result: ImportResult;
       try {
-        result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Importing ${path.basename(file)} into ${tableName}`, cancellable: true }, async (progress, token) => {
+        result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Importing {0} into {1}', path.basename(file), tableName), cancellable: true }, async (progress, token) => {
           token.onCancellationRequested(() => (cancelled = true));
           let last = 0;
           return runImport(manager, {
@@ -290,7 +290,7 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
             isCancelled: () => cancelled,
             progress: (p) => {
               const done = Math.min(100, (source.bytesRead() / Math.max(1, source.size)) * 100);
-              progress.report({ increment: Math.max(0, done - last), message: `${fmtRows(p.inserted)} rows` });
+              progress.report({ increment: Math.max(0, done - last), message: vscode.l10n.t('{0} rows', fmtRows(p.inserted)) });
               last = done;
             },
           });
@@ -310,19 +310,23 @@ export function registerImport(deps: ImportDeps): vscode.Disposable[] {
   async function report(profile: ConnectionProfile, schema: string, table: string, r: ImportResult): Promise<void> {
     const seconds = (r.ms / 1000).toFixed(r.ms < 10_000 ? 1 : 0);
     if (r.status === 'done') {
-      const skipped = r.skipped > 0 ? ` ${fmtRows(r.skipped)} row${r.skipped === 1 ? '' : 's'} did not fit and ${r.skipped === 1 ? 'was' : 'were'} left out${r.problems.length > 0 ? ' (the first ones are in the DBX output)' : ''}.` : '';
+      const skipped = r.skipped > 0 ? ' ' + (r.skipped === 1 ? vscode.l10n.t('{0} row did not fit and was left out.', fmtRows(r.skipped)) : vscode.l10n.t('{0} rows did not fit and were left out.', fmtRows(r.skipped))) + (r.problems.length > 0 ? ' ' + vscode.l10n.t('(the first ones are in the DBX output)') : '') : '';
       if (r.problems.length > 0) for (const p of r.problems) deps.log.warn(`Import into ${table}: line ${p.line} left out: ${p.messages.join('; ')}`);
       const answer = await showInfo(vscode.l10n.t('Imported {0} rows into {1} in {2} s.{3}', fmtRows(r.inserted), table, seconds, skipped), 'Open Table');
       if (answer === 'Open Table') await vscode.commands.executeCommand('dbx.table.open', { kind: 'object', conn: profile.id, schema, name: table, objectKind: 'table', estimatedRows: null } satisfies Node);
     } else if (r.status === 'cancelled') {
       void showInfo('Import cancelled: nothing was kept.');
     } else if (r.status === 'invalid') {
-      const lines = r.problems.map((p) => `line ${p.line}: ${p.messages.join('; ')}`);
-      const doc = await vscode.workspace.openTextDocument({ content: `Nothing was imported into ${labelOf(profile)} · ${schema}.${table}: ${fmtRows(r.skipped)} row${r.skipped === 1 ? '' : 's'} of ${fmtRows(r.read)} read did not fit${r.problems.length >= 50 ? ' (the first 50 are listed)' : ''}.\n\nFix the file, or choose "A row that does not fit: leave that row out" and import again.\n\n${lines.join('\n')}\n`, language: 'plaintext' });
+      const lines = r.problems.map((p) => vscode.l10n.t('line {0}: {1}', p.line, p.messages.join('; ')));
+      const tail = r.problems.length >= 50 ? ' ' + vscode.l10n.t('(the first 50 are listed)') : '';
+      const content = r.skipped === 1
+        ? vscode.l10n.t('Nothing was imported into {0} · {1}.{2}: 1 row of {3} read did not fit{4}.\n\nFix the file, or choose "A row that does not fit: leave that row out" and import again.\n\n{5}', labelOf(profile), schema, table, fmtRows(r.read), tail, lines.join('\n'))
+        : vscode.l10n.t('Nothing was imported into {0} · {1}.{2}: {3} rows of {4} read did not fit{5}.\n\nFix the file, or choose "A row that does not fit: leave that row out" and import again.\n\n{6}', labelOf(profile), schema, table, fmtRows(r.skipped), fmtRows(r.read), tail, lines.join('\n'));
+      const doc = await vscode.workspace.openTextDocument({ content, language: 'plaintext' });
       await vscode.window.showTextDocument(doc, { preview: true });
       void showError(vscode.l10n.t(r.skipped === 1 ? 'Nothing was imported: 1 row did not fit. The problems are listed in the editor that opened.' : 'Nothing was imported: {0} rows did not fit. The problems are listed in the editor that opened.', fmtRows(r.skipped)));
     } else {
-      const where = r.failedLines ? ` (lines ${fmtRows(r.failedLines.from)} to ${fmtRows(r.failedLines.to)} of the file)` : '';
+      const where = r.failedLines ? vscode.l10n.t(' (lines {0} to {1} of the file)', fmtRows(r.failedLines.from), fmtRows(r.failedLines.to)) : '';
       void showError(vscode.l10n.t('The server refused the rows{0}: {1} Nothing was kept.', where, r.error ?? ''));
     }
   }

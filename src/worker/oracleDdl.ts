@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What Oracle's catalog says about a table, a view, a routine or a trigger, put into the shapes the scripts and the table designer use
 // (src/ddl/model.ts). Only the ALL_* views are read (what the connected user may see), never DBA_*.
 import type { CheckDef, ColumnDef, DefinitionInfo, DefinitionKind, ForeignKeyDef, IdentityDef, IndexDef, KeyColumn, KeyDef, RefAction, TableDef } from '../ddl/model.ts';
@@ -96,7 +97,7 @@ export async function oracleTableDefinition(run: OracleRun, schema: string, obje
     run(COMMENT_TABLE, binds),
     run(COMMENT_COLUMNS, binds),
   ]);
-  if (columns.length === 0) throw new Error(`Table or view ${quote(schema)}.${quote(object)} does not exist.`);
+  if (columns.length === 0) throw new Error(tr('Table or view {0}.{1} does not exist.', quote(schema), quote(object)));
   const table = emptyTable(schema, object);
   const identityByColumn = new Map(identities.map((r) => [r[0]!, identityOf(r[1], r[2])]));
   const comments = new Map(columnComments.map((r) => [r[0]!, r[1] ?? '']));
@@ -192,7 +193,7 @@ export async function oracleTableDefinition(run: OracleRun, schema: string, obje
       const list = cols.map((c) => `${c.expr ?? quote(c.column)}${c.descend === 'DESC' && c.expr === undefined ? ' DESC' : ''}`).join(', ');
       const raw = `CREATE ${bitmap ? 'BITMAP ' : unique ? 'UNIQUE ' : ''}INDEX ${quote(schema)}.${quote(name)} ON ${quote(schema)}.${quote(object)} (${list})`;
       table.indexes.push({ name, unique, columns: [], include: [], raw });
-      if (!ordinary && !functional && !bitmap) table.notes.push(`The index ${name} is of type ${r[2]}.`);
+      if (!ordinary && !functional && !bitmap) table.notes.push(tr('The index {0} is of type {1}.', name, r[2]));
       continue;
     }
     const index: IndexDef = { name, unique, columns: cols.map((c) => ({ name: c.column, ...(c.descend === 'DESC' ? { desc: true } : {}) })), include: [] };
@@ -202,9 +203,9 @@ export async function oracleTableDefinition(run: OracleRun, schema: string, obje
 
   const tableInfo = info[0];
   if (tableInfo) {
-    if (tableInfo[1] === 'YES') table.notes.push('The table is partitioned.');
-    if (tableInfo[0] === 'Y') table.notes.push(`The table is temporary (${tableInfo[3] === 'SYS$SESSION' ? 'rows last for the session' : 'rows last for the transaction'}).`);
-    if (tableInfo[2]) table.notes.push('The table is index-organized.');
+    if (tableInfo[1] === 'YES') table.notes.push(tr('The table is partitioned.'));
+    if (tableInfo[0] === 'Y') table.notes.push(tr('The table is temporary ({0}).', tableInfo[3] === 'SYS$SESSION' ? tr('rows last for the session') : tr('rows last for the transaction')));
+    if (tableInfo[2]) table.notes.push(tr('The table is index-organized.'));
   }
   if (tableComment[0]?.[0]) table.comment = tableComment[0][0];
   return table;
@@ -243,25 +244,25 @@ const SOURCE_TYPES: Partial<Record<DefinitionKind, string>> = { function: 'FUNCT
 export async function oracleDefinition(run: OracleRun, schema: string, name: string, kind: DefinitionKind): Promise<DefinitionInfo> {
   if (kind === 'view') {
     const rows = await run('SELECT text FROM all_views WHERE owner = :o AND view_name = :n', { o: schema, n: name });
-    if (!rows[0]) return { text: null, note: `The view ${schema}.${name} is not there.` };
+    if (!rows[0]) return { text: null, note: tr('The view {0}.{1} is not there.', schema, name) };
     return { text: `CREATE OR REPLACE VIEW ${quote(schema)}.${quote(name)} AS\n${(rows[0][0] ?? '').trim()}` };
   }
   if (kind === 'matview') {
     const rows = await run('SELECT query FROM all_mviews WHERE owner = :o AND mview_name = :n', { o: schema, n: name });
-    if (!rows[0]) return { text: null, note: `The materialized view ${schema}.${name} is not there.` };
+    if (!rows[0]) return { text: null, note: tr('The materialized view {0}.{1} is not there.', schema, name) };
     return { text: `CREATE MATERIALIZED VIEW ${quote(schema)}.${quote(name)} AS\n${(rows[0][0] ?? '').trim()}` };
   }
   if (kind === 'trigger') {
     const rows = await run('SELECT description, when_clause, trigger_body FROM all_triggers WHERE owner = :o AND trigger_name = :n', { o: schema, n: name });
-    if (!rows[0]) return { text: null, note: `The trigger ${schema}.${name} is not there.` };
+    if (!rows[0]) return { text: null, note: tr('The trigger {0}.{1} is not there.', schema, name) };
     const [description, when, body] = rows[0];
     return { text: `CREATE OR REPLACE TRIGGER ${(description ?? '').trim()}\n${when ? `WHEN (${when.trim()})\n` : ''}${(body ?? '').trim()}` };
   }
   const type = SOURCE_TYPES[kind];
-  if (!type) return { text: null, note: `Oracle has no ${kind} to show here.` };
+  if (!type) return { text: null, note: tr('Oracle has no {0} to show here.', kind) };
   const rows = await run(SOURCE, { o: schema, n: name, k: type });
-  if (rows.length === 0) return { text: null, note: `The source of ${schema}.${name} is not visible (it may be wrapped, or not granted to this user).` };
+  if (rows.length === 0) return { text: null, note: tr('The source of {0}.{1} is not visible (it may be wrapped, or not granted to this user).', schema, name) };
   const source = rows.map((r) => r[0] ?? '').join('').trim();
-  if (/^\w+\s+(\S+\s+)?wrapped\b/i.test(source)) return { text: null, note: `${schema}.${name} is wrapped: its source is not readable.` };
+  if (/^\w+\s+(\S+\s+)?wrapped\b/i.test(source)) return { text: null, note: tr('{0}.{1} is wrapped: its source is not readable.', schema, name) };
   return { text: `CREATE OR REPLACE ${source}` };
 }

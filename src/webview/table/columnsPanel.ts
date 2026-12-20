@@ -26,7 +26,7 @@ export class ColumnsPanel {
   constructor(host: ColumnsPanelHost, toggle: HTMLElement) {
     this.host = host;
     this.toggle = toggle;
-    this.all = el('button', 'dbx-tool', 'Show all');
+    this.all = el('button', 'dbx-tool', t('Show all'));
     this.all.type = 'button';
     this.all.dataset.action = 'columns-all';
     this.all.title = t('Show every column');
@@ -37,9 +37,9 @@ export class ColumnsPanel {
     close.setAttribute('aria-label', t('Close the columns panel'));
     close.append(icon('close'));
     const head = el('div', 'dbx-columns-head');
-    const title = el('b', '', 'Columns');
+    const title = el('b', '', t('Columns'));
     title.id = 'dbx-columns-title';
-    head.append(title, el('span', 'dbx-columns-note', 'The top one is the left-most'), this.all, close);
+    head.append(title, el('span', 'dbx-columns-note', t('The top one is the left-most')), this.all, close);
     this.list = el('ul', 'dbx-columns-list');
     this.list.setAttribute('aria-labelledby', 'dbx-columns-title');
     this.root = el('div', 'dbx-columns');
@@ -135,8 +135,8 @@ export class ColumnsPanel {
     button.type = 'button';
     button.dataset.control = by < 0 ? 'up' : 'down';
     button.disabled = disabled;
-    button.title = by < 0 ? 'Move up (towards the left)' : 'Move down (towards the right)';
-    button.setAttribute('aria-label', `Move ${name} ${by < 0 ? 'up' : 'down'}`);
+    button.title = by < 0 ? t('Move up (towards the left)') : t('Move down (towards the right)');
+    button.setAttribute('aria-label', by < 0 ? t('Move {0} up', name) : t('Move {0} down', name));
     button.append(icon(by < 0 ? 'arrow-up' : 'arrow-down'));
     button.addEventListener('click', () => {
       this.host.change(moveBy(this.host.layout(), name, by));

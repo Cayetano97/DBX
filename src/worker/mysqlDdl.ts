@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What MySQL's and MariaDB's catalogs say about a table, a view, a routine or a trigger, put into the shapes the scripts and the
 // table designer use (src/ddl/model.ts). Both servers keep it in information_schema (with small differences, which `Flavor` tells
 // apart); a view, a routine and a trigger are scripted by the server itself (`SHOW CREATE ...`).
@@ -116,14 +117,14 @@ export async function mysqlTableDefinition(run: MysqlRun, flavor: Flavor, schema
     run(PARTITIONS, args),
     hasChecks(flavor) ? run(checksSql(flavor), args) : Promise.resolve([]),
   ]);
-  if (relation.length === 0) throw new Error(`Table '${schema}.${object}' doesn't exist`);
+  if (relation.length === 0) throw new Error(tr("Table '{0}.{1}' doesn't exist", schema, object));
   const table = emptyTable(schema, object);
   const [engine, tableCollation, createOptions, comment, tableType, databaseCollation] = relation[0];
   if (tableType !== 'VIEW' && comment) table.comment = comment;
-  if (engine && engine !== 'InnoDB') table.notes.push(`The storage engine is ${engine}; that is not included.`);
-  if (tableCollation && tableCollation !== databaseCollation) table.notes.push(`The table's collation is ${tableCollation}; that is not included.`);
-  if (createOptions) table.notes.push(`Table options (${createOptions}) are not included.`);
-  for (const [method, expression, count] of partitions) table.notes.push(`It is partitioned by ${method} (${expression}) into ${count} partitions; that is not included.`);
+  if (engine && engine !== 'InnoDB') table.notes.push(tr('The storage engine is {0}; that is not included.', engine));
+  if (tableCollation && tableCollation !== databaseCollation) table.notes.push(tr("The table's collation is {0}; that is not included.", tableCollation));
+  if (createOptions) table.notes.push(tr('Table options ({0}) are not included.', createOptions));
+  for (const [method, expression, count] of partitions) table.notes.push(tr('It is partitioned by {0} ({1}) into {2} partitions; that is not included.', method, expression, count));
 
   for (const [name, typeName, type, nullable, defaultValue, extra, generation, collation, columnComment] of columns as string[][]) {
     const column: ColumnDef = { name, type, nullable: yes(nullable) };
@@ -132,10 +133,10 @@ export async function mysqlTableDefinition(run: MysqlRun, flavor: Flavor, schema
     if (/\bauto_increment\b/i.test(extra)) column.identity = { mode: 'by default', start: '1', increment: '1' };
     const text = mysqlDefault(flavor, { typeName, nullable: column.nullable, value: defaultValue, extra });
     if (text !== undefined) column.default = text;
-    else if (/on update/i.test(extra)) table.notes.push(`Column ${name} has an ON UPDATE clause without a default; that is not included.`);
+    else if (/on update/i.test(extra)) table.notes.push(tr('Column {0} has an ON UPDATE clause without a default; that is not included.', name));
     if (collation !== null && collation !== tableCollation) column.collation = collation;
     if (columnComment) column.comment = columnComment;
-    if (/\bINVISIBLE\b/i.test(extra)) table.notes.push(`Column ${name} is invisible; that is not included.`);
+    if (/\bINVISIBLE\b/i.test(extra)) table.notes.push(tr('Column {0} is invisible; that is not included.', name));
     table.columns.push(column);
   }
 
@@ -149,8 +150,8 @@ export async function mysqlTableDefinition(run: MysqlRun, flavor: Flavor, schema
     const plain = index.parts.every((p) => p.column !== null && !p.prefix && !p.expression);
     const columnsOf: KeyColumn[] = index.parts.map((p) => ({ name: p.column ?? '', ...(p.desc ? { desc: true } : {}) }));
     if (!plain || (index.type !== 'BTREE' && index.type !== 'HASH') || !index.visible) {
-      const why = !plain ? 'with prefixes or expressions' : !index.visible ? 'invisible' : index.type.toLowerCase();
-      table.notes.push(`Index ${name} (${why}) is not included.`);
+      const why = !plain ? tr('with prefixes or expressions') : !index.visible ? tr('invisible') : index.type.toLowerCase();
+      table.notes.push(tr('Index {0} ({1}) is not included.', name, why));
       continue;
     }
     if (name === 'PRIMARY') table.primaryKey = { name, columns: columnsOf, systemNamed: true };
@@ -200,12 +201,12 @@ const CREATE_TEXT: Partial<Record<DefinitionKind, { statement: string; column: n
 
 export async function mysqlDefinition(run: MysqlRun, schema: string, name: string, kind: DefinitionKind): Promise<DefinitionInfo> {
   const create = CREATE_TEXT[kind];
-  if (!create) return { text: null, note: kind === 'aggregate' ? 'Aggregates cannot be scripted.' : `MySQL has no ${kind}.` };
+  if (!create) return { text: null, note: kind === 'aggregate' ? tr('Aggregates cannot be scripted.') : tr('MySQL has no {0}.', kind) };
   const rows = await run(`SHOW CREATE ${create.statement} ${quoteMysql(schema)}.${quoteMysql(name)}`);
-  if (rows.length === 0) throw new Error(`There is no ${kind} named ${schema}.${name}`);
+  if (rows.length === 0) throw new Error(tr('There is no {0} named {1}.{2}', kind, schema, name));
   // a user who may not read the routine's text is given the row with the text empty
   const text = rows[0][create.column];
-  return text === null || text === '' ? { text: null, note: 'The server does not show the definition to this user.' } : { text };
+  return text === null || text === '' ? { text: null, note: tr('The server does not show the definition to this user.') } : { text };
 }
 
 const TRIGGERS = `

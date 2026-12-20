@@ -59,6 +59,7 @@ export async function showPick(items: any, options?: vscode.QuickPickOptions): P
       ...item,
       label: typeof item.label === 'string' ? vscode.l10n.t(item.label) : item.label,
       description: typeof item.description === 'string' ? vscode.l10n.t(item.description) : item.description,
+      ...(typeof item.detail === 'string' ? { detail: vscode.l10n.t(item.detail) } : {}),
     };
     original.set(copy, item);
     return copy;
@@ -68,7 +69,7 @@ export async function showPick(items: any, options?: vscode.QuickPickOptions): P
   return Array.isArray(answer) ? answer.map(back) : answer === undefined ? undefined : back(answer);
 }
 
-/** The input box's title, prompt and placeholder in the display language (its value is untouched). */
+/** The input box's title, prompt, placeholder and validation message in the display language (its value is untouched). */
 export const showInput = (options?: vscode.InputBoxOptions, token?: vscode.CancellationToken): Thenable<string | undefined> =>
   vscode.window.showInputBox(
     options === undefined ? undefined : {
@@ -76,6 +77,18 @@ export const showInput = (options?: vscode.InputBoxOptions, token?: vscode.Cance
       title: options.title === undefined ? undefined : vscode.l10n.t(options.title),
       prompt: options.prompt === undefined ? undefined : vscode.l10n.t(options.prompt),
       placeHolder: options.placeHolder === undefined ? undefined : vscode.l10n.t(options.placeHolder),
+      ...(options.validateInput === undefined ? {} : { validateInput: (value: string) => translatedInputProblem(options.validateInput!(value)) }),
     },
     token,
   );
+
+type InputProblem = string | vscode.InputBoxValidationMessage | null | undefined;
+type MaybeInputProblem = InputProblem | Thenable<InputProblem>;
+
+/** What an input's validator says, in the display language; the message a validator returns is its English key. */
+function translatedInputProblem(answer: MaybeInputProblem): MaybeInputProblem {
+  if (answer === undefined || answer === null) return answer;
+  if (typeof answer === 'string') return vscode.l10n.t(answer);
+  if (typeof (answer as Thenable<InputProblem>).then === 'function') return Promise.resolve(answer as Thenable<InputProblem>).then(translatedInputProblem);
+  return answer;
+}

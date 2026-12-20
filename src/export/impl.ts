@@ -198,11 +198,11 @@ export class ExportSession implements vscode.Disposable {
   private async start(request: PageRequest): Promise<ExportJobResult | undefined> {
     const refusal = checkRequest(request);
     if (refusal) {
-      this.post({ type: 'failed', message: refusal });
+      this.post({ type: 'failed', message: vscode.l10n.t(refusal) });
       return undefined;
     }
     if (!path.isAbsolute(request.path.trim())) {
-      this.post({ type: 'failed', message: 'Write the whole path, starting from the drive or the root (Browse… finds it).' });
+      this.post({ type: 'failed', message: vscode.l10n.t('Write the whole path, starting from the drive or the root (Browse… finds it).') });
       return undefined;
     }
     const target = request.path.trim();
@@ -238,12 +238,12 @@ export class ExportSession implements vscode.Disposable {
     try {
       const stats = await fs.stat(target);
       if (layout === 'file') {
-        if (stats.isDirectory()) throw new Error(`${target} is a folder: choose a file name.`);
-        return this.hooks.confirm(`Replace ${path.basename(target)}?`, `${target} already exists.`);
+        if (stats.isDirectory()) throw new Error(vscode.l10n.t('{0} is a folder: choose a file name.', target));
+        return this.hooks.confirm(vscode.l10n.t('Replace {0}?', path.basename(target)), vscode.l10n.t('{0} already exists.', target));
       }
-      if (!stats.isDirectory()) throw new Error(`${target} is a file: choose a folder.`);
+      if (!stats.isDirectory()) throw new Error(vscode.l10n.t('{0} is a file: choose a folder.', target));
       const entries = await fs.readdir(target);
-      return entries.length === 0 || this.hooks.confirm(`Write in ${path.basename(target)}?`, `The folder already has ${count(entries.length)} ${entries.length === 1 ? 'item' : 'items'}. Files with the same names are replaced.`);
+      return entries.length === 0 || this.hooks.confirm(vscode.l10n.t('Write in {0}?', path.basename(target)), vscode.l10n.t('The folder already has {0} {1}. Files with the same names are replaced.', count(entries.length), vscode.l10n.t(entries.length === 1 ? 'item' : 'items')));
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true;
       throw err;
@@ -297,7 +297,7 @@ export function create(deps: ExportDeps): Implementation {
     if (profiles.length === 1) return profiles[0].id;
     const picked = await showPick(
       profiles.map((p) => ({ label: p.name, description: p.engine, id: p.id })),
-      { title: 'Export', placeHolder: 'Which connection?' },
+      { title: vscode.l10n.t('Export'), placeHolder: vscode.l10n.t('Which connection?') },
     );
     return picked?.id;
   }

@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // What a Redis reply looks like on screen. The console shows it as redis-cli does (`(integer) 5`, `1) "a"`, `(nil)`), a value in the key viewer is text
 // when it is valid UTF-8 and hexadecimal when it is not, and a time to live is words. Pure.
 
@@ -65,7 +66,7 @@ function bulk(value: Buffer): string {
 /** A reply as text, the way redis-cli prints it. */
 export function formatReply(reply: Reply, indent = 0): string {
   if (reply === null || reply === undefined) return '(nil)';
-  if (reply instanceof RedisError) return `(error) ${reply.message}`;
+  if (reply instanceof RedisError) return tr('(error) {0}', reply.message);
   if (typeof reply === 'number' || typeof reply === 'bigint') return `(integer) ${reply}`;
   if (typeof reply === 'string') return reply === 'OK' || /^[A-Z]+$/.test(reply) ? reply : quote(reply);
   if (Buffer.isBuffer(reply)) return bulk(reply);

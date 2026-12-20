@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // The Redis connections that are open: when each is connected, its session (loaded from a bundle of its own the first time one is needed), its password
 // and SSH tunnel. The SQL side has its own manager and a data worker; Redis needs neither, so this is smaller and talks to the server from the extension host.
 import { readFile } from 'node:fs/promises';
@@ -103,7 +104,7 @@ export class RedisManager implements vscode.Disposable {
 
   private async open(id: string): Promise<RedisSession> {
     const profile = this.store.getRedis(id);
-    if (!profile) throw new Error(`Unknown connection: ${id}`);
+    if (!profile) throw new Error(tr('Unknown connection: {0}', id));
     this.set(id, { kind: 'connecting' });
     let prompted = false;
     try {
@@ -142,7 +143,7 @@ export class RedisManager implements vscode.Disposable {
     const mode = profile.ssl ?? 'disable';
     let tls: RedisConnectOptions['tls'];
     if (mode !== 'disable') {
-      const [ca, cert, key] = await Promise.all([readPem(profile.sslCa, 'CA certificate'), readPem(profile.sslCert, 'client certificate'), readPem(profile.sslKey, 'client key')]);
+      const [ca, cert, key] = await Promise.all([readPem(profile.sslCa, tr('CA certificate')), readPem(profile.sslCert, tr('client certificate')), readPem(profile.sslKey, tr('client key'))]);
       // through a tunnel the address is local but the certificate is the server's: it is checked against the name that was typed
       tls = { rejectUnauthorized: mode === 'verify', ...(ca ? { ca } : {}), ...(cert ? { cert } : {}), ...(key ? { key } : {}), ...(via && !/^\d+\.\d+\.\d+\.\d+$/.test(profile.host) ? { servername: profile.host } : {}) };
     }
@@ -187,6 +188,6 @@ async function readPem(path: string | undefined, what: string): Promise<string |
   try {
     return await readFile(path.replace(/^~(?=[\\/])/, homedir()), 'utf8');
   } catch (err) {
-    throw new Error(`Cannot read the ${what} ${path} (${err instanceof Error ? err.message : String(err)}).`);
+    throw new Error(tr('Cannot read the {0} {1} ({2}).', what, path, err instanceof Error ? err.message : String(err)));
   }
 }

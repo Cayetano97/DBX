@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
-import { allowedIds, migratedList } from './allow.ts';
+import { allowedIds, migratedList, projectMcpConfig } from './allow.ts';
 import { createBackend } from './backend.ts';
 import { createHandler, type McpConnection, type McpOptions } from './core.ts';
 import { startMcpHttp, type McpHttp } from './http.ts';
@@ -120,7 +120,7 @@ class McpService implements vscode.Disposable {
         const inUse = /EADDRINUSE/.test(message);
         if (inUse) this.busy = port();
         this.deps.log.warn(`MCP could not start: ${message}`);
-        if (!(inUse && quiet)) void showError(inUse ? `DBX MCP: port ${port()} is in use. Choose another in dbx.mcp.port.` : `DBX MCP could not start: ${message}`);
+        if (!(inUse && quiet)) void showError(inUse ? vscode.l10n.t('DBX MCP: port {0} is in use. Choose another in dbx.mcp.port.', port()) : vscode.l10n.t('DBX MCP could not start: {0}', message));
       }
     }
     this.refresh();
@@ -128,8 +128,8 @@ class McpService implements vscode.Disposable {
 
   refresh(): void {
     if (this.busy !== undefined) {
-      this.item.text = '$(warning) MCP · port in use';
-      this.item.tooltip = new vscode.MarkdownString(`The MCP server could not start: port ${this.busy} is held by another program, most likely another window of this editor that is already serving it. A client can use that one; or choose another port in \`dbx.mcp.port\`.`);
+      this.item.text = `$(warning) ${vscode.l10n.t('MCP · port in use')}`;
+      this.item.tooltip = new vscode.MarkdownString(vscode.l10n.t('The MCP server could not start: port {0} is held by another program, most likely another window of this editor that is already serving it. A client can use that one; or choose another port in `dbx.mcp.port`.', this.busy));
       this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
       this.item.show();
       this.changed.fire();
@@ -141,11 +141,11 @@ class McpService implements vscode.Disposable {
       return;
     }
     const n = this.allowed().length;
-    this.item.text = `$(plug) MCP${n === 0 ? ' (no connections)' : ` · ${n}`}`;
+    this.item.text = `$(plug) MCP${n === 0 ? ` ${vscode.l10n.t('(no connections)')}` : ` · ${n}`}`;
     this.item.tooltip = new vscode.MarkdownString(
       n === 0
-        ? `DBX MCP server is on (127.0.0.1:${this.server.port}) but shares **no connections**: choose which with *DBX: MCP: Choose Connections*.`
-        : `DBX MCP server is on (127.0.0.1:${this.server.port}), read-only, for: ${this.allowed().map((c) => c.name).join(', ')}.`,
+        ? vscode.l10n.t('DBX MCP server is on (127.0.0.1:{0}) but shares **no connections**: choose which with *DBX: MCP: Choose Connections*.', this.server.port)
+        : vscode.l10n.t('DBX MCP server is on (127.0.0.1:{0}), read-only, for: {1}.', this.server.port, this.allowed().map((c) => c.name).join(', ')),
     );
     this.item.backgroundColor = n === 0 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     this.item.show();
@@ -208,11 +208,37 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
     const ids = allowedIds(allowedEntries(), profiles);
     const picked = await showPick(
       profiles.map((p) => ({ label: p.name, id: p.id, description: [p.engine, p.environment].filter(Boolean).join(' · '), detail: p.environment === 'production' || p.environment === 'prod' ? 'Production: what a query returns goes to the model.' : undefined, picked: ids.has(p.id) })),
-      { canPickMany: true, title: 'Connections the MCP server may read', placeHolder: 'Everything a query returns is sent to the model, so share only what you are happy to show it' },
+      { canPickMany: true, title: vscode.l10n.t('Connections the MCP server may read'), placeHolder: vscode.l10n.t('Everything a query returns is sent to the model, so share only what you are happy to show it') },
     );
     if (!picked) return;
     await config().update('connections', picked.map((p: { id: string }) => p.id), vscode.ConfigurationTarget.Global);
     service.refresh();
+  }
+
+  async function writeProjectConfig(): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) return void showInfo('Open a folder first: the .mcp.json entry goes in its root.');
+    if (!(await ensureOn())) return;
+    const uri = vscode.Uri.joinPath(folder.uri, '.mcp.json');
+    let existing: string | undefined;
+    try {
+      existing = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'FileNotFound') return void showError(vscode.l10n.t('DBX MCP: could not read the .mcp.json: {0}', err instanceof Error ? err.message : String(err)));
+    }
+    let merged: ReturnType<typeof projectMcpConfig>;
+    try {
+      merged = projectMcpConfig(existing, url());
+    } catch (err) {
+      return void showError(vscode.l10n.t(err instanceof Error ? err.message : String(err)));
+    }
+    if (!merged.changed) return void showInfo('The .mcp.json entry for DBX is already there.');
+    try {
+      await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(merged.text));
+    } catch (err) {
+      return void showError(vscode.l10n.t('DBX MCP: could not write the .mcp.json: {0}', err instanceof Error ? err.message : String(err)));
+    }
+    void showInfo('The .mcp.json entry for DBX was written in this project. Set DBX_MCP_TOKEN to the token (DBX: MCP: Copy Token): it is not stored in the file.');
   }
 
   const commands: [string, () => Promise<void> | void][] = [
@@ -228,12 +254,30 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
       },
     ],
     [
+      'dbx.mcp.copyClaudeUserCommand',
+      async () => {
+        if (!(await ensureOn())) return;
+        await warnNoConnections();
+        await copy(`claude mcp add --transport http --scope user dbx ${url()} --header "Authorization: Bearer ${await service.token()}"`, vscode.l10n.t('The command'));
+      },
+    ],
+    [
+      'dbx.mcp.copyClaudeProjectCommand',
+      async () => {
+        if (!(await ensureOn())) return;
+        await warnNoConnections();
+        // Project scope lands in a .mcp.json meant to be shared, so the token travels as an environment variable, never in the command.
+        await copy(`claude mcp add --transport http --scope project dbx ${url()} --header 'Authorization: Bearer \${DBX_MCP_TOKEN}'`, vscode.l10n.t('The command for Claude Code in this project (set DBX_MCP_TOKEN to the token: copy it with DBX: MCP: Copy Token)'));
+      },
+    ],
+    ['dbx.mcp.writeProjectConfig', writeProjectConfig],
+    [
       'dbx.mcp.copyConfig',
       async () => {
         if (!(await ensureOn())) return;
         await warnNoConnections();
         // the token stays out of the file: the client reads it from an environment variable
-        await copy(JSON.stringify({ mcpServers: { dbx: { type: 'http', url: url(), headers: { Authorization: 'Bearer ${DBX_MCP_TOKEN}' } } } }, null, 2), 'The .mcp.json entry (set the DBX_MCP_TOKEN variable to the token: copy it with DBX: MCP: Copy Token)');
+        await copy(JSON.stringify({ mcpServers: { dbx: { type: 'http', url: url(), headers: { Authorization: 'Bearer ${DBX_MCP_TOKEN}' } } } }, null, 2), vscode.l10n.t('The .mcp.json entry (set the DBX_MCP_TOKEN variable to the token: copy it with DBX: MCP: Copy Token)'));
       },
     ],
     [
@@ -258,17 +302,49 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
           ? [{ label: '$(debug-start) Turn on', id: 'dbx.mcp.enable' }]
           : [
               { label: '$(copy) Copy the command for Claude Code', id: 'dbx.mcp.copyClaudeCommand' },
+              { label: '$(copy) Copy the command for Claude Code in all projects', id: 'dbx.mcp.copyClaudeUserCommand' },
+              { label: '$(copy) Copy the command for Claude Code in this project', id: 'dbx.mcp.copyClaudeProjectCommand' },
+              { label: '$(json) Write a .mcp.json entry in this project', id: 'dbx.mcp.writeProjectConfig' },
               { label: '$(json) Copy a .mcp.json entry', id: 'dbx.mcp.copyConfig' },
               { label: '$(key) Copy the token', id: 'dbx.mcp.copyToken' },
               { label: '$(database) Choose connections', id: 'dbx.mcp.chooseConnections' },
               { label: '$(refresh) New token', id: 'dbx.mcp.regenerateToken' },
               { label: '$(debug-stop) Turn off', id: 'dbx.mcp.disable' },
             ];
-        const pick = await showPick(items, { placeHolder: !enabled() ? 'The MCP server is off' : service.running === undefined ? 'The MCP server is on but not running' : `MCP server on ${url()}` });
+        const pick = await showPick(items, { placeHolder: !enabled() ? 'The MCP server is off' : service.running === undefined ? 'The MCP server is on but not running' : vscode.l10n.t('MCP server on {0}', url()) });
         if (pick) await vscode.commands.executeCommand(pick.id);
       },
     ],
   ];
+
+  // The editor's own MCP discovery: DBX declares itself like any other MCP server, and the editor holds the token in
+  // memory, never in a file. Off means not offered; another window holding the port still serves this one.
+  const mcpChanged = new vscode.EventEmitter<void>();
+  const version = String((deps.context.extension.packageJSON as { version?: string }).version ?? '0');
+  const definition = async (): Promise<vscode.McpHttpServerDefinition | undefined> => {
+    if (!enabled()) return undefined;
+    if (service.running === undefined && service.status().busy === undefined) await service.sync(false, true);
+    if (service.running === undefined && service.status().busy === undefined) return undefined;
+    return new vscode.McpHttpServerDefinition(vscode.l10n.t('DBX databases'), vscode.Uri.parse(url()), { Authorization: `Bearer ${await service.token()}` }, version);
+  };
+  const provider: vscode.McpServerDefinitionProvider = {
+    onDidChangeMcpServerDefinitions: mcpChanged.event,
+    provideMcpServerDefinitions: () => definition().then((d) => (d ? [d] : [])),
+    resolveMcpServerDefinition: async (server) => {
+      const fresh = await definition();
+      if (!fresh || !(server instanceof vscode.McpHttpServerDefinition)) return fresh;
+      server.uri = fresh.uri;
+      server.headers = fresh.headers;
+      return server;
+    },
+  };
+  const unsubscribe = service.onDidChange(() => mcpChanged.fire());
+  let providerDisposable: vscode.Disposable | undefined;
+  try {
+    providerDisposable = vscode.lm.registerMcpServerDefinitionProvider('dbx.mcp', provider);
+  } catch (err) {
+    deps.log.warn(`MCP: could not register with the editor's MCP discovery: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   // A failure to rewrite the list is not a reason to keep the server off: the names it has still work, and the next store change tries again.
   const migrate = (): Promise<void> =>
@@ -278,6 +354,9 @@ export function registerMcp(deps: McpDeps): { api: McpApi; disposables: vscode.D
   void migrate().then(() => service.sync(false, true));
   const disposables = [
     service,
+    mcpChanged,
+    unsubscribe,
+    ...(providerDisposable ? [providerDisposable] : []),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dbx.mcp.enabled') || e.affectsConfiguration('dbx.mcp.port') || e.affectsConfiguration('dbx.mcp.maxRows') || e.affectsConfiguration('dbx.mcp.defaultRows') || e.affectsConfiguration('dbx.mcp.timeoutSeconds')) void service.sync(true);
       // (a name written in the list is turned into the id of its connection right away: renaming it later must not take the access away)

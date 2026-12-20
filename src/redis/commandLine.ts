@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Reading what is typed in the console the way redis-cli does: words split by spaces, "double quotes" with escapes (\n \r \t \b \a \xHH \" \\), 'single
 // quotes' where only \' is an escape, and `#` or `//` lines are comments. The arguments come out as bytes: a \xHH is a byte, not a character, so binary
 // values can be written. Pure.
@@ -46,9 +47,9 @@ export function splitCommand(line: string): CommandResult {
         push(ch);
         i++;
       }
-      if (!closed) return { ok: false, error: 'Unbalanced quotes: a double quote is not closed.' };
+      if (!closed) return { ok: false, error: tr('Unbalanced quotes: a double quote is not closed.') };
       // a closing quote has to be followed by a space or the end
-      if (i < n && !isSpace(line[i])) return { ok: false, error: 'A closing quote must be followed by a space.' };
+      if (i < n && !isSpace(line[i])) return { ok: false, error: tr('A closing quote must be followed by a space.') };
     } else if (c === "'") {
       i++;
       let closed = false;
@@ -67,8 +68,8 @@ export function splitCommand(line: string): CommandResult {
         push(ch);
         i++;
       }
-      if (!closed) return { ok: false, error: 'Unbalanced quotes: a single quote is not closed.' };
-      if (i < n && !isSpace(line[i])) return { ok: false, error: 'A closing quote must be followed by a space.' };
+      if (!closed) return { ok: false, error: tr('Unbalanced quotes: a single quote is not closed.') };
+      if (i < n && !isSpace(line[i])) return { ok: false, error: tr('A closing quote must be followed by a space.') };
     } else {
       while (i < n && !isSpace(line[i])) {
         // a quote in the middle of a bare word is part of the word

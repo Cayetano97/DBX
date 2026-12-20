@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Writing rows as CSV (RFC 4180): what a field looks like, and a file written from batches of rows as they arrive, with the
 // memory of one batch, a limit on how fast it is produced (the disk's), a way to stop it and no half-written file left behind.
 import { createWriteStream, promises as fs } from 'node:fs';
@@ -8,9 +9,9 @@ export const DEFAULT_CSV: CsvOptions = { delimiter: ',', header: true, nullText:
 
 /** Why these options cannot be written, or undefined when they can. */
 export function checkCsvOptions(o: CsvOptions): string | undefined {
-  if (o.delimiter.length !== 1) return 'The delimiter is one character.';
-  if (o.delimiter === '"' || o.delimiter === '\r' || o.delimiter === '\n') return 'The delimiter cannot be a quote or a line break.';
-  if (o.nullText.includes(o.delimiter) || /["\r\n]/.test(o.nullText)) return 'What NULL is written as cannot have the delimiter, quotes or line breaks in it.';
+  if (o.delimiter.length !== 1) return tr('The delimiter is one character.');
+  if (o.delimiter === '"' || o.delimiter === '\r' || o.delimiter === '\n') return tr('The delimiter cannot be a quote or a line break.');
+  if (o.nullText.includes(o.delimiter) || /["\r\n]/.test(o.nullText)) return tr('What NULL is written as cannot have the delimiter, quotes or line breaks in it.');
   return undefined;
 }
 

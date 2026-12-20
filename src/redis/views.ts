@@ -117,7 +117,7 @@ export class KeyPanel {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
           break;
         case 'console':
           await vscode.commands.executeCommand('dbx.redis.openConsole', { kind: 'redisDb', conn: this.conn, db: this.db, keys: 0 });
@@ -191,7 +191,7 @@ export class KeyPanel {
   private async rename(): Promise<void> {
     const profile = this.profile();
     if (!profile) return;
-    const to = await showInput({ title: 'Rename key', prompt: `New name for ${this.key}`, value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'That is the name it has' : undefined) });
+    const to = await showInput({ title: vscode.l10n.t('Rename key'), prompt: vscode.l10n.t('New name for {0}', this.key), value: this.key, ignoreFocusOut: true, validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : v === this.key ? vscode.l10n.t('That is the name it has') : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Rename a key', `${this.key} → ${to}`))) return;
     const session = await this.deps.redis.session(this.conn);
@@ -210,7 +210,7 @@ export class KeyPanel {
     if (!profile) return;
     const session = await this.deps.redis.session(this.conn);
     const suggestion = await freeCopyName(session, this.db, this.key);
-    const to = await showInput({ title: 'Duplicate key', prompt: `Name of the copy of ${this.key}`, value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? 'A key needs a name' : v === this.key ? 'Choose another name' : undefined) });
+    const to = await showInput({ title: vscode.l10n.t('Duplicate key'), prompt: vscode.l10n.t('Name of the copy of {0}', this.key), value: suggestion, ignoreFocusOut: true, validateInput: (v) => (v === '' ? vscode.l10n.t('A key needs a name') : v === this.key ? vscode.l10n.t('Choose another name') : undefined) });
     if (to === undefined) return;
     if (!(await allowWrite(profile, 'Copy a key', `${this.key} → ${to}`))) return;
     if (!(await session.copy(this.db, this.key, to, false))) {
@@ -278,7 +278,7 @@ export class ConsolePanel {
           this.post({ type: 'init', init: { connection: profile.name, ...(profile.environment ? { environment: profile.environment } : {}), db: this.db, readOnly: profile.readOnly === true, version: session.version, history: this.history() } });
         } catch (err) {
           this.post({ type: 'init', init: { connection: profile.name, db: this.db, readOnly: profile.readOnly === true, version: '', history: this.history() } });
-          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: `(error) ${err instanceof Error ? err.message : String(err)}`, ok: false, ms: 0 } });
+          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: vscode.l10n.t('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
         }
         break;
       }
@@ -287,7 +287,7 @@ export class ConsolePanel {
         break;
       case 'copy':
         await vscode.env.clipboard.writeText(m.text);
-        void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+        void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
         break;
       case 'run':
         await this.run(m.text);
@@ -321,7 +321,7 @@ export class ConsolePanel {
         this.post({ type: 'result', entry });
       });
     } catch (err) {
-      this.post({ type: 'result', entry: { id: -1, command: text, text: `(error) ${err instanceof Error ? err.message : String(err)}`, ok: false, ms: 0 } });
+      this.post({ type: 'result', entry: { id: -1, command: text, text: vscode.l10n.t('(error) {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
     } finally {
       this.running = false;
       this.post({ type: 'busy', busy: false });

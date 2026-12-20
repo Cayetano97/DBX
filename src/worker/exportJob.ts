@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Exporting tables and views to files: a table, a schema or a whole database. Each table is read on a connection of its own through
 // `openRows` (no table session: no key positioning to build, no view to set up), so a database of hundreds of tables costs what its rows
 // cost. In a folder the tables are read side by side; in one file they follow each other. A file is written under another name and put
@@ -35,7 +36,7 @@ const MAX_PARALLEL = 8;
 function sliceWhere(dialect: Dialect, slice: ExportSlice): string | undefined {
   const q = quoteIdent(dialect, slice.column);
   const whole = (value: string): string => {
-    if (!/^-?\d+$/.test(value)) throw new Error('A part of a table is cut at whole numbers.');
+    if (!/^-?\d+$/.test(value)) throw new Error(tr('A part of a table is cut at whole numbers.'));
     return value;
   };
   const parts = [slice.from === null ? '' : `${q} >= ${whole(slice.from)}`, slice.to === null ? '' : `${q} < ${whole(slice.to)}`].filter((part) => part !== '');
@@ -178,16 +179,16 @@ export async function runExportJob(conn: DbConnection, dialect: Dialect, spec: E
     throw new Error(message);
   };
 
-  if (spec.items.length === 0) failed('Nothing was chosen to export.');
-  if (!spec.data && !spec.structure) failed('Choose the data, the structure or both.');
-  if (spec.path.trim() === '') failed('Say where to write the export.');
+  if (spec.items.length === 0) failed(tr('Nothing was chosen to export.'));
+  if (!spec.data && !spec.structure) failed(tr('Choose the data, the structure or both.'));
+  if (spec.path.trim() === '') failed(tr('Say where to write the export.'));
   // what is written as SQL: the statements, with the rows when asked for; without rows there is nothing else to write
   const sql = spec.format === 'sql' || !spec.data;
   if (spec.data && (spec.format === 'csv' || spec.format === 'tsv')) {
     const refusal = checkCsvOptions(spec.csv);
     if (refusal) failed(refusal);
   }
-  if (spec.layout === 'file' && spec.structure && spec.data && !sql) failed('The structure goes in SQL: choose SQL, or a folder.');
+  if (spec.layout === 'file' && spec.structure && spec.data && !sql) failed(tr('The structure goes in SQL: choose SQL, or a folder.'));
 
   const dateText = new Date().toISOString().slice(0, 19).replace('T', ' ');
   const header = (): string => `${commentLine(`DBX export · ${dialectInfo(dialect).label} ${conn.serverVersion.split(/[\s(]/)[0]} · ${dateText} UTC`)}\n`;
@@ -202,28 +203,28 @@ export async function runExportJob(conn: DbConnection, dialect: Dialect, spec: E
     if (signal.aborted) break;
     try {
       const base = await conn.columns(item.schema, item.name);
-      if (base.length === 0) failed(`${item.schema}.${item.name} has no columns, or does not exist.`);
+      if (base.length === 0) failed(tr('{0}.{1} has no columns, or does not exist.', item.schema, item.name));
       const wanted = item.columns && item.columns.length > 0 ? new Set(item.columns) : undefined;
-      if (wanted) for (const name of wanted) if (!base.some((c) => c.name === name)) failed(`${item.schema}.${item.name} has no column named ${name}.`);
+      if (wanted) for (const name of wanted) if (!base.some((c) => c.name === name)) failed(tr('{0}.{1} has no column named {2}.', item.schema, item.name, name));
       let columns = wanted ? base.filter((c) => wanted.has(c.name)) : base;
       let table: TableDef | undefined;
       let facts: SqlTableFacts | undefined;
       let rows = spec.data;
       if (sql && item.kind === 'foreign') {
-        notes.push(`${item.schema}.${item.name} is a foreign table: it is not in the SQL.`);
+        notes.push(tr('{0}.{1} is a foreign table: it is not in the SQL.', item.schema, item.name));
         continue;
       }
       if (sql && item.kind !== 'table') {
         // a view holds no rows of its own: its definition is written, not its rows
         rows = false;
-        if (spec.data) notes.push(`${item.schema}.${item.name} is a view: ${spec.structure ? 'its definition is written, not its rows' : 'its rows are not written as SQL (only a table\'s are)'}.`);
+        if (spec.data) notes.push(tr('{0}.{1} is a view: {2}.', item.schema, item.name, spec.structure ? tr('its definition is written, not its rows') : tr("its rows are not written as SQL (only a table's are)")));
       }
       if (item.kind === 'table' && sql) {
         table = await conn.tableDefinition(item.schema, item.name);
         if (rows) {
           const defs = new Map(table.columns.map((c) => [c.name, c]));
           const left = columns.filter((c) => !(defs.get(c.name) && unwritable(dialect, defs.get(c.name)!)));
-          if (left.length < columns.length) notes.push(`${item.schema}.${item.name}: ${columns.length - left.length === 1 ? 'a column that the server computes or does not let be written is' : 'columns that the server computes or does not let be written are'} not in the rows.`);
+          if (left.length < columns.length) notes.push(tr('{0}.{1}: {2} not in the rows.', item.schema, item.name, columns.length - left.length === 1 ? tr('a column that the server computes or does not let be written is') : tr('columns that the server computes or does not let be written are')));
           columns = left;
           const given = columns.map((c) => defs.get(c.name)).filter((c): c is ColumnDef => c !== undefined);
           facts = {
@@ -233,17 +234,17 @@ export async function runExportJob(conn: DbConnection, dialect: Dialect, spec: E
           };
         }
       }
-      if (rows && columns.length === 0) failed(`No column of ${item.schema}.${item.name} can be written.`);
+      if (rows && columns.length === 0) failed(tr('No column of {0}.{1} can be written.', item.schema, item.name));
       prepared.push({ item, label: label(item), columns, table, facts, rows });
     } catch (err) {
       errors.push({ table: `${item.schema}.${item.name}`, message: asError(err) });
       // one file holds all of it: a table that is missing would leave the rest of it unable to load
-      if (spec.layout === 'file' && sql) failed(`Could not read ${item.schema}.${item.name}: ${asError(err)}`);
+      if (spec.layout === 'file' && sql) failed(tr('Could not read {0}.{1}: {2}', item.schema, item.name, asError(err)));
     }
   }
   const stopped = (): ExportJobResult => ({ files, rows: total.rows, bytes: total.bytes, ms: performance.now() - started, cancelled: true, errors, notes });
   if (signal.aborted) return stopped();
-  if (spec.layout === 'file' && !sql && prepared.length !== 1) failed(errors[0]?.message ?? 'One file holds one table: choose a folder to export several.');
+  if (spec.layout === 'file' && !sql && prepared.length !== 1) failed(errors[0]?.message ?? tr('One file holds one table: choose a folder to export several.'));
 
   let finished = 0;
   const running = new Set<string>();
@@ -275,10 +276,10 @@ export async function runExportJob(conn: DbConnection, dialect: Dialect, spec: E
         const info: DefinitionInfo = await conn.definition(p.item.schema, p.item.name, p.item.kind);
         afters.push(viewStatement(dialect, p.item.kind, p.item.schema, p.item.name, info, major));
       } catch (err) {
-        errors.push({ table: `${p.item.schema}.${p.item.name}`, message: `its definition could not be read: ${asError(err)}` });
+        errors.push({ table: `${p.item.schema}.${p.item.name}`, message: tr('its definition could not be read: {0}', asError(err)) });
       }
     }
-    if (prepared.some((p) => p.item.kind === 'foreign')) notes.push('Foreign tables are not in the structure.');
+    if (prepared.some((p) => p.item.kind === 'foreign')) notes.push(tr('Foreign tables are not in the structure.'));
   }
   const pragma = dialect === 'sqlite' && wantsStructure;
 

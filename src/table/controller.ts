@@ -422,8 +422,8 @@ export class TableController implements vscode.Disposable {
   /** Changing a key changes which row everything else refers to: ask once, with the facts. */
   private async confirmKeyChange(column: string): Promise<boolean> {
     const answer = await showWarning(
-      `Change the value of "${column}"?`,
-      { modal: true, detail: `"${column}" identifies the row. Other tables that refer to it may stop matching, and rows that refer to the old value are not updated.` },
+      vscode.l10n.t('Change the value of "{0}"?', column),
+      { modal: true, detail: vscode.l10n.t('"{0}" identifies the row. Other tables that refer to it may stop matching, and rows that refer to the old value are not updated.', column) },
       'Change',
     );
     return answer === 'Change';
@@ -494,11 +494,11 @@ export class TableController implements vscode.Disposable {
     const problems = validateChanges(info.engine, this.rules(), doc.changes);
     if (problems.length > 0) {
       this.setProblems(problems);
-      throw new Error(`${problems[0].message}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);
+      throw new Error(`${problems[0].message}${problems.length > 1 ? ' ' + vscode.l10n.t('(and {0} more)', problems.length - 1) : ''}`);
     }
     const { ops, refs } = doc.changes.toOps();
     const reshapes = doc.changes.reshapes(info.keyColumns);
-    if (!(await confirmWrite(this.deps.store.get(this.target.conn), `Save ${ops.length} change${ops.length === 1 ? '' : 's'} to ${this.name}`))) throw new Error('Not saved: the changes are still pending.');
+    if (!(await confirmWrite(this.deps.store.get(this.target.conn), vscode.l10n.t('Save {0} {1} to {2}', ops.length, vscode.l10n.t(ops.length === 1 ? 'change' : 'changes'), this.name)))) throw new Error(vscode.l10n.t('Not saved: the changes are still pending.'));
     let result;
     try {
       result = await this.deps.manager.apply(session, ops);
@@ -606,7 +606,7 @@ export class TableController implements vscode.Disposable {
     if (old !== undefined) await manager.closeSession(old);
     try {
       const profile = store.get(conn);
-      if (!profile) throw new Error(`The connection "${conn}" is not in your settings any more.`);
+      if (!profile) throw new Error(vscode.l10n.t('The connection "{0}" is not in your settings any more.', conn));
       const cap = limitsOf(profile.limits).maxCellChars;
       const started = performance.now();
       // (the foreign keys are asked for while the table opens: the page is not kept waiting for a second round trip)
@@ -656,7 +656,7 @@ export class TableController implements vscode.Disposable {
     } catch (err) {
       if (this.disposed || generation !== this.generation) return;
       this.view = NO_VIEW;
-      const message = `The sort and filter could not be applied again, so the table is shown as it is. ${err instanceof Error ? err.message : String(err)}`;
+      const message = vscode.l10n.t('The sort and filter could not be applied again, so the table is shown as it is. {0}', err instanceof Error ? err.message : String(err));
       this.deps.log.warn(`[${this.name}] ${message}`);
       void showWarning(plain(vscode.l10n.t('{0}: {1}', this.name, message)));
     }

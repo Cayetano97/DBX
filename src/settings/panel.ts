@@ -53,7 +53,7 @@ function sqlCard(p: ConnectionProfile, connected: string): ConnectionCard {
   for (const [setting, prop] of Object.entries(CONNECTION_OVERRIDES)) {
     void setting;
     const has = prop === 'transactions' ? p.transactions !== undefined : p.limits?.[prop as keyof NonNullable<ConnectionProfile['limits']>] !== undefined;
-    if (has) overrides.push(OVERRIDE_WORDS[prop] ?? prop);
+    if (has) overrides.push(vscode.l10n.t(OVERRIDE_WORDS[prop] ?? prop));
   }
   return {
     id: p.id,
@@ -174,14 +174,14 @@ class SettingsPanel implements vscode.Disposable {
 
   private async setValue(key: string, value: unknown, target: SettingsTarget): Promise<void> {
     const def = SETTING_BY_KEY.get(key);
-    if (!def) return void this.post({ type: 'error', key, message: `Unknown setting ${key}` });
+    if (!def) return void this.post({ type: 'error', key, message: vscode.l10n.t('Unknown setting {0}', key) });
     const problem = validateSettingValue(def, value);
     if (problem) return void this.post({ type: 'error', key, message: problem });
     if (target === 'workspace' && (def.appOnly === true || def.globalOnly === true)) {
-      return void this.post({ type: 'error', key, message: 'This setting can only be set in your user settings' });
+      return void this.post({ type: 'error', key, message: vscode.l10n.t('This setting can only be set in your user settings') });
     }
     if (target === 'workspace' && !vscode.workspace.workspaceFolders?.length) {
-      return void this.post({ type: 'error', key, message: 'Open a folder to use workspace settings' });
+      return void this.post({ type: 'error', key, message: vscode.l10n.t('Open a folder to use workspace settings') });
     }
     try {
       if (def.key === 'dbx.theme') {
@@ -248,7 +248,10 @@ class SettingsPanel implements vscode.Disposable {
           break;
         case 'mcpChooseConnections': await exec('dbx.mcp.chooseConnections'); break;
         case 'mcpCopyClaude': await exec('dbx.mcp.copyClaudeCommand'); break;
+        case 'mcpCopyClaudeUser': await exec('dbx.mcp.copyClaudeUserCommand'); break;
+        case 'mcpCopyClaudeProject': await exec('dbx.mcp.copyClaudeProjectCommand'); break;
         case 'mcpCopyConfig': await exec('dbx.mcp.copyConfig'); break;
+        case 'mcpWriteProjectConfig': await exec('dbx.mcp.writeProjectConfig'); break;
         case 'mcpCopyToken': await exec('dbx.mcp.copyToken'); break;
         case 'mcpRegenerateToken': await exec('dbx.mcp.regenerateToken'); break;
         case 'editConnection': if (arg) await exec('dbx.connection.edit', this.nodeOf(arg)); break;
@@ -308,12 +311,12 @@ class SettingsPanel implements vscode.Disposable {
       })),
       ...store.listMongo().map((p): ConnectionCard => ({
         id: p.id, kind: 'mongo', name: p.name, engine: 'MongoDB',
-        endpoint: p.host, database: p.database || 'All databases', status: this.deps.mongoManager.state(p.id).kind,
+        endpoint: p.host, database: p.database || vscode.l10n.t('All databases'), status: this.deps.mongoManager.state(p.id).kind,
         ...(p.environment ? { environment: p.environment } : {}), ...(p.color ? { color: p.color } : {}),
         ...(p.readOnly ? { readOnly: true } : {}), ...(p.confirmWrites ? { confirmWrites: true } : {}),
         ...(p.ssh ? { ssh: true } : {}), ...(p.ssl && p.ssl !== 'disable' ? { tls: true } : {}),
         ...(p.group ? { group: p.group } : {}),
-        overrides: p.pageSize !== undefined ? ['page size'] : [],
+        overrides: p.pageSize !== undefined ? [vscode.l10n.t('page size')] : [],
       })),
     ];
     const themeEntries = await themes.list();

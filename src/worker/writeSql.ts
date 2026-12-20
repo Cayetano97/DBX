@@ -1,3 +1,4 @@
+import { tr } from '../shared/translate.ts';
 // Turns the changes a user made into statements: parameterized for the database, and as plain text for the preview.
 // Pure, so it is tested without a database; the engines only execute what comes out of here.
 import { commentLine, dialectInfo, paramMarker, quoteIdent } from '../sql/dialect.ts';
@@ -105,7 +106,7 @@ export function buildStatements(shape: WriteShape, ops: WriteOp[]): Statement[] 
 
   const find = (name: string): { column: ColumnInfo; write: ColumnWrite } => {
     const i = index.get(name);
-    if (i === undefined) throw new Error(`The table has no column "${name}".`);
+    if (i === undefined) throw new Error(tr('The table has no column "{0}".', name));
     return { column: columns[i], write: shape.write[i] };
   };
 
@@ -117,7 +118,7 @@ export function buildStatements(shape: WriteShape, ops: WriteOp[]): Statement[] 
   };
 
   const keySql = (key: string[], binder: Binder): string => {
-    if (key.length !== keyColumns.length) throw new Error(`The key has ${key.length} values but the table's key has ${keyColumns.length} columns.`);
+    if (key.length !== keyColumns.length) throw new Error(tr("The key has {0} values but the table's key has {1} columns.", key.length, keyColumns.length));
     return keyColumns
       .map((name, i) => {
         const { column } = find(name);
@@ -142,21 +143,21 @@ export function buildStatements(shape: WriteShape, ops: WriteOp[]): Statement[] 
   };
 
   const update = (op: Extract<WriteOp, { type: 'update' }>, at: number): Statement => {
-    if (op.cells.length === 0) throw new Error('An update without changes.');
+    if (op.cells.length === 0) throw new Error(tr('An update without changes.'));
     const binder = new Binder(engine, shape.inlineNumbers);
     const sets = op.cells.map((cell) => {
       const { column, write } = find(cell.column);
-      if (!write.updatable) throw new Error(`The column "${cell.column}" cannot be changed.`);
+      if (!write.updatable) throw new Error(tr('The column "{0}" cannot be changed.', cell.column));
       return `${quote(cell.column)} = ${valueSql(column, cell.value, binder)}`;
     });
     const where = [keySql(op.key, binder)];
     for (const cell of op.cells) if (!keyColumns.includes(cell.column)) where.push(sameSql(find(cell.column).column, cell.original, binder));
-    return { sql: `UPDATE ${rel} SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`, params: binder.params, op: at, kind: 'update', label: `Update row ${describeKey(keyColumns, op.key)}` };
+    return { sql: `UPDATE ${rel} SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`, params: binder.params, op: at, kind: 'update', label: tr('Update row {0}', describeKey(keyColumns, op.key)) };
   };
 
   const remove = (op: Extract<WriteOp, { type: 'delete' }>, at: number): Statement => {
     const binder = new Binder(engine, shape.inlineNumbers);
-    return { sql: `DELETE FROM ${rel} WHERE ${keySql(op.key, binder)}`, params: binder.params, op: at, kind: 'delete', label: `Delete row ${describeKey(keyColumns, op.key)}` };
+    return { sql: `DELETE FROM ${rel} WHERE ${keySql(op.key, binder)}`, params: binder.params, op: at, kind: 'delete', label: tr('Delete row {0}', describeKey(keyColumns, op.key)) };
   };
 
   const insert = (op: Extract<WriteOp, { type: 'insert' }>, at: number): Statement => {
@@ -166,12 +167,12 @@ export function buildStatements(shape: WriteShape, ops: WriteOp[]): Statement[] 
     for (const cell of op.cells) {
       const { column, write } = find(cell.column);
       if (cell.value.t === 'default') continue; // left out: the database fills it in (identity columns cannot be named at all)
-      if (!write.insertable) throw new Error(`The column "${cell.column}" cannot be given a value.`);
+      if (!write.insertable) throw new Error(tr('The column "{0}" cannot be given a value.', cell.column));
       names.push(quote(cell.column));
       values.push(valueSql(column, cell.value, binder));
     }
     const sql = names.length === 0 ? `INSERT INTO ${rel} DEFAULT VALUES` : `INSERT INTO ${rel} (${names.join(', ')}) VALUES (${values.join(', ')})`;
-    return { sql, params: binder.params, op: at, kind: 'insert', label: 'Insert a row' };
+    return { sql, params: binder.params, op: at, kind: 'insert', label: tr('Insert a row') };
   };
 
   // Deleting first lets a new row take the key of a deleted one; inserting last lets it refer to what the updates made.
@@ -249,7 +250,7 @@ export function inlineParams(engine: EngineKind, statement: Statement): string {
 const BEGIN: Record<EngineKind, string[]> = { pg: ['BEGIN;'], mssql: ['BEGIN TRANSACTION;'], mysql: ['START TRANSACTION;'], sqlite: ['BEGIN;'], oracle: [] };
 
 export function previewSql(engine: EngineKind, statements: Statement[]): string {
-  const lines = ['-- DBX preview. These statements run in one transaction when you save; nothing has been executed.', ...BEGIN[engine]];
+  const lines = [tr('-- DBX preview. These statements run in one transaction when you save; nothing has been executed.'), ...BEGIN[engine]];
   for (const statement of statements) lines.push(commentLine(statement.label), `${inlineParams(engine, statement)};`);
   lines.push(engine === 'mssql' ? 'COMMIT TRANSACTION;' : 'COMMIT;');
   return `${lines.join('\n')}\n`;
@@ -258,6 +259,6 @@ export function previewSql(engine: EngineKind, statements: Statement[]): string 
 /** What to tell the user when a statement found no row to change. */
 export function conflictMessage(statement: Statement): string {
   return statement.kind === 'delete'
-    ? `${statement.label}: the row is already gone.`
-    : `${statement.label}: the row was changed or removed in the database after you loaded it.`;
+    ? tr('{0}: the row is already gone.', statement.label)
+    : tr('{0}: the row was changed or removed in the database after you loaded it.', statement.label);
 }

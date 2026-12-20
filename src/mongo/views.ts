@@ -129,7 +129,7 @@ export class CollPanel {
           break;
         case 'copy':
           await vscode.env.clipboard.writeText(m.text);
-          void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+          void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
           break;
         case 'indexes':
           await this.indexes();
@@ -184,11 +184,11 @@ export class CollPanel {
     const profile = this.profile();
     if (!profile) return;
     const filter = parseDocument(this.query.filter, 'filter');
-    if (!filter.ok) return this.post({ type: 'error', message: `Filter: ${filter.error}` });
+    if (!filter.ok) return this.post({ type: 'error', message: vscode.l10n.t('Filter: {0}', filter.error) });
     const sort = parseOptionalDocument(this.query.sort, 'sort');
-    if (!sort.ok) return this.post({ type: 'error', message: `Sort: ${sort.error}` });
+    if (!sort.ok) return this.post({ type: 'error', message: vscode.l10n.t('Sort: {0}', sort.error) });
     const projection = parseOptionalDocument(this.query.projection, 'projection');
-    if (!projection.ok) return this.post({ type: 'error', message: `Projection: ${projection.error}` });
+    if (!projection.ok) return this.post({ type: 'error', message: vscode.l10n.t('Projection: {0}', projection.error) });
     const token = ++this.loading;
     const query = this.query;
     this.post({ type: 'busy', busy: true });
@@ -239,7 +239,7 @@ export class CollPanel {
     if (!(await session.update(this.db, this.coll, id, changes.set, changes.unset))) return this.post({ type: 'error', message: vscode.l10n.t('The document is not there any more.') });
     this.touched();
     this.post({ type: 'saved', id });
-    this.post({ type: 'notice', message: `Saved: ${names.join(', ')}` });
+    this.post({ type: 'notice', message: vscode.l10n.t('Saved: {0}', names.join(', ')) });
     await this.load();
   }
 
@@ -285,14 +285,14 @@ export class CollPanel {
     const profile = this.profile();
     if (!profile) return;
     const keys = parseDocument(keysText, 'keys');
-    if (!keys.ok) return this.post({ type: 'error', message: `Keys: ${keys.error}` });
-    if (Object.keys(keys.value).length === 0) return this.post({ type: 'error', message: 'An index needs at least one key, like { field: 1 }.' });
+    if (!keys.ok) return this.post({ type: 'error', message: vscode.l10n.t('Keys: {0}', keys.error) });
+    if (Object.keys(keys.value).length === 0) return this.post({ type: 'error', message: vscode.l10n.t('An index needs at least one key, like { field: 1 }.') });
     const options = parseOptionalDocument(optionsText, 'options');
-    if (!options.ok) return this.post({ type: 'error', message: `Options: ${options.error}` });
-    if (!(await allowWrite(profile, 'Create an index', `${this.db}.${this.coll} · ${toShell(keys.value, 0)}`))) return;
+    if (!options.ok) return this.post({ type: 'error', message: vscode.l10n.t('Options: {0}', options.error) });
+    if (!(await allowWrite(profile, vscode.l10n.t('Create an index'), `${this.db}.${this.coll} · ${toShell(keys.value, 0)}`))) return;
     const session = await this.deps.mongo.session(this.conn);
     const name = await session.createIndex(this.db, this.coll, keys.value, options.value);
-    this.post({ type: 'notice', message: `Index ${name} was created.` });
+    this.post({ type: 'notice', message: vscode.l10n.t('Index {0} was created.', name) });
     await this.indexes();
   }
 
@@ -300,10 +300,10 @@ export class CollPanel {
     const profile = this.profile();
     if (!profile) return;
     if (name === '_id_') return this.post({ type: 'error', message: vscode.l10n.t('The index on _id cannot be dropped.') });
-    if (!(await allowWrite(profile, `Drop the index ${name}`, `${this.db}.${this.coll}`, true))) return;
+    if (!(await allowWrite(profile, vscode.l10n.t('Drop the index {0}', name), `${this.db}.${this.coll}`, true))) return;
     const session = await this.deps.mongo.session(this.conn);
     await session.dropIndex(this.db, this.coll, name);
-    this.post({ type: 'notice', message: `Index ${name} was dropped.` });
+    this.post({ type: 'notice', message: vscode.l10n.t('Index {0} was dropped.', name) });
     await this.indexes();
   }
 }
@@ -351,7 +351,7 @@ export class ConsolePanel {
   }
 
   private label(): string {
-    return `MongoDB ${this.version} · ${this.state.db || '(no database: use <name>)'}`.replace('MongoDB  ·', 'MongoDB ·');
+    return `MongoDB ${this.version} · ${this.state.db || vscode.l10n.t('(no database: use <name>)')}`.replace('MongoDB  ·', 'MongoDB ·');
   }
 
   private async handle(m: FromConsole): Promise<void> {
@@ -359,14 +359,14 @@ export class ConsolePanel {
       case 'ready': {
         const profile = this.deps.mongo.profile(this.conn);
         if (!profile) return;
-        const base = { connection: profile.name, ...(profile.environment ? { environment: profile.environment } : {}), db: 0, readOnly: profile.readOnly === true, history: this.history(), placeholder: 'db.users.find({ age: { $gt: 30 } }).sort({ name: 1 }) · use shop · show collections   (Enter runs, Shift+Enter adds a line, Up and Down walk the history)' };
+        const base = { connection: profile.name, ...(profile.environment ? { environment: profile.environment } : {}), db: 0, readOnly: profile.readOnly === true, history: this.history(), placeholder: vscode.l10n.t('db.users.find({ age: { $gt: 30 } }).sort({ name: 1 }) · use shop · show collections   (Enter runs, Shift+Enter adds a line, Up and Down walk the history)') };
         try {
           const session = await this.deps.mongo.session(this.conn);
           this.version = session.info.version;
           this.post({ type: 'init', init: { ...base, version: this.version, label: this.label() } });
         } catch (err) {
-          this.post({ type: 'init', init: { ...base, version: '', label: 'not connected' } });
-          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: `Error: ${err instanceof Error ? err.message : String(err)}`, ok: false, ms: 0 } });
+          this.post({ type: 'init', init: { ...base, version: '', label: vscode.l10n.t('not connected') } });
+          this.post({ type: 'result', entry: { id: 0, command: 'connect', text: vscode.l10n.t('Error: {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
         }
         break;
       }
@@ -375,7 +375,7 @@ export class ConsolePanel {
         break;
       case 'copy':
         await vscode.env.clipboard.writeText(m.text);
-        void vscode.window.setStatusBarMessage(`$(check) ${m.what} was copied`, 2500);
+        void vscode.window.setStatusBarMessage(vscode.l10n.t('$(check) {0} was copied', vscode.l10n.t(m.what)), 2500);
         break;
       case 'run':
         await this.run(m.text);
@@ -397,7 +397,7 @@ export class ConsolePanel {
       confirmWrites: profile.confirmWrites === true,
       isCancelled: () => this.cancelled,
       confirm: async (kind, what) => {
-        const title = kind === 'dangerous' ? `Run a dangerous command on ${guardedLabel(profile)}?` : `Change data on ${guardedLabel(profile)}?`;
+        const title = kind === 'dangerous' ? vscode.l10n.t('Run a dangerous command on {0}?', guardedLabel(profile)) : vscode.l10n.t('Change data on {0}?', guardedLabel(profile));
         return (await showWarning(plain(title), { modal: true, detail: plain(what) }, 'Run')) !== undefined;
       },
     };
@@ -414,7 +414,7 @@ export class ConsolePanel {
         () => (changed = true),
       );
     } catch (err) {
-      this.post({ type: 'result', entry: { id: -1, command: text, text: `Error: ${err instanceof Error ? err.message : String(err)}`, ok: false, ms: 0 } });
+      this.post({ type: 'result', entry: { id: -1, command: text, text: vscode.l10n.t('Error: {0}', err instanceof Error ? err.message : String(err)), ok: false, ms: 0 } });
     } finally {
       this.running = false;
       this.post({ type: 'busy', busy: false });

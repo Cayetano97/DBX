@@ -81,7 +81,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const via = tunnel ?? (profile.ssh ? await store.getSshSecret(profile.id) : undefined);
     for (;;) {
       try {
-        const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Testing connection to ${candidate.name}…`, cancellable: true }, (_progress, token) => untilCancelled(manager.test(candidate, secret, via), token));
+        const tested = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Testing connection to {0}…', candidate.name), cancellable: true }, (_progress, token) => untilCancelled(manager.test(candidate, secret, via), token));
         if (tested === CANCELLED) return 'cancelled';
         break;
       } catch (err) {
@@ -133,7 +133,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
       ...(Object.keys(ENGINE_LABEL) as EngineKind[]).map((engine): AddChoice => ({ label: ENGINE_LABEL[engine], engine })),
       { label: 'Redis', redis: true },
       { label: 'MongoDB', mongo: true },
-    ], { placeHolder: 'Database engine' });
+    ], { placeHolder: vscode.l10n.t('Database engine') });
     if (!choice) return;
     if ('redis' in choice) return redis.add();
     if ('mongo' in choice) return mongo.add();
@@ -143,14 +143,14 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   // A connection string (the one a hosting panel or a .env file gives) becomes the wizard's answers, to check and name before saving.
   async function addFromUrl(): Promise<void> {
     const url = await showInput({
-      title: 'Add connection from a connection string',
-      prompt: 'postgresql://user:password@host:5432/database?sslmode=require (also mysql, mariadb, sqlserver, oracle, redis://, mongodb:// and sqlite: paths)',
+      title: vscode.l10n.t('Add connection from a connection string'),
+      prompt: vscode.l10n.t('postgresql://user:password@host:5432/database?sslmode=require (also mysql, mariadb, sqlserver, oracle, redis://, mongodb:// and sqlite: paths)'),
       password: true,
       ignoreFocusOut: true,
       validateInput: (value) => {
         if (value.trim() === '' || /^(rediss?|mongodb(\+srv)?):\/\//i.test(value.trim())) return undefined;
         const parsed = parseConnectionUrl(value);
-        return parsed.ok ? undefined : parsed.error;
+        return parsed.ok ? undefined : vscode.l10n.t(parsed.error);
       },
     });
     if (!url || url.trim() === '') return;
@@ -204,19 +204,19 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (!profile) return;
     let databases: string[];
     try {
-      databases = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Listing databases of ${profile.name}…` }, () => manager.databases(profile.id));
+      databases = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Listing databases of {0}…', profile.name) }, () => manager.databases(profile.id));
     } catch (err) {
       if (err instanceof CancelledError) return;
       await offerRecovery(profile, err);
       return;
     }
     if (databases.length <= 1) {
-      void showInfo(profile.engine === 'sqlite' ? `${profile.name} is one database file.` : `${profile.name} has no other database to browse (${databases[0] ?? profile.database}).`);
+      void showInfo(profile.engine === 'sqlite' ? vscode.l10n.t('{0} is one database file.', profile.name) : vscode.l10n.t('{0} has no other database to browse ({1}).', profile.name, databases[0] ?? profile.database));
       return;
     }
     const choice = await showPick(
       databases.map((database) => ({ label: database, description: database === profile.database ? 'current' : undefined })),
-      { placeHolder: `Database to browse (now ${profile.database})` },
+      { placeHolder: vscode.l10n.t('Database to browse (now {0})', profile.database) },
     );
     if (!choice || choice.label === profile.database) return;
     await store.update({ ...profile, database: choice.label });
@@ -269,7 +269,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     const others = new Set(store.names().filter((n) => n !== entry.name));
     const name = await showInput({
       title: vscode.l10n.t('Rename {0}', entry.name),
-      prompt: 'Name shown in the DBX view',
+      prompt: vscode.l10n.t('Name shown in the DBX view'),
       value: entry.name,
       validateInput: (value) => (value.trim() === '' ? vscode.l10n.t('Name is required') : others.has(value.trim()) ? vscode.l10n.t('Another connection already uses this name') : undefined),
     });
@@ -280,7 +280,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   async function renameGroup(path: string): Promise<void> {
     const entered = await showInput({
       title: vscode.l10n.t('Rename group {0}', groupName(path)),
-      prompt: 'Name of the group',
+      prompt: vscode.l10n.t('Name of the group'),
       value: groupName(path),
       validateInput: (value) => {
         const problem = validateGroupName(value);
@@ -325,7 +325,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
     if (!choice) return;
     let group: string | undefined;
     if (choice.value === NEW) {
-      const entered = await showInput({ title: 'New group', prompt: 'Name of the group (use / to put it inside another: Clients/Acme)', validateInput: (value) => (normalizeGroup(value) ? undefined : vscode.l10n.t('A name is required')) });
+      const entered = await showInput({ title: vscode.l10n.t('New group'), prompt: vscode.l10n.t('Name of the group (use / to put it inside another: Clients/Acme)'), validateInput: (value) => (normalizeGroup(value) ? undefined : vscode.l10n.t('A name is required')) });
       group = normalizeGroup(entered);
       if (group === undefined) return;
     } else if (choice.value !== NONE) group = choice.value as string;
@@ -351,7 +351,7 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
         vscode.l10n.t('Stop checking the certificate of {0}?', profile.host),
         {
           modal: true,
-          detail: `${message}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "${profile.name}" stays like that until you edit it.`,
+          detail: vscode.l10n.t('{0}\n\nThe connection stays encrypted, but DBX will no longer check that it is this server that answers: whoever can get between you and it could read the password and the data. "{1}" stays like that until you edit it.', message, profile.name),
         },
         'Trust Certificate',
       );

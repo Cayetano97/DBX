@@ -279,7 +279,7 @@ export class ThemeService implements PageThemes, vscode.Disposable {
       }
       try {
         const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.folder, fileName));
-        if (bytes.byteLength > MAX_THEME_BYTES) throw new Error('the file is larger than 64 KB');
+        if (bytes.byteLength > MAX_THEME_BYTES) throw new Error(vscode.l10n.t('the file is larger than 64 KB'));
         const { file, problems } = parseThemeFile(JSON.parse(new TextDecoder().decode(bytes)));
         if (problems.length > 0) this.log.warn(`DBX theme file "${fileName}":\n  ${problems.join('\n  ')}`);
         if (file) found.set(id, { name: file.name ?? id, file, custom: true });

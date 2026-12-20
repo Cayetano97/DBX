@@ -22,13 +22,13 @@ export class HostKeyTrust {
     const where = `${host}:${port}`;
     const answer = known
       ? await showWarning(
-          `The key of the SSH server ${where} has changed.`,
-          { modal: true, detail: `It was ${known}\nIt is now ${fingerprint}\n\nThe server may have been reinstalled, or someone may be between you and it. Only trust the new key if you know it changed.` },
+          vscode.l10n.t('The key of the SSH server {0} has changed.', where),
+          { modal: true, detail: vscode.l10n.t('It was {0}\nIt is now {1}\n\nThe server may have been reinstalled, or someone may be between you and it. Only trust the new key if you know it changed.', known, fingerprint) },
           'Trust New Key',
         )
       : await showInfo(
-          `Connect through the SSH server ${where}?`,
-          { modal: true, detail: `This is the first connection to it. Its key is\n${fingerprint}\n\nCheck it against what the server's owner gives you; it is remembered, and asked about again only if it changes.` },
+          vscode.l10n.t('Connect through the SSH server {0}?', where),
+          { modal: true, detail: vscode.l10n.t('This is the first connection to it. Its key is\n{0}\n\nCheck it against what the server\'s owner gives you; it is remembered, and asked about again only if it changes.', fingerprint) },
           'Trust',
         );
     if (!answer) return false;

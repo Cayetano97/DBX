@@ -211,7 +211,7 @@ class ErPage {
     this.description.replaceChildren();
     const nameOf = (id: string): string => picture.boxes.find((b) => b.id === id)?.label ?? '';
     for (const t of picture.boxes) {
-      const out = picture.edges.filter((e) => e.from === t.id).map((e) => `${nameOf(e.to)}${e.optional ? ' (optional)' : ''}`);
+      const out = picture.edges.filter((e) => e.from === t.id).map((e) => e.optional ? tr('{0} (optional)', nameOf(e.to)) : nameOf(e.to));
       this.description.append(el('li', '', tr('{0}: {1} columns shown{2}', t.label, t.rows.length, out.length ? tr(', refers to {0}', out.join(', ')) : '')));
     }
     this.applyFocus();
@@ -221,7 +221,7 @@ class ErPage {
   private drawEdge(edge: Edge): SVGGElement {
     const g = svgEl('g', { 'data-from': edge.from, 'data-to': edge.to }, 'dbx-er-edge');
     const title = svgEl('title');
-    title.textContent = `${edge.relation}${edge.optional ? ' (a row may have no parent)' : ''}${edge.one ? ' (one to one)' : ''}`;
+    title.textContent = tr('{0}{1}{2}', edge.relation, edge.optional ? tr(' (a row may have no parent)') : '', edge.one ? tr(' (one to one)') : '');
     g.append(title, svgEl('path', { d: edge.d }, `dbx-er-line${edge.optional ? ' dbx-er-optional' : ''}`));
     // the parent end: one (a bar), or zero or one (a bar and a ring); the child end: many (a crow's foot), or one (a bar)
     const mark = (end: Edge['start'], parent: boolean): SVGGElement => {
@@ -245,14 +245,14 @@ class ErPage {
   private drawTable(box: Layout['boxes'][number]): SVGGElement {
     const model = this.model as ErModel;
     const t = model.tables.find((x) => x.id === box.id);
-    const g = svgEl('g', { transform: `translate(${box.x} ${box.y})`, 'data-id': box.id, tabindex: 0, role: 'button', 'aria-label': `${box.label}${box.external ? ' (another schema)' : ''}, ${t?.columns.length ?? 0} columns. Enter selects it, Shift+Enter opens its data.` }, `dbx-er-table${box.external ? ' dbx-er-external' : ''}`);
+    const g = svgEl('g', { transform: `translate(${box.x} ${box.y})`, 'data-id': box.id, tabindex: 0, role: 'button', 'aria-label': tr('{0}{1}, {2} columns. Enter selects it, Shift+Enter opens its data.', box.label, box.external ? tr(' (another schema)') : '', t?.columns.length ?? 0) }, `dbx-er-table${box.external ? ' dbx-er-external' : ''}`);
     g.append(svgEl('rect', { width: box.w, height: box.h, rx: 5 }, 'dbx-er-box'), svgEl('path', { d: `M 0 ${HEAD} H ${box.w}` }, 'dbx-er-rule'));
     const title = svgEl('text', { x: 10, y: HEAD / 2 + 4.5 }, 'dbx-er-title');
     title.textContent = box.label.length > Math.floor((box.w - 20) / 7.6) ? `${box.label.slice(0, Math.floor((box.w - 20) / 7.6) - 1)}…` : box.label;
     g.append(title);
     box.rows.forEach((row, i) => {
       const y = HEAD + 3 + i * ROW + ROW / 2 + 4;
-      const badge = row.pk && row.fk ? 'PK FK' : row.pk ? 'PK' : row.fk ? 'FK' : '';
+      const badge = row.pk && row.fk ? tr('PK FK') : row.pk ? tr('PK') : row.fk ? tr('FK') : '';
       if (badge) {
         const b = svgEl('text', { x: 8, y }, row.fk && !row.pk ? 'dbx-er-badge dbx-er-fk' : 'dbx-er-badge dbx-er-pk');
         b.textContent = badge;

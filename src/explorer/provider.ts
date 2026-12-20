@@ -208,7 +208,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         );
         item.label = groupName(node.path);
         item.description = String(inside);
-        item.tooltip = `${node.path} · ${inside} ${inside === 1 ? 'connection' : 'connections'}`;
+        item.tooltip = vscode.l10n.t('{0} · {1} {2}', node.path, inside, vscode.l10n.t(inside === 1 ? 'connection' : 'connections'));
         item.iconPath = this.icon('folder');
         item.contextValue = 'group';
         item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
@@ -223,12 +223,12 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         if (profile) {
           // a SQLite connection is a file: its name says more than the whole path
           const shown = profile.engine === 'sqlite' ? fileName(profile.database) : profile.database;
-          item.description = state.kind === 'connecting' ? 'connecting…' : [profile.environment, `${ENGINE_LABEL[profile.engine]} · ${shown}`].filter(Boolean).join(' · ');
+          item.description = state.kind === 'connecting' ? vscode.l10n.t('connecting…') : [profile.environment, `${ENGINE_LABEL[profile.engine]} · ${shown}`].filter(Boolean).join(' · ');
           item.tooltip = [
             `${ENGINE_LABEL[profile.engine]} · ${describeConnection(profile)}`,
-            ...(profile.ssh ? [`Through SSH: ${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`] : []),
-            ...(profile.environment ? [`Environment: ${profile.environment}${profile.confirmWrites ? ' (asks before changing anything)' : ''}`] : profile.confirmWrites ? ['Asks before changing anything'] : []),
-            state.kind === 'connected' ? `Connected · ${state.serverVersion}` : state.kind === 'error' ? `Error: ${state.message}` : vscode.l10n.t('Not connected'),
+            ...(profile.ssh ? [vscode.l10n.t('Through SSH: {0}', `${profile.ssh.user}@${profile.ssh.host}:${profile.ssh.port}`)] : []),
+            ...(profile.environment ? [vscode.l10n.t('Environment: {0}', profile.environment) + (profile.confirmWrites ? ` ${vscode.l10n.t('(asks before changing anything)')}` : '')] : profile.confirmWrites ? [vscode.l10n.t('Asks before changing anything')] : []),
+            state.kind === 'connected' ? vscode.l10n.t('Connected · {0}', state.serverVersion) : state.kind === 'error' ? vscode.l10n.t('Error: {0}', state.message) : vscode.l10n.t('Not connected'),
           ].join('\n');
         }
         // A connection with a colour wears it (a production server should not look like a test one); a failure keeps its own.
@@ -241,17 +241,17 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         break;
       }
       case 'pinned':
-        item.label = 'Pinned';
+        item.label = vscode.l10n.t('Pinned');
         item.description = formatCount(node.count);
-        item.tooltip = `${node.count} pinned ${node.count === 1 ? 'table or view' : 'tables and views'}`;
+        item.tooltip = vscode.l10n.t('{0} pinned {1}', node.count, vscode.l10n.t(node.count === 1 ? 'table or view' : 'tables and views'));
         item.iconPath = this.icon('pinned');
         item.contextValue = 'pinned';
         item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
         break;
       case 'missing':
         item.label = node.name;
-        item.description = `${node.schema} · not found`;
-        item.tooltip = `${node.schema}.${node.name} is not in the database any more (dropped or renamed). Unpin it, or refresh if it was just created.`;
+        item.description = vscode.l10n.t('{0} · not found', node.schema);
+        item.tooltip = vscode.l10n.t('{0}.{1} is not in the database any more (dropped or renamed). Unpin it, or refresh if it was just created.', node.schema, node.name);
         item.iconPath = MISSING;
         item.contextValue = 'missing';
         break;
@@ -267,20 +267,20 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         item.label = routine.name;
         // overloads have the same name: what tells them apart is the parameters
         item.description = routine.kind === 'procedure' || routine.returns === '' ? `(${abbreviate(routine.args)})` : `(${abbreviate(routine.args)}) → ${abbreviate(routine.returns)}`;
-        item.tooltip = `${signature}${routine.returns ? ` → ${routine.returns}` : ''} · ${routine.trigger ? 'trigger function' : routine.kind}`;
+        item.tooltip = `${signature}${routine.returns ? ` → ${routine.returns}` : ''} · ${routine.trigger ? vscode.l10n.t('trigger function') : routine.kind}`;
         item.iconPath = this.icon(routine.kind === 'procedure' ? 'procedure' : routine.kind === 'aggregate' ? 'aggregate' : 'routine');
         item.contextValue = routine.kind === 'procedure' ? 'procedure' : routine.kind === 'aggregate' ? 'aggregate' : 'function';
         break;
       }
       case 'trigger':
         item.label = node.trigger.name;
-        item.description = `${node.trigger.table} · ${node.trigger.summary.toLowerCase()}${node.trigger.enabled ? '' : ' · disabled'}`;
-        item.tooltip = `${node.schema}.${node.trigger.table}: ${node.trigger.name} · ${node.trigger.summary}${node.trigger.enabled ? '' : ' (disabled)'}`;
+        item.description = `${node.trigger.table} · ${node.trigger.summary.toLowerCase()}${node.trigger.enabled ? '' : ' · ' + vscode.l10n.t('disabled')}`;
+        item.tooltip = `${node.schema}.${node.trigger.table}: ${node.trigger.name} · ${node.trigger.summary}${node.trigger.enabled ? '' : ` (${vscode.l10n.t('disabled')})`}`;
         item.iconPath = this.icon('trigger');
         item.contextValue = 'trigger';
         break;
       case 'folder':
-        item.label = FOLDER_LABEL[node.folder];
+        item.label = vscode.l10n.t(FOLDER_LABEL[node.folder]);
         item.description = formatCount(node.count);
         item.iconPath = this.icon('folder');
         item.contextValue = 'folder';
@@ -291,7 +291,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
         item.label = node.name;
         // The Pinned section mixes schemas, so each pin says where it is from.
         item.description = node.pinned ? [node.schema, rows].filter(Boolean).join(' · ') : rows;
-        item.tooltip = `${node.schema}.${node.name} · ${node.objectKind}${rows ? ` · ${rows}` : ''}${node.pinned ? ' · pinned' : ''}`;
+        item.tooltip = `${node.schema}.${node.name} · ${node.objectKind}${rows ? ` · ${rows}` : ''}${node.pinned ? ` · ${vscode.l10n.t('pinned')}` : ''}`;
         item.iconPath = this.icon(node.objectKind === 'foreign' ? 'foreign' : folderOf(node.objectKind) === 'views' ? 'view' : 'table');
         // `.pinned` tells the menus which of Pin and Unpin to offer; every other command treats it as the table or view it is.
         item.contextValue = `${folderOf(node.objectKind) === 'views' ? 'view' : 'table'}${node.pinned ? '.pinned' : ''}`;
@@ -303,7 +303,7 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
       case 'column':
         item.label = node.column.name;
         item.description = describeColumn(node.column);
-        item.tooltip = `${node.column.name} ${node.column.type}${node.column.nullable ? '' : ' NOT NULL'}${node.column.isKey ? ' · primary key' : ''}`;
+        item.tooltip = `${node.column.name} ${node.column.type}${node.column.nullable ? '' : ' NOT NULL'}${node.column.isKey ? ` · ${vscode.l10n.t('primary key')}` : ''}`;
         item.iconPath = this.icon(node.column.isKey ? 'key' : 'column');
         item.contextValue = 'column';
         break;

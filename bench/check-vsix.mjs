@@ -104,7 +104,10 @@ check('the package is version ' + pkg.version, new RegExp(`Version="${pkg.versio
 // (Redis adds ioredis, half a megabyte in a bundle of its own that is read when the first Redis connection opens: nobody else pays for it.)
 // (MongoDB adds the official driver, about 1 MB unpacked, in a bundle of its own read when the first MongoDB connection opens.)
 // (The language bundles add about 185 KB compressed: the manifest and the pages in seven languages.)
-const MAX_VSIX_KB = 1800;
+// (The language bundles are complete now: the whole UI — pages, wizard, designer plans, worker, DDL and session errors,
+// dialogs and validation — is translated in eight languages. That takes about 406 KB compressed; the limit moved from
+// 1800 to 1900 KB and then to 1960 KB with that change.)
+const MAX_VSIX_KB = 1960;
 const MAX_WORKER_KB = 2500;
 const kb = zip.length / 1024;
 const workerKb = (entries.get('extension/dist/dataWorker.main.js')?.size ?? 0) / 1024;
