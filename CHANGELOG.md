@@ -5,6 +5,12 @@ All notable changes to DBX are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-20
+
+### Fixed
+
+The DBX Settings page opened blank in the installed extension: `settings.js`/`settings.css` were not whitelisted in `.vscodeignore`, so they were left out of the package and the webview never loaded its script. The package check now requires every webview bundle.
+
 ## [0.2.2] - 2026-12-19
 
 ### Added
