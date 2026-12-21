@@ -123,6 +123,8 @@ const accept = async (step, total = 8) => {
   await page.keyboard.press('Enter');
 };
 const proposed = () => page.locator('.quick-input-widget input').first().inputValue();
+// A row of a quick pick, by the label it shows.
+const engineRow = (label) => page.locator('.quick-input-widget .monaco-list-row', { hasText: label }).first();
 
 try {
   await palette('View: Show DBX');
@@ -134,7 +136,9 @@ try {
   console.log('wizard title:', await quickInputTitle());
   await shot('02-wizard-engine');
   // The engine pick above carries no step counter (it is not a wizard question): the questions after it are 1..8.
-  await page.keyboard.press('Enter'); // PostgreSQL
+  // Click the row itself: a blind Enter races the pick taking keyboard focus — the rows are in the
+  // DOM before the keystrokes land, and Enter then takes whichever row is highlighted.
+  await engineRow('PostgreSQL').click();
   await answer(1, '127.0.0.1');
   await waitStep(2);
   await shot('03-wizard-port');
@@ -180,11 +184,15 @@ try {
 
   // Scenario 2: SQL Server with the wrong password and a certificate nobody vouches for.
   await palette('DBX: Add Connection');
-  // The engine pick has no step counter; wait for its rows instead (PostgreSQL is highlighted first).
-  await page.locator('.quick-input-widget .monaco-list-row').first().waitFor({ timeout: 30_000 });
-  await page.keyboard.press('ArrowDown');
+  // The engine pick has no step counter; wait for its rows instead.
+  // Click SQL Server's row itself: ArrowDown right after the rows appear is lost before the pick
+  // takes focus (the screenshot used to catch PostgreSQL still highlighted), and the Enter after
+  // it then chose PostgreSQL — which is why its defaults were offered instead of SQL Server's.
+  const sqlServerRow = engineRow('SQL Server');
+  await sqlServerRow.waitFor({ timeout: 30_000 });
+  await sqlServerRow.hover();
   await shot('20-sql-engine');
-  await page.keyboard.press('Enter');
+  await sqlServerRow.click();
   await answer(1, '127.0.0.1');
   await waitStep(2);
   const defaults = { port: await proposed() };

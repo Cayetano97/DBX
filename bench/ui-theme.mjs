@@ -144,8 +144,13 @@ const pick = async (command, entry) => {
   await page.waitForFunction((t) => document.querySelector('.quick-input-title')?.textContent === t, title, { timeout: 30_000 });
   await page.waitForTimeout(300);
   await page.keyboard.type(entry);
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Enter');
+  // Click the row itself: a blind Enter takes whichever row is highlighted, which is not always
+  // the one the typed filter was meant to land on (the rows are in the DOM before a keystroke lands).
+  const rows = page.locator('.quick-input-widget .monaco-list-row', { hasText: entry });
+  await rows.first().waitFor({ timeout: 10_000 });
+  const labels = await rows.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+  const exactAt = labels.findIndex((t) => t === entry || t.startsWith(entry));
+  await rows.nth(exactAt >= 0 ? exactAt : 0).click({ timeout: 5000 });
   await page.waitForTimeout(500);
 };
 /** Switches the editor's own color theme by writing the scratch profile's settings.json — the file VS Code itself persists the choice to (driving the theme picker by keyboard is flaky: an Enter meant for the picker can land on the marketplace entry). */
@@ -328,7 +333,8 @@ async function pinning() {
   await palette('DBX: Add Connection');
   await page.waitForSelector('.quick-input-widget', { state: 'visible' });
   // The engine pick carries no step counter: the questions after it are 1..8, advanced options last.
-  await page.keyboard.press('Enter');
+  // Click PostgreSQL's row itself, for the same reason pick() does not press a blind Enter.
+  await page.locator('.quick-input-widget .monaco-list-row', { hasText: 'PostgreSQL' }).first().click({ timeout: 30_000 });
   await answer(1, '127.0.0.1');
   await answer(2, '55432');
   await answer(3, 'dbx');
