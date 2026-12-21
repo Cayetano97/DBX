@@ -64,6 +64,10 @@ const needed = [
   ...['table-viewer', 'results-viewer', 'designer', 'export', 'plan-viewer', 'redis-key', 'redis-console', 'mongo-coll', 'er-viewer', 'settings'].flatMap((page) => [`extension/dist/webview/${page}.js`, `extension/dist/webview/${page}.css`]),
   'extension/dist/webview/codicon.css',
   'extension/dist/webview/codicon.ttf',
+  // the language bundles the pages and the workers read, and the engine logos the tree and the Settings cards show
+  ...['de', 'es', 'fr', 'it', 'ja', 'ko', 'ru', 'zh-cn'].map((locale) => `extension/l10n/bundle.l10n.${locale}.json`),
+  ...['pg', 'mssql', 'mysql', 'sqlite', 'oracle', 'redis', 'mongodb'].map((engine) => `extension/media/engines/${engine}.svg`),
+  'extension/media/engines/NOTICES.md',
 ];
 const missing = needed.filter((name) => !entries.has(name));
 check('everything the extension loads is in the package', missing.length === 0, missing);
