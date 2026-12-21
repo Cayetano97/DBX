@@ -563,6 +563,19 @@ async function timeout(ctx: Ctx): Promise<void> {
   const focus = (focused: boolean): void => void Object.defineProperty(vscode.window, 'state', { configurable: true, get: () => ({ focused, active: focused }) });
   await config.update('timeoutSeconds', 2, vscode.ConfigurationTarget.Global);
   await config.update('notifyAfterSeconds', 1, vscode.ConfigurationTarget.Global);
+  // An update is persisted before every extension host reads it back: wait until this host sees
+  // the values, or the runs below are timed with a limit nobody set here any more (the 0 below
+  // was once read as the old 2 s, and a 3 s query was stopped at 2.1 s instead of running free).
+  const limitRead = async (seconds: number) =>
+    until(`the limit of ${seconds} to be read here`, () => vscode.workspace.getConfiguration('dbx.sql').get<number>('timeoutSeconds') === seconds, 5000).catch(() => undefined);
+  await limitRead(2);
+  // Measure to the end of the run, not to the command returning: the command can resolve first
+  // on a loaded runner, and the time then says nothing about how long the query itself ran.
+  const runToEnd = async (ed: vscode.TextEditor) =>
+    until('the run to end', () => {
+      const s = ctx.api.sql.service.sessions.get(keyOf(ed));
+      return s !== undefined && !s.running && s.run !== undefined;
+    }, 15_000).catch(() => undefined);
   try {
     // in the background: the run is stopped at the limit, and says so
     focus(false);
@@ -570,6 +583,7 @@ async function timeout(ctx: Ctx): Promise<void> {
     place(editor, 0, 3);
     let started = performance.now();
     await vscode.commands.executeCommand('dbx.sql.run');
+    await runToEnd(editor);
     let took = performance.now() - started;
     check(`${engine}: a query past the limit is stopped on the server (2 s limit, 8 s query)`, took >= 1500 && took < 6500, round(took));
     await until('the notice', () => notices.some((n) => /was stopped after/.test(n)), 5000).catch(() => undefined);
@@ -583,6 +597,7 @@ async function timeout(ctx: Ctx): Promise<void> {
     place(editor, 0, 3);
     started = performance.now();
     await vscode.commands.executeCommand('dbx.sql.run');
+    await runToEnd(editor);
     took = performance.now() - started;
     await sleep(500);
     check(`${engine}: the limit holds with the window in front too`, took >= 1500 && took < 6500, round(took));
@@ -592,11 +607,13 @@ async function timeout(ctx: Ctx): Promise<void> {
     // a limit of 0 is none: a run that is longer than the limit it would have had is left alone
     notices.length = 0;
     await config.update('timeoutSeconds', 0, vscode.ConfigurationTarget.Global);
+    await limitRead(0);
     focus(false);
     editor = await newQuery(ctx, `${wait(3)};`);
     place(editor, 0, 3);
     started = performance.now();
     await vscode.commands.executeCommand('dbx.sql.run');
+    await runToEnd(editor);
     took = performance.now() - started;
     check(`${engine}: without a limit a 3 s query runs to the end`, took >= 2800, round(took));
     await until('the notice', () => notices.some((n) => /finished after/.test(n)), 5000).catch(() => undefined);
