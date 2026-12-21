@@ -23,8 +23,17 @@ const up = (port: number): Promise<boolean> =>
     s.once('timeout', () => (s.destroy(), resolve(false)));
   });
 
+// ssh2's ed25519 generator drops the leading zero bytes of the public key, so when the key starts with 0x00 (1 in
+// 256) it produces a key its own parser refuses. Try again in that case: the next one parses.
+function hostKeyPair(): { private: string } {
+  for (;;) {
+    const pair = utils.generateKeyPairSync('ed25519');
+    if (!(utils.parseKey(pair.private) instanceof Error)) return pair;
+  }
+}
+
 async function sshServer(): Promise<{ port: number; carried: () => number; close: () => void }> {
-  const pair = utils.generateKeyPairSync('ed25519');
+  const pair = hostKeyPair();
   let bytes = 0;
   const clients = new Set<{ end(): void }>();
   const sockets = new Set<net.Socket>();

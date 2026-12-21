@@ -35,7 +35,9 @@ test('"no-verify" connects without the CA', async (t) => {
 
 test('through a tunnel the certificate is checked against the real host name, not the tunnel end', async (t) => {
   if (!dir) return t.skip('DBX_TLS_DIR is not set');
-  const pair = utils.generateKeyPairSync('ed25519');
+  // ssh2's ed25519 generator drops leading zero bytes, so ~1 key in 256 is one its own parser refuses: regenerate.
+  let pair = utils.generateKeyPairSync('ed25519');
+  while (utils.parseKey(pair.private) instanceof Error) pair = utils.generateKeyPairSync('ed25519');
   const clients = new Set<{ end(): void }>();
   const server = new Server({ hostKeys: [pair.private] }, (client) => {
     clients.add(client);
