@@ -486,10 +486,23 @@ class SettingsPage {
       if (this.query.trim() !== '' && !this.matches([c.name, c.engine, c.endpoint, c.database, c.group, c.environment].join(' ')) && !this.matches('connections')) continue;
       const card = el('article', 'st-card');
       const head = el('div', 'st-card-head');
-      const dot = el('span', `st-color-dot${c.color ? ` st-dot-${c.color}` : ''}`);
-      if (c.color && COLORS[c.color]) dot.style.background = COLORS[c.color];
-      dot.setAttribute('aria-hidden', 'true');
-      head.append(dot, el('h3', 'st-card-name', c.name));
+      // The engine's logo, with the profile colour as a small badge on its corner when it has one.
+      const engineWrap = el('span', 'st-engine-wrap');
+      if (c.icon) {
+        const img = el('img', 'st-engine-icon');
+        img.src = c.icon;
+        img.alt = '';
+        img.title = c.engine;
+        engineWrap.append(img);
+      }
+      if (c.color && COLORS[c.color]) {
+        const dot = el('span', 'st-color-dot st-engine-dot');
+        dot.style.background = COLORS[c.color];
+        dot.setAttribute('aria-hidden', 'true');
+        engineWrap.append(dot);
+      }
+      if (!c.icon && !c.color) engineWrap.append(el('span', 'st-color-dot'));
+      head.append(engineWrap, el('h3', 'st-card-name', c.name));
       const status = el('span', `st-status-badge st-${c.status}`, t(c.status === 'connected' ? 'Connected' : c.status === 'connecting' ? 'Connecting…' : c.status === 'error' ? 'Error' : 'Disconnected'));
       head.append(status);
       const metaParts = [c.engine, c.endpoint, c.database && c.database !== c.endpoint ? c.database : undefined].filter(Boolean).join(' · ');

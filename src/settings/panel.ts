@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import type { ConnectionManager } from '../core/connectionManager.ts';
 import type { ConnectionStore } from '../core/connectionStore.ts';
 import { ENGINE_LABEL, safetyOf, type ConnectionProfile } from '../core/profiles.ts';
+import { engineIconData } from '../core/engineIcons.ts';
 import { colorThemeName } from '../core/settings.ts';
 import type { MongoManager } from '../mongo/manager.ts';
 import type { McpApi } from '../mcp/index.ts';
@@ -64,6 +65,7 @@ function sqlCard(p: ConnectionProfile, connected: string): ConnectionCard {
     endpoint: p.engine === 'sqlite' ? p.database : `${p.host}:${p.port}`,
     database: p.engine === 'sqlite' ? '' : p.database,
     status: connected,
+    ...(engineIconData(p.engine, connected === 'connected' ? 'connected' : 'disconnected') ? { icon: engineIconData(p.engine, connected === 'connected' ? 'connected' : 'disconnected') } : {}),
     ...(p.environment ? { environment: p.environment } : {}),
     ...(p.color ? { color: p.color } : {}),
     ...(safetyOf(p) === 'readonly' ? { readOnly: true } : {}),
@@ -96,7 +98,7 @@ class SettingsPanel implements vscode.Disposable {
       retainContextWhenHidden: true,
     });
     this.panel.iconPath = vscode.Uri.joinPath(deps.extensionUri, 'media', 'dbx.svg');
-    this.deps.themes.bindPanel(this.panel, (themeCss) => viewerHtml(this.panel.webview, root, 'settings', 'DBX Settings', themeCss));
+    this.deps.themes.bindPanel(this.panel, (themeCss) => viewerHtml(this.panel.webview, root, 'settings', 'DBX Settings', themeCss, true));
     this.listeners.push(
       this.panel.onDidDispose(() => this.dispose()),
       this.panel.webview.onDidReceiveMessage((m: FromWebview) => void this.handle(m)),
@@ -307,6 +309,7 @@ class SettingsPanel implements vscode.Disposable {
       ...store.listRedis().map((p): ConnectionCard => ({
         id: p.id, kind: 'redis', name: p.name, engine: 'Redis',
         endpoint: `${p.host}:${p.port}`, database: `DB ${p.database}`, status: this.deps.redisManager.state(p.id).kind,
+        ...(engineIconData('redis', this.deps.redisManager.state(p.id).kind === 'connected' ? 'connected' : 'disconnected') ? { icon: engineIconData('redis', this.deps.redisManager.state(p.id).kind === 'connected' ? 'connected' : 'disconnected') } : {}),
         ...(p.environment ? { environment: p.environment } : {}), ...(p.color ? { color: p.color } : {}),
         ...(p.readOnly ? { readOnly: true } : {}), ...(p.confirmWrites ? { confirmWrites: true } : {}),
         ...(p.ssh ? { ssh: true } : {}), ...(p.ssl && p.ssl !== 'disable' ? { tls: true } : {}),
@@ -315,6 +318,7 @@ class SettingsPanel implements vscode.Disposable {
       ...store.listMongo().map((p): ConnectionCard => ({
         id: p.id, kind: 'mongo', name: p.name, engine: 'MongoDB',
         endpoint: p.host, database: p.database || tr('All databases'), status: this.deps.mongoManager.state(p.id).kind,
+        ...(engineIconData('mongodb', this.deps.mongoManager.state(p.id).kind === 'connected' ? 'connected' : 'disconnected') ? { icon: engineIconData('mongodb', this.deps.mongoManager.state(p.id).kind === 'connected' ? 'connected' : 'disconnected') } : {}),
         ...(p.environment ? { environment: p.environment } : {}), ...(p.color ? { color: p.color } : {}),
         ...(p.readOnly ? { readOnly: true } : {}), ...(p.confirmWrites ? { confirmWrites: true } : {}),
         ...(p.ssh ? { ssh: true } : {}), ...(p.ssl && p.ssl !== 'disable' ? { tls: true } : {}),

@@ -6,6 +6,7 @@ import type { MetadataStore } from '../core/metadataStore.ts';
 import type { PinStore } from '../core/pinStore.ts';
 import { childGroups, countWithin, groupName } from '../core/groups.ts';
 import { ENGINE_LABEL, describeConnection, fileName } from '../core/profiles.ts';
+import { engineIcon } from '../core/engineIcons.ts';
 import type { IconName, ThemeService } from '../theme/service.ts';
 import type { MongoManager } from '../mongo/manager.ts';
 import type { MongoTree } from '../mongo/tree.ts';
@@ -91,6 +92,8 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
       pins.onDidChange(() => this.refresh()),
       // The icons are drawn in the theme's colors, so a new theme needs the tree drawn again.
       themes.onDidChange(() => this.refresh()),
+      // The engine logos are filled for the light or dark editor theme, so flipping it redraws the tree.
+      vscode.window.onDidChangeActiveColorTheme(() => this.refresh()),
       // A state change only repaints that connection's row, so expanded lists elsewhere are not rebuilt.
       manager.onDidChangeState((conn) => this.changed.fire(this.connectionNodes.get(conn))),
       redisManager.onDidChangeState((conn) => this.changed.fire(this.redis.nodes.get(conn))),
@@ -232,13 +235,16 @@ export class ExplorerProvider implements vscode.TreeDataProvider<Node>, vscode.D
             state.kind === 'connected' ? tr('Connected · {0}', state.serverVersion) : state.kind === 'error' ? tr('Error: {0}', state.message) : tr('Not connected'),
           ].join('\n');
         }
-        // A connection with a colour wears it (a production server should not look like a test one); a failure keeps its own.
+        // The engine's own logo, filled with the profile's colour when it has one (a production server should not look like a test one);
+        // connecting and failing keep the editor's spinner and error, which say more at a glance than any logo.
         item.iconPath =
           state.kind === 'connecting'
             ? CONNECTING
-            : profile?.color && state.kind !== 'error'
-              ? new vscode.ThemeIcon(state.kind === 'connected' ? 'database' : 'debug-disconnect', new vscode.ThemeColor(`charts.${profile.color}`))
-              : this.icon(state.kind === 'connected' ? 'connected' : state.kind === 'error' ? 'failed' : 'connection');
+            : state.kind === 'error'
+              ? this.icon('failed')
+              : profile
+                ? engineIcon(profile.engine, state.kind === 'connected' ? 'connected' : 'disconnected', profile.color)
+                : this.icon('connection');
         break;
       }
       case 'pinned':

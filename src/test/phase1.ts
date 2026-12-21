@@ -60,7 +60,7 @@ async function exercise(api: ExtensionApi, target: Target): Promise<void> {
   const schemas = await timed(`${label}: connect + list schemas (ms)`, () => explorer.getChildren(root));
   const names = schemas.map(text);
   check(`${label}: user schemas only`, JSON.stringify(names) === JSON.stringify(userSchemas(target.main)), names.join(','));
-  check(`${label}: connected`, explorer.getTreeItem(root).contextValue === 'connection.connected' && icon(root) === 'database');
+  check(`${label}: connected`, explorer.getTreeItem(root).contextValue === 'connection.connected' && (explorer.getTreeItem(root).iconPath as vscode.Uri).scheme === 'data');
   await timed(`${label}: list schemas, cached (ms)`, () => explorer.getChildren(root));
 
   const mainSchema = schemas.find((n) => text(n) === target.main)!;

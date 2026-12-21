@@ -29,6 +29,8 @@ export interface PickItem<T extends string> {
   label: string;
   description?: string;
   value: T;
+  /** An engine logo as a data URI, supplied by the host side (this module stays VS Code-free). */
+  iconPath?: string;
 }
 
 // The wizard only talks to this interface, so its logic runs the same under VS Code's quick input and under a scripted test.

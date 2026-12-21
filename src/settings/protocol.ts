@@ -24,6 +24,8 @@ export interface ConnectionCard {
   name: string;
   /** Engine label for display (PostgreSQL, Redis, …). */
   engine: string;
+  /** The engine logo as a data URI in brand colours (desaturated when disconnected); the profile colour badge is drawn by the page. Absent when the logo file is missing. */
+  icon?: string;
   /** Where it points: host:port, or the SQLite file, or an SSE-less summary. */
   endpoint: string;
   database: string;

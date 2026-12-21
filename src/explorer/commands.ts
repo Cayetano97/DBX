@@ -8,6 +8,7 @@ import { GROUP_SEPARATOR, groupName, normalizeGroup, parentGroup, validateGroupN
 import type { MetadataStore } from '../core/metadataStore.ts';
 import type { Pin, PinStore } from '../core/pinStore.ts';
 import { ENGINE_LABEL, SECURITY, sameTarget, uniqueName, type ConnectionProfile } from '../core/profiles.ts';
+import { engineIcon } from '../core/engineIcons.ts';
 import { WorkerError } from '../core/workerClient.ts';
 import type { EngineKind, ErrorKind } from '../worker/protocol.ts';
 import { plain } from '../ui/plain.ts';
@@ -69,7 +70,12 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
       return undefined;
     }
     const choice = await showPick(
-      profiles.map((profile) => ({ label: profile.name, description: `${ENGINE_LABEL[profile.engine]} · ${profile.engine === 'sqlite' ? profile.database : profile.host}`, profile })),
+      profiles.map((profile) => ({
+        label: profile.name,
+        description: `${ENGINE_LABEL[profile.engine]} · ${profile.engine === 'sqlite' ? profile.database : profile.host}`,
+        iconPath: engineIcon(profile.engine, manager.state(profile.id).kind === 'connected' ? 'connected' : 'disconnected', profile.color),
+        profile,
+      })),
       { placeHolder },
     );
     return choice?.profile;
@@ -129,11 +135,11 @@ export function registerExplorerCommands(deps: CommandDeps): vscode.Disposable[]
   // The wizards stay apart because their profiles do (a Redis database is a number, MongoDB has an auth database);
   // only the entry point is shared, so no kind hides behind another one's button.
   async function addConnection(): Promise<void> {
-    type AddChoice = { label: string; engine: EngineKind } | { label: string; redis: true } | { label: string; mongo: true };
+    type AddChoice = { label: string; iconPath: vscode.IconPath; engine: EngineKind } | { label: string; iconPath: vscode.IconPath; redis: true } | { label: string; iconPath: vscode.IconPath; mongo: true };
     const choice = await showPick<AddChoice>([
-      ...(Object.keys(ENGINE_LABEL) as EngineKind[]).map((engine): AddChoice => ({ label: ENGINE_LABEL[engine], engine })),
-      { label: 'Redis', redis: true },
-      { label: 'MongoDB', mongo: true },
+      ...(Object.keys(ENGINE_LABEL) as EngineKind[]).map((engine): AddChoice => ({ label: ENGINE_LABEL[engine], iconPath: engineIcon(engine, 'brand'), engine })),
+      { label: 'Redis', iconPath: engineIcon('redis', 'brand'), redis: true },
+      { label: 'MongoDB', iconPath: engineIcon('mongodb', 'brand'), mongo: true },
     ], { placeHolder: tr('Database engine') });
     if (!choice) return;
     if ('redis' in choice) return redis.add();

@@ -237,10 +237,11 @@ try {
   await page.waitForTimeout(800);
   await shot('01-tree-tokyonight');
 
-  // ---- the tree's icon is drawn in the theme's color ----
+  // ---- the connection's icon is its engine's logo, in brand colours (desaturated while disconnected) ----
+  // A DBX colour theme recolours the tree's own codicons and the pages, but never a brand logo: PostgreSQL stays blue.
   const icon = await iconOf('Offline');
-  check('the connection icon is an image drawn by DBX', icon.found && icon.svg.startsWith('<svg'), icon.image);
-  check('and it has the theme’s color (Tokyo Night’s muted text), not currentColor', icon.svg.includes('fill="#') && !icon.svg.includes('currentColor'), icon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
+  check('the connection icon is the engine logo image', icon.found && icon.svg.startsWith('<svg'), icon.image);
+  check('and it is PostgreSQL blue desaturated for a disconnected connection (#637c92), not currentColor', icon.svg.includes('fill="#637c92"') && !icon.svg.includes('currentColor'), icon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
 
   // ---- a page opens already in the theme ----
   await palette('View: Show DBX Results');
@@ -256,8 +257,8 @@ try {
   now = await until(() => pageColors(frame), (c) => c.background === '#282828');
   check('picking a theme recolors the open page', now.background === '#282828' && now.button === '#83a598', JSON.stringify(now));
   check('by a stylesheet the page adopts (the first one is dropped)', now.adopted === 1 && !now.first, JSON.stringify(now));
-  const gruvIcon = await until(() => iconOf('Offline'), (i) => i.svg !== icon.svg);
-  check('and the tree icon changes color', gruvIcon.svg !== icon.svg && gruvIcon.svg.includes('fill="#'), gruvIcon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
+  const gruvIcon = await iconOf('Offline');
+  check('and the engine logo does not change with the DBX theme (brand colours stay brand colours)', gruvIcon.svg === icon.svg && gruvIcon.svg.includes('#637c92'), gruvIcon.svg.match(/fill="(#[0-9a-f]+)"/)?.[1]);
   await shot('03-gruvbox-dark');
 
   // ---- the same theme follows the editor: light colors under a light editor theme, dark under a dark one ----
@@ -303,8 +304,8 @@ try {
   await pick('DBX: Select Color Theme…', 'Editor colors');
   now = await until(() => pageColors(frame), (c) => c.background !== '#203010');
   check('"Editor colors" gives the page back to the editor’s theme', now.adopted === 0 && !now.first && now.background !== '#203010' && now.background !== '', JSON.stringify(now));
-  const plain = await until(() => iconOf('Offline'), (i) => i.found && i.svg === '');
-  check('and the tree its own icons', plain.svg === '', plain.image);
+  const plain = await iconOf('Offline');
+  check('and the connection keeps its engine logo (only the tree codicons go back to the editor theme)', plain.found && plain.svg.includes('#637c92'), plain.image);
   await shot('06-editor-colors');
 
   if (withPg) {

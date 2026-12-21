@@ -47,6 +47,8 @@
 | Redis | `redis` | 7.4 |
 | MongoDB | `mongodb` | 7.0 |
 
+Each connection in the tree, in the engine picker and on its Settings card carries its engine's logo in the engine's own colours, with the colour you gave the connection as a small badge on the corner when you set one (so a production server still reads as production, and as its engine); disconnected connections show the logo desaturated, and connecting and failed ones keep the editor's spinner and error icons. The logos come from Simple Icons (CC0) and Devicon (MIT), with SQL Server drawn by DBX — see `media/engines/NOTICES.md` for the sources, licenses and trademark notice. PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, Redis and MongoDB are trademarks of their respective owners; DBX is not affiliated with or endorsed by them.
+
 ## Getting started
 
 1. Open the **DBX** view in the activity bar.

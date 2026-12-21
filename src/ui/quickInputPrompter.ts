@@ -51,6 +51,7 @@ export class QuickInputPrompter implements Prompter, vscode.Disposable {
       input.items = options.items.map((item) => ({
         label: tr(item.label),
         description: item.description === undefined ? undefined : tr(item.description),
+        ...(item.iconPath ? { iconPath: vscode.Uri.parse(item.iconPath) } : {}),
         value: item.value,
       }));
       input.activeItems = input.items.filter((item) => item.value === options.active);

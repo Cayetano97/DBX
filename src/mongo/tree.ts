@@ -7,6 +7,7 @@ import { formatCount, nodeId, type MongoNode, type Node } from '../explorer/mode
 import { formatBytes } from '../redis/format.ts';
 import type { MongoManager } from './manager.ts';
 import { describeMongo } from './profile.ts';
+import { engineIcon } from '../core/engineIcons.ts';
 import type { CollectionInfo } from './session.ts';
 
 export const VIEW_ID = 'dbx.connections';
@@ -80,12 +81,13 @@ export class MongoTree {
             state.kind === 'connected' ? tr('Connected · MongoDB {0} · {1}', state.serverVersion, state.topology) : state.kind === 'error' ? tr('Error: {0}', state.message) : tr('Not connected'),
           ].join('\n');
         }
+        // The MongoDB logo, filled with the profile's colour when it has one; connecting and failing keep the editor's spinner and error.
         item.iconPath =
           state.kind === 'connecting'
             ? new vscode.ThemeIcon('sync~spin')
             : state.kind === 'error'
               ? new vscode.ThemeIcon('error', new vscode.ThemeColor('errorForeground'))
-              : new vscode.ThemeIcon(state.kind === 'connected' ? 'server' : 'debug-disconnect', profile?.color ? new vscode.ThemeColor(`charts.${profile.color}`) : state.kind === 'connected' ? new vscode.ThemeColor('charts.green') : undefined);
+              : engineIcon('mongodb', state.kind === 'connected' ? 'connected' : 'disconnected', profile?.color);
         break;
       }
       case 'mongoDb':

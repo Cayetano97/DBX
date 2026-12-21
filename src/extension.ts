@@ -32,6 +32,7 @@ import { registerThemeCommands } from './theme/commands.ts';
 import { registerSettingsPanel } from './settings/panel.ts';
 import { ThemeService } from './theme/service.ts';
 import { applyLanguage } from './core/language.ts';
+import { initEngineIcons } from './core/engineIcons.ts';
 
 /** Exposed to the integration tests; not a public API. */
 export interface ExtensionApi {
@@ -60,6 +61,7 @@ markEvaluated();
 export function activate(context: vscode.ExtensionContext): ExtensionApi | undefined {
   markActivateStart();
   const initialLanguage = applyLanguage(context.extensionPath);
+  initEngineIcons(context.extensionPath);
   const log = vscode.window.createOutputChannel('DBX', { log: true });
   const store = new ConnectionStore(context.secrets, log);
   const worker = new WorkerClient(path.join(context.extensionPath, 'dist', 'dataWorker.js'), (reason) => manager.workerExited(reason), path.join(context.globalStorageUri.fsPath, 'compile-cache'), initialLanguage.bundle);

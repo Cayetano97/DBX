@@ -620,6 +620,28 @@ button.st-chip-link:hover {
   background: var(--vscode-descriptionForeground);
   flex: none;
 }
+.st-engine-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.st-engine-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.st-engine-wrap .st-engine-dot {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--vscode-editor-background, #1f1f1f);
+}
 .st-card-name {
   margin: 0;
   font-size: 1.08em;
